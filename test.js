@@ -1584,6 +1584,17 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
   }
   { // 瘋狂運動會（Magical Athlete）：36 選手完整性、規則單元測試、2P/3P雙選手/4P標準整局模擬、HTTP+SSE+電腦玩家
     const MA = require('./magical');
+    require('./second-wind.test');
+    const windData = await fetch(base + '/second-wind-data.js');
+    assert.equal(windData.status, 200);
+    assert.match(windData.headers.get('content-type'), /javascript/);
+    const windRoom = (await post('create', {name:'新版測試',kind:'magical',schedule:'wind',bots:2})).json;
+    assert.equal((await post('start', windRoom)).status, 200);
+    const windView = (await sseOnce(windRoom)).game;
+    assert.equal(windView.wind, true);
+    assert.deepEqual(windView.schedule, MA.SCHEDULES.wind);
+    assert.equal(windView.twists, undefined);
+    await post('leave', windRoom);
     assert.equal(MA.RACERS.length, 36, '應有完整 36 位選手');
     assert.equal(new Set(MA.RACERS.map((r) => r.id)).size, 36, '36 位選手 ID 皆唯一');
     // 檢查 index.html 的 MA_RACERS 與 magical.js 一致，且 36 張裁切插圖皆可讀取

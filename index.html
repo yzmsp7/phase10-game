@@ -781,8 +781,18 @@ body.magical-mode{
 }
 @keyframes maDieBurst{from{opacity:0;transform:scale(.55)}28%{opacity:1}to{opacity:0;transform:scale(1.38)}}
 @keyframes maResult{from{opacity:0;transform:translateY(6px) scale(.8)}to{opacity:1;transform:none}}
+/* 手動骰盤吃滿標題和操作列之間的空間。結果動畫維持原尺寸。 */
+#mDiceStage:has(.ma-throw-tray){
+  padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))
+}
+#mDiceStage .ma-throw-tray{
+  display:flex;flex-direction:column;max-width:800px;height:100%;max-height:820px;padding:16px
+}
+#maRoStage.ma-ro-ready{display:flex;flex-direction:column;flex:1 0 auto;max-height:740px;padding:12px;margin:12px 0;max-width:none}
+#maRoStage.ma-ro-ready .m-ready-bar{margin:4px 0 0}
+#maRoArena{flex:1 0 224px}
 .ma-arena{
-  position:relative;isolation:isolate;width:100%;height:clamp(184px,30dvh,242px);margin:12px 0 8px;
+  position:relative;isolation:isolate;width:100%;flex:1 0 168px;margin:8px 0;
   border:3px solid #0a2241;border-radius:18px;overflow:hidden;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
   background:radial-gradient(ellipse at 50% 35%,#baff813d,transparent 72%),repeating-linear-gradient(90deg,#118965 0 10%,#0c805e 10% 20%);
   box-shadow:inset 0 5px 12px #00282f99,0 2px #ffffff44
@@ -809,6 +819,33 @@ body.magical-mode{
 #maThrowQuick{background:linear-gradient(#fff395,#ffca27);box-shadow:0 3px #e19715}
 #maThrowHint{min-height:36px;display:grid;place-items:center}
 #maThrowHint .ma-dpill{padding-block:4px;animation:maResult .3s cubic-bezier(.34,1.56,.64,1) both}
+.ma-throw-tray .m-dtray-hd{margin-bottom:8px}
+.ma-throw-tray .ma-thint{margin-top:4px}
+@media(max-width:600px),(max-height:600px){
+  #mDiceStage .ma-throw-tray,#maRoStage.ma-ro-ready{padding:8px}
+  .ma-throw-tray .m-dtray-hd{font-size:16px;margin-bottom:4px}
+}
+@media(max-height:700px){
+  #maRoStage.ma-ro-ready .m-ready-bar{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto}
+  #maRoStage.ma-ro-ready .m-rchip{flex:none}
+}
+@media(max-height:500px) and (min-width:520px){
+  #mDiceStage .ma-throw-tray{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto minmax(150px,1fr) auto auto;padding-block:4px}
+  .ma-throw-tray .m-dtray-hd{display:none}
+  .ma-throw-tray :is(.ma-arena,.ma-pwr,.ma-tfoot){grid-column:1/-1}
+  .ma-throw-tray .ma-arena{margin:4px 0}
+  .ma-throw-tray .ma-pwr{height:6px;margin-bottom:4px}
+  .ma-throw-tray .ma-dhero img{width:32px;height:32px}
+  .ma-throw-tray .ma-dhero-tx b{font-size:14px}
+  #app:has(.ma-ro-ready){display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;gap:6px;padding:6px}
+  #maRoStage.ma-ro-ready{grid-area:2/1/3/-1;margin:0;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto minmax(180px,1fr) auto}
+  #maRoStage.ma-ro-ready :is(.mute,.m-ready-bar){display:none}
+  #maRoStage.ma-ro-ready .m-dtray-hd{font-size:16px}
+  #maRoStage.ma-ro-ready .ma-thint{margin:0}
+  #maRoStage.ma-ro-ready :is(.ma-arena,.ma-pwr){grid-column:1/-1;margin:0}
+  #maRoStage.ma-ro-ready + .tray{grid-area:1/2;margin:0;padding:4px;position:static}
+  #maRoStage.ma-ro-ready + .tray button{padding-inline:8px;font-size:14px}
+}
 .ma-dtray .ma-dro .m-dwrap{transform:scale(.86)}
 @media(max-height:730px) and (orientation:portrait){
   #maRoStage{padding:12px 6px}
@@ -1107,6 +1144,45 @@ body.ninja-mode .modal{background:linear-gradient(180deg,#231d3a,#171326);border
 .nj-rhero-art{width:60px;height:76px}.nj-rnum b{font-size:24px}
 }
 @media(max-height:500px){.nj-rhero-art{width:52px;height:64px}.njhand{gap:6px}.njc-art{aspect-ratio:16/9}}
+.sw-editions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.sw-editions button{background:var(--panel2);color:var(--ink);padding:8px 4px;border:1px solid #8997b94d;border-radius:12px;min-height:56px}
+.sw-editions small{display:block;font-size:12px;margin-top:4px}
+.sw-editions button[aria-pressed=true]{background:#ffe250;color:#112d49;border-color:#ffd525;box-shadow:inset 0 -3px #edaf25}
+.sw-info{margin:4px 0 8px;border-radius:12px;background:#102f50;color:#f4f9ff;padding:8px 12px;font-size:14px;line-height:1.5;border:1px solid #78b8ca}
+.sw-info b{color:#ffe250}
+.sw-info div+div{margin-top:4px}
+.ma-board.twisty{--tr-mid:#b5355d;--tr-edge:#8e2254;--tr-hi:#ed5861}
+.ma-board.whirly{--tr-mid:#5048ad;--tr-edge:#333782;--tr-hi:#6278db}
+.ma-cell.sw-portal{background:repeating-radial-gradient(ellipse at 50% 80%,#ffffff30 0 3px,#2b0e720d 4px 9px)}
+.ma-cell.sw-gate{background:repeating-linear-gradient(-55deg,#ffdd6655 0 8px,#e9486955 8px 16px)}
+.sw-draw{position:absolute;inset:0;pointer-events:auto;display:grid;place-items:center;isolation:isolate;overflow:hidden;background:#031731ce;animation:swShade .24s both}
+.sw-draw::before{content:"";position:absolute;width:150vmax;aspect-ratio:1;background:repeating-conic-gradient(#ffe54a19 0 7deg,transparent 7deg 20deg);mask-image:radial-gradient(closest-side,#000 20%,transparent 76%);animation:swRays .56s .48s both}
+.sw-stage{position:relative;width:min(480px,90vw);perspective:1100px;pointer-events:none}
+.sw-flip{display:grid;transform-style:preserve-3d;animation:swDeal .87s cubic-bezier(.22,.75,.32,1) both}
+.sw-side{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:22px;border:4px solid #101d32;box-shadow:0 6px #d89718,0 10px #101d32,0 24px 44px #02091d80}
+.sw-back{transform:rotateY(180deg);display:grid;place-items:center;background:repeating-conic-gradient(#1a4565 0 12deg,#112e50 12deg 24deg);box-shadow:inset 0 0 0 6px #ffd928,inset 0 0 0 9px #122442,0 6px #081b32}
+.sw-back b{font:italic 1000 clamp(42px,12vw,74px)/1 system-ui;color:#ffdf34;letter-spacing:-.05em;transform:rotate(-10deg);text-shadow:0 5px #ca3362,0 9px #0c1831}
+.sw-face{transform:translateZ(.1px);position:relative;display:flex;align-items:center;gap:12px;padding:clamp(16px,5vw,28px) clamp(12px,4vw,24px);color:#101d32;background:#ffda17;box-shadow:inset 0 0 0 3px #fff9b2,0 6px #d89718,0 10px #101d32,0 24px 44px #02091d80}
+.sw-face img{width:36%;aspect-ratio:1;mix-blend-mode:multiply;filter:grayscale(1) contrast(1.45) brightness(1.2)}
+.sw-face strong{display:block;font-size:clamp(23px,6vw,32px);line-height:1.2;font-weight:900;letter-spacing:-.04em;margin:8px 0}
+.sw-face p{margin:0;font-size:clamp(15px,3.8vw,18px);line-height:1.5;font-weight:700}
+.sw-face small{display:inline-block;background:#142644;color:#fff;border-radius:6px;font-size:13px;font-weight:800;padding:4px 10px;transform:skew(-6deg)}
+.sw-trigger,.sw-continue{position:absolute;left:50%;translate:-50% 0;color:white;white-space:nowrap;display:flex;align-items:center;gap:8px;font-weight:700}
+.sw-trigger{bottom:calc(100% + 20px);font-size:18px;text-shadow:0 2px #00182d}
+.sw-trigger img{width:40px;height:40px;object-fit:cover;border-radius:50%;border:3px solid #fff}
+.sw-continue{top:calc(100% + 24px);min-height:44px;font-size:14px;animation:swShade .18s .7s both}
+#maFX .sw-advance{position:absolute;inset:0;width:100%;height:100%;padding:0;border:none;border-radius:0;box-shadow:none;background:transparent;cursor:pointer;touch-action:manipulation}
+#maFX .sw-advance:focus-visible{outline:3px solid white;outline-offset:-6px}
+@keyframes swShade{from{opacity:0}to{opacity:1}}
+@keyframes swRays{from{opacity:0;transform:scale(.5) rotate(-16deg)}to{opacity:1;transform:scale(1) rotate(0)}}
+@keyframes swDeal{
+  0%{transform:translate(var(--deal-x),var(--deal-y)) scale(.08) rotateZ(-20deg) rotateY(180deg)}
+  38%{transform:translateY(-12px) scale(.93) rotateZ(-8deg) rotateY(180deg)}
+  72%{transform:translateY(-4px) scale(1.06) rotateZ(3deg) rotateY(-9deg)}
+  100%{transform:none}
+}
+@media(max-height:420px){.sw-stage{width:min(380px,86vw)}.sw-face{padding:12px}.sw-face img{width:29%}.sw-face p{font-size:14px}.sw-face strong{font-size:22px;margin:4px 0}.sw-trigger{bottom:calc(100% + 8px)}.sw-continue{top:calc(100% + 12px)}}
+.ma-opt-grid.sw-options button{flex:auto;min-width:44px;white-space:normal;overflow-wrap:anywhere;justify-content:center}
 </style>
 </head>
 <body>
@@ -1118,6 +1194,7 @@ body.ninja-mode .modal{background:linear-gradient(180deg,#231d3a,#171326);border
 <div id="maFX" role="status"></div>
 <div id="mDiceStage" role="dialog" aria-label="擲骰結果動畫"></div>
 <div id="njRoundBan" role="status" aria-live="polite"></div>
+<script src="/second-wind-data.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1140,7 +1217,7 @@ const store = {
   set(v) { try { v ? localStorage.setItem('p10', JSON.stringify(v)) : localStorage.removeItem('p10'); } catch {} },
 };
 // 遊戲種類（鍵名跟 server.js 的 KINDS 同一份）。邀請連結帶 &game=，收到的人直接進該遊戲的加入畫面；舊連結沒帶 = Phase 10
-const GAMES = { phase10: { name: 'Phase 10', icon: '🃏', people: '2–6', sub: '湊齊 10 個階段' }, fuji: { name: '富士流', icon: '🌊', people: '3–8', sub: '順水流走，先出完' }, cats: { name: '貓貓食堂', icon: '🐱', people: '3–6', sub: '猜首領去哪吃，別吃得比老大好！' }, manila: { name: '馬尼拉', icon: '⚓', people: '3–5', sub: '走私、競標、股票與海盜的博弈' }, magical: { name: '瘋狂運動會', icon: '🏃', people: '2–6', sub: '36 位怪咖選手大亂鬥，擲骰觸發超荒謬連鎖！' }, ninja: { name: '忍者之夜', icon: '🥷', people: '4–11', sub: '蓮花對仙鶴，找出同伴、斬殺對手' } };
+const GAMES = { phase10: { name: 'Phase 10', icon: '🃏', people: '2–6', sub: '湊齊 10 個階段' }, fuji: { name: '富士流', icon: '🌊', people: '3–8', sub: '順水流走，先出完' }, cats: { name: '貓貓食堂', icon: '🐱', people: '3–6', sub: '猜首領去哪吃，別吃得比老大好！' }, manila: { name: '馬尼拉', icon: '⚓', people: '3–5', sub: '走私、競標、股票與海盜的博弈' }, magical: { name: '瘋狂運動會', icon: '🏃', people: '2–6', sub: '新版 Second Wind 登場！36 位新選手、轉折卡與漩渦傳送。' }, ninja: { name: '忍者之夜', icon: '🥷', people: '4–11', sub: '蓮花對仙鶴，找出同伴、斬殺對手' } };
 const PHASE10_RULES = [
   '每人發 10 張牌，依序挑戰第 1 到第 10 階段（例如 2 組 3 張同數、順子、同色牌等）。',
   '輪到你時先抽 1 張（牌堆或棄牌堆），湊齊本階段組合即可「放下階段」，放下後還能把牌「接」到場上其他人的組合，最後棄 1 張結束回合。',
@@ -1154,7 +1231,7 @@ const GAME_META = {
   fuji: { min: 3, max: 8, dur: '10–15 分', tag: '輕快破冰', ai: false, c1: '#1a5f75', c2: '#0d313d', accent: '#67d5f0', how: [['🃏', '每次出一張牌'], ['💦', '大的沖走小的'], ['🌊', '沒被沖走就流走']] },
   cats: { min: 3, max: 6, dur: '15–20 分', tag: '心理博弈', ai: false, c1: '#5c361e', c2: '#2d190d', accent: '#f6c453', how: [['👑', '輪流當首領'], ['🐾', '別比首領大'], ['⚡', '撞號扣首領']] },
   manila: { min: 3, max: 5, dur: '30–45 分', tag: '🤖 策略博弈', ai: true, soloBots: 3, bg: '/assets/manila/board_bg.jpg', thumb: '/assets/manila/good_jade.jpg', arts: ['/assets/manila/good_jade.jpg', '/assets/manila/good_silk.jpg', '/assets/manila/good_nutmeg.jpg'], c1: '#4d311a', c2: '#25160b', accent: '#e8b954', how: [['⚓', '競標當船老大'], ['⛵', '派遣手下投資'], ['📈', '黑市 $30 結算']] },
-  magical: { min: 2, max: 6, dur: '20–30 分', tag: '🤖 爆笑連鎖', ai: true, soloBots: 3, thumb: '/assets/magical/rocket_scientist.jpg', arts: ['/assets/magical/rocket_scientist.jpg', '/assets/magical/banana.jpg', '/assets/magical/copycat.jpg'], c1: '#352b66', c2: '#1a1533', accent: '#ffd23f', how: [['📋', '蛇行選秀組隊'], ['🎲', '擲骰觸發連鎖'], ['🏆', '4 場總分奪冠']] },
+  magical: { min: 2, max: 6, dur: '20–30 分', tag: '🤖 爆笑連鎖', ai: true, soloBots: 3, thumb: '/assets/magical/rocket_scientist.jpg', arts: ['/assets/magical/kraken.jpg', '/assets/magical/hopfrog.jpg', '/assets/magical/icarus.jpg'], c1: '#352b66', c2: '#1a1533', accent: '#ffd23f', how: [['📋', '蛇行選秀組隊'], ['🎲', '擲骰觸發連鎖'], ['🏆', '4 場總分奪冠']] },
   ninja: { min: 4, max: 11, dur: '15–25 分', tag: '🎭 陣營推理', ai: false, bg: '/assets/ninja/banner_round.svg', thumb: '/assets/ninja/jonin.svg', arts: ['/assets/ninja/assassin.svg', '/assets/ninja/jonin.svg', '/assets/ninja/clan_lotus.svg'], c1: '#38295c', c2: '#19132b', accent: '#ff6b81', how: [['🪷', '蓮花對決仙鶴'], ['🗡️', '找同伴斬對手'], ['🏆', '先到 10 分獲勝']] },
 };
 const TURN_PRESETS = [30, 60, 120, 300];
@@ -1205,9 +1282,12 @@ const MA_RACERS = [
   { id: 'third_wheel', name: '電燈泡', en: 'Third Wheel', color: '#2d998c', short: '主要移動前可傳到剛好 2 人的格', desc: '主要移動前，可傳送到任一剛好有 2 位選手的格子，接著照常進行主要移動。' },
   { id: 'twin', name: '雙胞胎', en: 'Twin', color: '#c45e9c', short: '賽前複製先前場次的冠軍能力', desc: '比賽開始前，可選擇一位先前場次奪冠的選手並獲得其能力（含賽前能力）。' },
 ];
-const MA_MAP = Object.fromEntries(MA_RACERS.map((r) => [r.id, r]));
+const MA_MAP = Object.fromEntries([...MA_RACERS, ...SECOND_WIND.racers].map((r) => [r.id, r]));
 const MA_PCOLORS = ['#e63946', '#2a7de1', '#27a85d', '#e59f1a', '#8c4dd6', '#e05a9f'];
-const MA_SCHED_LABELS = { std: '標準（溫和→狂野→溫和→狂野）', mild: '全溫和賽道（4 場 Mild Mile）', wild: '全狂野賽道（4 場 Wild Wilds）', wildFirst: '狂野先開（狂野→溫和→狂野→溫和）' };
+const MA_SCHED_LABELS = {
+  wind: '新版 Second Wind（轉折 → 漩渦交替）', twisty: '新版 · 全轉折賽道', whirly: '新版 · 全漩渦賽道',
+  mixed: '混盒 · 溫和 → 狂野 → 轉折 → 漩渦',
+  std: '原版 · 標準（溫和→狂野→溫和→狂野）', mild: '全溫和賽道（4 場 Mild Mile）', wild: '全狂野賽道（4 場 Wild Wilds）', wildFirst: '狂野先開（狂野→溫和→狂野→溫和）' };
 const MA_WILD = {
   3: { type: 'star', label: '⭐+1' }, 5: { type: 'arrow', delta: 2, label: '➡+2' },
   8: { type: 'trip', label: '🪨絆' }, 10: { type: 'star', label: '⭐+1' },
@@ -1219,9 +1299,11 @@ const MA_WILD = {
 };
 const MAGICAL_RULES = [
   '蛇行選秀：3–6 人每人輪流招募 4 位選手（2 人局與 3 人雙選手變體每人招募 8 位，每場同時派 2 位出戰）。',
-  '共比 4 場，越後面分數越高！第 1 名金盃依序為 3 / 4 / 5 / 6 分，第 2 名銀徽章依序為 1 / 2 / 3 / 4 分；每場所有選手同時秘密亮牌開跑，每位選手整場遊戲只能出賽一次。',
+  '共比 4 場，越後面分數越高！第 1 名金盃依序為 3 / 4 / 5 / 6 分，第 2 名銀徽章依序為 1 / 2 / 3 / 4 分；每場所有選手同時秘密亮牌開跑，每位選手通常只能出賽一次，回鍋跑者與時間小鬼可額外參賽。',
   '每回合擲 1 顆骰子移動（稱為「主要移動」），所有選手都有破格能力與連鎖觸發；同時觸發時依「賽道機關 → 當前回合玩家 → 其他玩家順時針」結算。',
   '絆倒（Trip）的選手會倒地，下回合跳過主要移動（不擲骰，改為爬起來），但絆倒期間能力依然可觸發、也能被其他效果移動！',
+  '新版 Second Wind 由轉折與漩渦交替跑四場。轉折跑道首位通過第 13、14 格分界時抽一張轉折卡，效果顯示在跑道上方。漩渦跑道停在有標記的格子才會傳到標示格，兩端都能通行。',
+  '新版若只剩一位選手，直接獲得下一個名次。雙選手依點選順序各完成一回合，下場由上場得分較少者先攻，平手比骰。混盒使用兩版共 72 位選手與四條跑道。',
   '狂野賽道（Wild Wilds）含三種特殊格：⭐星星（+1 銅分）、🪨石頭（絆倒）、➡/⬅箭頭（額外獨立移動）。第 2 名衝過 30 格終點時該場立刻結束，4 場總分最高者獲勝！',
 ];
 const magicalRules = () => `<ul style="margin:8px 0;padding-left:20px">${MAGICAL_RULES.map((t) => `<li style="margin-top:8px">${t}</li>`).join('')}</ul>`;
@@ -1362,12 +1444,12 @@ const urlGame = Object.hasOwn(GAMES, new URLSearchParams(location.search).get('g
 const folds = new Set(); // 展開中的摺疊區塊：render 會重建 DOM，<details> 的開合會被洗掉，所以自己存
 const fold = (key, title, body) => `<button class="fold" data-a="fold" data-v="${key}" aria-expanded="${folds.has(key)}">${title}</button>${folds.has(key) ? `<div class="foldb">${body}</div>` : ''}`;
 const av = (n) => `<span class="av" style="--h:${Math.abs([...n].reduce((a, c) => (a * 31 + c.codePointAt(0)) | 0, 7)) % 360}" aria-hidden="true">${esc([...n][0] ?? '?')}</span>`; // 名字首字 + 依名字決定的底色
-let pick = (() => { try { const k = localStorage.getItem('p10pick'); return Object.hasOwn(GAMES, k) ? k : 'phase10'; } catch { return 'phase10'; } })(); // 首頁選的遊戲，下次進來沿用
+let pick = (() => { try { const k = new URLSearchParams(location.search).get('game') || localStorage.getItem('p10pick'); return Object.hasOwn(GAMES, k) ? k : 'phase10'; } catch { return 'phase10'; } })(); // 首頁選的遊戲，下次進來沿用
 const savedName = () => { try { return localStorage.getItem('p10name') || ''; } catch { return ''; } };
 const saveName = (v) => { try { localStorage.setItem('p10name', v); } catch {} };
 let lb = {
   tab: 'create', filter: 'all', name: savedName(), editingName: false, cfgOpen: false,
-  pub: true, turn: 60, target: 10, rounds: 3, pirateKick: false, maSched: 'std', maDouble3p: false,
+  pub: true, turn: 60, target: 10, rounds: 3, pirateKick: false, maSched: 'wind', maDouble3p: false,
   p10Rules: Object.fromEntries(RULES.map(([k]) => [k, false])),
   code: urlRoom, preview: null, previewCode: '', previewLoading: false,
   rooms: [], roomsLoaded: false, roomsLoading: false,
@@ -1465,6 +1547,8 @@ let maRoTimer = null;
 let maRoDrag = false;
 let mThrow = null;
 const clearMaMoves = () => {
+  if (ma.draws?.length) clearMaFX();
+  ma.draws = [];
   maMoveTimers.forEach((id) => clearTimeout(id));
   maMoveTimers = [];
   maMoveAfter = null;
@@ -1782,7 +1866,7 @@ function lobby() {
     kind === 'phase10' ? (p10Cnt ? `${p10Cnt} 項特殊規則` : '標準規則') : null,
     kind === 'cats' ? `共 ${lb.rounds} 輪` : null,
     kind === 'manila' ? (lb.pirateKick ? '海盜可踢人' : '標準海盜') : null,
-    kind === 'magical' ? (lb.maSched === 'std' ? '標準賽程' : lb.maSched === 'mild' ? '全溫和' : lb.maSched === 'wild' ? '全狂野' : '狂野先開') : null,
+    kind === 'magical' ? MA_SCHED_LABELS[lb.maSched].split('（')[0] : null,
     kind === 'magical' && lb.maDouble3p ? '3人雙選手' : null,
     `${lb.turn}秒/回合`,
     lb.pub ? '🌐 公開' : '🔒 私密',
@@ -1826,7 +1910,11 @@ function lobby() {
     <div class="panel" style="padding:12px">
       ${filters}${cards}
     </div>
-    ${hero}${cfgPanel}${cta}`;
+    ${hero}
+    ${kind === 'magical' ? `<div class="sw-editions" role="group" aria-label="版本">
+      ${[['wind','新版','Second Wind'],['std','原版','經典賽程'],['mixed','混盒','72 位選手']].map(([k,t,sub]) =>
+        `<button data-a="maEdition" data-v="${k}" aria-pressed="${k === (['twisty','whirly','wind'].includes(lb.maSched) ? 'wind' : lb.maSched === 'mixed' ? 'mixed' : 'std')}">${t}<small>${sub}</small></button>`).join('')}
+    </div>` : ''}${cfgPanel}${cta}`;
 }
 
 function room() {
@@ -2785,7 +2873,7 @@ function maCuePlan(feed, g, lines) {
   const inText = (text) => g.racers.find(r => text?.startsWith(MA_MAP[r.base].name));
   const cues = new Map();
   const add = (event, actor, power, target = actor, value = '', override) => {
-    const spec = override || MA_FX[power];
+    const spec = override || MA_FX[power] || (g.wind && MA_MAP[power] && ['power','chomp'].includes(event.kind) ? [event.tone === 'red' ? 'impact' : 'shield',MA_MAP[power].name] : null);
     if (!actor || !spec) return;
     const [type, title] = spec;
     const detail = event.kind === 'chomp' ? event.title : event.sub || event.title || '';
@@ -2846,6 +2934,37 @@ function maShowFX(html, ms) {
   clearMaFX();
   $('#maFX').innerHTML = html;
   maFxTimer = setTimeout(clearMaFX,ms);
+}
+function revealMaTwist(ev, next) {
+  clearMaFX();
+  const layer = $('#maFX');
+  const [title, effect] = SECOND_WIND.twists[ev.card];
+  const actor = MA_MAP[ev.racer];
+  const tag = ev.number === 1 ? '轉折卡' : `追加抽牌　${ev.number - 1} / 2`;
+  const origin = maCell(14)?.getBoundingClientRect();
+  const dx = origin ? origin.left + origin.width / 2 - innerWidth / 2 : 0;
+  const dy = origin ? origin.top + origin.height / 2 - innerHeight / 2 : 80;
+  layer.innerHTML = `<div class="sw-draw" data-card="${ev.card}">
+    <div class="sw-stage" style="--deal-x:${dx}px;--deal-y:${dy}px">
+      <span class="sw-trigger"><img src="${maImg(ev.racer)}" alt="">${esc(actor.name)} 抽到轉折卡！</span>
+      <div class="sw-flip">
+        <div class="sw-side sw-back" aria-hidden="true"><b>TWIST!</b></div>
+        <div class="sw-side sw-face">
+          <img src="/assets/magical/twists/${ev.card}.png" alt="">
+          <div><small>${tag}</small><strong>${esc(title)}</strong><p>${esc(effect)}</p></div>
+        </div>
+      </div>
+      <span class="sw-continue">${ma.draws.length > 1 ? '點一下翻下一張' : '點一下繼續'}　›</span>
+    </div>
+    <button class="sw-advance" aria-label="繼續比賽"></button>
+  </div>`;
+  const advance = () => {
+    clearMaFX();
+    ma.draws.shift();
+    next();
+  };
+  layer.querySelector('.sw-advance').addEventListener('click',advance,{once:true});
+  maFxTimer = setTimeout(advance,ev.duration);
 }
 function maSpotlight(cue) {
   const {actor,target,type,title,value,detail} = cue;
@@ -2956,6 +3075,7 @@ function maHopStep(st) {
 
 function finishMaMoves(instant = false) {
   if (instant) clearMaFX();
+  ma.draws = [];
   maMoveTimers.forEach((id) => clearTimeout(id));
   maMoveTimers = [];
   const after = maMoveAfter;
@@ -2993,6 +3113,10 @@ function buildMaMotionPlan(feed, g, lines) {
   const setInit = (rid, pos) => { if (rid && pos != null && initPos[rid] === undefined) initPos[rid] = pos; };
 
   for (const ev of [...feed, ...lines.filter(line => cues.has(line))]) {
+    if (ev.kind === 'twist') {
+      steps.push({twist:ev, banner:'轉折卡揭曉！'});
+      continue;
+    }
     const cue = cues.get(ev);
     if (cue) {
       if (ev.kind === 'chomp' && cue.target) setInit(cue.target.id, cue.target.pos);
@@ -3083,6 +3207,7 @@ function playMaMoves(initPos, steps, opts = {}) {
     if (remaining > 0 && !st?.changes) return later(remaining);
     if (!st) return finishMaMoves();
     idx++;
+    if (st.twist) return revealMaTwist(st.twist,runNext);
     if (st.cue) {
       maSpotlight(st.cue);
       cutUntil = performance.now() + 980;
@@ -3144,10 +3269,10 @@ function openMaThrow(cfg) {
         <div class="ma-dhero" style="--pc:${col2}"><img src="${maImg(cfg.foeBase)}" alt=""><div class="ma-dhero-tx"><b>${esc(foeInfo.name)}</b><small>對手</small></div></div></div>`
     : `<div class="ma-dhero" style="--pc:${pcol};margin:0 auto;width:fit-content"><img src="${maImg(cfg.racerBase)}" alt=""><div class="ma-dhero-tx"><b>${esc(rInfo.name)}</b><small>${esc(owner?.name || '')}${cfg.guess ? ` · 預測 ${cfg.guess} 點` : ''}</small></div></div>`;
 
-  box.innerHTML = `<div class="m-dtray ma-dtray" style="max-width:440px">
-    <div class="m-dtray-hd" style="margin-bottom:10px">${esc(cfg.title)}</div>
+  box.innerHTML = `<div class="m-dtray ma-dtray ma-throw-tray">
+    <div class="m-dtray-hd">${esc(cfg.title)}</div>
     ${heroHTML}
-    <div class="ma-thint" id="maThrowHint" role="status">輕點擲骰，或按住蓄力再甩出</div>
+    <div class="ma-thint" id="maThrowHint" role="status">輕點綠色區域，或按住蓄力再甩出</div>
     <div class="ma-arena" id="maArena">
       <i class="ma-aim" id="maAim" aria-hidden="true" hidden></i>
       <div class="ma-tsh" id="maSh0"></div>
@@ -3427,7 +3552,7 @@ function openMaThrow(cfg) {
     aim.hidden = true;
     arena.classList.remove('dragging');
     die0.el.classList.add('idle');
-    hintEl.textContent = '輕點擲骰，或按住蓄力再甩出';
+    hintEl.textContent = '輕點綠色區域，或按住蓄力再甩出';
     pwrEl.style.transform = 'scaleX(0)';
   });
 
@@ -4181,7 +4306,7 @@ function manilaOverlay(g, s) {
   </div><div class="foot">${readyBar}<div class="row act">${foot}</div></div></div></div>`;
 }
 
-// --- 瘋狂運動會（Magical Athlete）：田徑賽道與 36 位選手 ---
+// --- 瘋狂運動會（Magical Athlete）：田徑賽道、原版與 Second Wind 選手 ---
 const maImg = (id) => `/assets/magical/${id}.jpg`;
 const maCard = (id, o = {}) => {
   const r = MA_MAP[id]; if (!r) return '';
@@ -4194,6 +4319,7 @@ const maCard = (id, o = {}) => {
 
 function magical() {
   const s = snap, g = s.game, me = s.me;
+  const catalog = !g.wind ? MA_RACERS : g.scheduleKey === 'mixed' ? Object.values(MA_MAP) : SECOND_WIND.racers;
   const pById = Object.fromEntries(g.players.map((p) => [p.id, p]));
   const rById = Object.fromEntries(g.racers.map((r) => [r.id, r]));
   const online = Object.fromEntries(s.players.map((p) => [p.id, p.online]));
@@ -4208,7 +4334,7 @@ function magical() {
   if (g.status !== 'play') { sheet = false; ma.inspect = null; ma.dex = false; }
   else ma.holdOverlay = false;
   if (g.stage !== 'draft') ma.draftSel = null;
-  if (g.stage !== 'select') ma.pickSel = [];
+  if (g.stage !== 'select') { ma.pickSel = []; ma.order = null; }
   if (g.stage === 'draft' && ma.draftSel && !g.draft?.pool.includes(ma.draftSel)) ma.draftSel = null;
   if (g.prompt?.kind !== 'mainAction') { ma.guess = null; ma.flipOpen = false; }
 
@@ -4224,12 +4350,14 @@ function magical() {
   seen.maLog = g.log;
   seen.maTurn = turn;
   if (fresh.length || changed || lines.some(l => /^(🏚️|🐱) /.test(l))) {
+    // 其他玩家可能在本機播完前就行動。保留尚未翻完的卡，不重播已看過的卡。
+    const events = [...(ma.draws || []), ...fresh];
     clearMaFX();
     clearMaMoves();
     ma.holdOverlay = false;
     const diceEv = [...fresh].reverse().find(ev => ev.kind === 'roll' || ev.kind === 'duel' || (ev.kind === 'rollOff' && ev.rolls?.length));
     const skip = maSkipFX();
-    const {initPos,steps} = skip ? {steps:[]} : buildMaMotionPlan(fresh,g,lines);
+    const {initPos,steps} = skip ? {steps:[]} : buildMaMotionPlan(events,g,lines);
     const holdOverlay = g.status !== 'play';
     const onDone = () => {
       if (changed && !maSkipFX()) maTurnSweep(turn === me ? '輪到你了！' : `輪到 ${nm(turn)}！`);
@@ -4257,6 +4385,8 @@ function magical() {
       if ($('#mDiceStage').classList.contains('on')) closeManilaDice();
       onFinish();
     }
+    ma.draws = events.filter(ev => !skip && ev.kind === 'twist');
+    for (const ev of ma.draws) new Image().src = `/assets/magical/twists/${ev.card}.png`;
   }
   if (g.stage !== 'rollOff') { clearTimeout(maRoTimer); maRoTimer = null; ma.roState = 'ready'; }
 
@@ -4275,7 +4405,8 @@ function magical() {
       <div class="ma-pl-pts"><b>${p.points} 分</b><span>${st}</span></div></div>`;
   }).join('')}</div>`;
 
-  const lastLog = g.log.at(-1) || '瘋狂運動會開跑！';
+  const drawing = !!ma.draws?.length;
+  const lastLog = drawing ? '轉折卡即將揭曉！' : g.log.at(-1) || '瘋狂運動會開跑！';
   const ticker = `<button class="fticker" data-a="sheet" aria-label="查看玩法與動態"><span>${esc(lastLog)}</span><i aria-hidden="true">›</i></button>`;
 
   let mainHTML = '', moveBar = '';
@@ -4294,13 +4425,13 @@ function magical() {
     const landed = ma.roState === 'landed' || reduced;
     const spinElapsed = doSpin ? performance.now() - ma.roStarted : 0;
     const myCol = MA_PCOLORS[((pById[me]?.color ?? 0)) % MA_PCOLORS.length];
-    const readyBar = `<div class="m-ready-bar" style="margin-top:14px">${activePs.map((p) => `<span class="m-rchip ${readySet.has(p.id) ? 'ok' : ''}">${esc(p.name)} ${readySet.has(p.id) ? '✓ 已確認' : '…'}</span>`).join('')}</div>`;
+    const readyBar = `<div class="m-ready-bar"${waitingThrow ? '' : ' style="margin-top:14px"'}>${activePs.map((p) => `<span class="m-rchip ${readySet.has(p.id) ? 'ok' : ''}">${esc(p.name)} ${readySet.has(p.id) ? '✓ 已確認' : '…'}</span>`).join('')}</div>`;
     if (waitingThrow) {
-      mainHTML = `<div id="maRoStage" class="m-dtray ma-dtray" style="max-width:none;margin:12px 0">
+      mainHTML = `<div id="maRoStage" class="m-dtray ma-dtray ma-ro-ready">
         <div class="m-dtray-hd" style="margin-bottom:6px">🎲 選秀比骰決定先手！</div>
-        <div class="mute" style="font-size:var(--s1);margin-bottom:10px">手動甩出你的先手骰！點數最高且不重複者優先選秀</div>
-        <div class="ma-thint">輕點或往上甩出骰子</div>
-        <div class="ma-arena" id="maRoArena" style="height:200px">
+        <div class="mute" style="font-size:var(--s1)">點數最高且不重複者優先選秀</div>
+        <div class="ma-thint">在綠色區域任意處輕點或滑動擲骰</div>
+        <div class="ma-arena" id="maRoArena">
           <i class="ma-aim" id="maRoAim" aria-hidden="true" hidden></i>
           <div class="ma-tsh" id="maRoSh" style="transform:translate3d(0px,64px,0)"></div>
           <div class="ma-tdie idle" id="maRoDie" style="transform:translate3d(0px,40px,0)"><div class="m-dcube" id="maRoCube" style="transform:rotateX(-22deg) rotateY(28deg)">${maDieFaces(myCol)}</div></div>
@@ -4308,8 +4439,7 @@ function magical() {
         <div class="ma-pwr"><div class="ma-pwr-fill" id="maRoPwr"></div></div>
         ${readyBar}
       </div>`;
-      trayHTML = `<div class="tray"><div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-bottom:8px">
-        <b class="crown">🖐️ 在上方骰盤滑動甩出你的先手骰！</b></div>
+      trayHTML = `<div class="tray">
         <div class="row act"><button data-a="maRoThrow">🎲 擲出我的先手骰！</button></div></div>`;
       // 下一幀綁定 inline 比骰甩動手勢
       setTimeout(bindRoArena, 0);
@@ -4389,16 +4519,21 @@ function magical() {
     const locked = g.mySelected != null;
     const pickedIds = locked ? g.mySelected : ma.pickSel;
     const usedSet = new Set(g.myUsed);
-    const trackBadge = g.track === 'wild' ? '🌋 狂野賽道（Wild Wilds）' : '🌼 溫和賽道（Mild Mile）';
+    const extras = g.sw?.extras || [];
+    const order = locked ? g.myOrder : ma.order || [...pickedIds, ...extras];
+    const trackBadge = SECOND_WIND.tracks[g.track] + '賽道';
     mainHTML = `<div class="panel" style="padding:12px">
       <div class="row" style="justify-content:space-between;margin-bottom:4px"><b>🏁 第 ${g.race}/4 場出戰陣容</b><span class="fmeta">🏆+${g.goldChip} · 🥈+${g.silverChip}</span></div>
-      <div class="mute" style="font-size:var(--s1);margin-bottom:10px">${trackBadge} · 先攻：<b>${esc(nm(g.activePlayer))}</b> · ${need === 2 ? '請秘密挑選 2 位未出賽選手' : '請秘密挑選 1 位未出賽選手'}（越後面場次越高分！）</div>
+      <div class="mute" style="font-size:var(--s1);margin-bottom:10px">${trackBadge} · 先攻：<b>${esc(nm(g.activePlayer))}</b> · ${need === 2 ? '請秘密挑選 2 位未出賽選手' : '請秘密挑選 1 位未出賽選手'}${g.wind && need === 2 ? '，依點選順序行動' : '（越後面場次越高分！）'}</div>
+      ${extras.length ? `<div class="sw-info">額外參賽　${extras.map(id => esc(MA_MAP[id].name)).join('、')}
+        ${pickedIds.length === need ? `<div>出發順序${locked ? '' : '（點選移至最前）'}</div><div class="ma-opt-grid">${order.map((id,i) =>
+          `<button data-a="maOrder" data-v="${id}" ${locked ? 'disabled' : ''}>${i+1}　${esc(MA_MAP[id].name)}</button>`).join('')}</div>` : ''}</div>` : ''}
       <div class="ma-grid">${g.myRoster.map((id) => {
         const isUsed = usedSet.has(id), isSel = pickedIds.includes(id);
         return maCard(id, {
           cls: `${isUsed ? 'used' : ''} ${isSel ? 'sel' : ''}`,
           full: true,
-          tag: isUsed ? '已出賽' : isSel ? (locked ? '✅ 已鎖定' : '✔ 出戰') : '',
+          tag: isUsed ? '已出賽' : isSel ? (g.wind && need === 2 ? '第 ' + (order.indexOf(id)+1) + ' 棒' : locked ? '✅ 已鎖定' : '✔ 出戰') : '',
           attrs: isUsed || locked ? `data-a="maInspect" data-v="card:${id}"` : `data-a="maPickCard" data-v="${id}" aria-pressed="${isSel}"`,
         });
       }).join('')}</div></div>`;
@@ -4497,6 +4632,18 @@ function magical() {
       let spCls = '', spBadge = '';
       if (isFin) {
         spBadge = '<span class="ma-csp star">終點</span>';
+      } else if (g.track === 'whirly' && SECOND_WIND.whirls.some(pair => pair.includes(n))) {
+        const pair = SECOND_WIND.whirls.find(pair => pair.includes(n));
+        const dest = pair.find(x => x !== n);
+        spCls = 'sw-portal';
+        spBadge = `<span class="ma-csp" style="background:${['#93ebff','#ffaee3','#aff48f','#ffe487','#ffc49c','#c8c1ff'][SECOND_WIND.whirls.indexOf(pair)]}" title="傳送至第 ${dest} 格">◉ ${dest}</span>`;
+      } else if (!drawing && g.sw?.tokens.includes(n)) {
+        spBadge = '<span class="ma-csp star">★ +1</span>';
+      } else if (g.track === 'twisty' && n === 14 && (drawing || (!g.sw.cards.length && !g.sw.final))) {
+        spBadge = '<span class="ma-csp">轉折</span>';
+        spCls = 'sw-gate';
+      } else if (!drawing && g.sw?.cards.includes('bugs') && n >= 28) {
+        spBadge = '<span class="ma-csp back">−5</span>';
       } else if (sp) {
         if (sp.type === 'star') { spCls = 'sp-star'; spBadge = `<span class="ma-csp star">${star}+1</span>`; }
         else if (sp.type === 'trip') { spCls = 'sp-trip'; spBadge = `<span class="ma-csp trip" title="絆倒">${rock}</span>`; }
@@ -4526,15 +4673,26 @@ function magical() {
       const isAct = g.activeRacerId === r.id;
       const pos = ma.animPos?.[r.id];
       const st = pos != null ? `${pos}格` : r.eliminated ? '☠淘汰' : r.finished ? `🏆第${r.finishOrder}` : r.tripped ? `💫${r.pos}格` : `${r.pos}格`;
-      const eff = r.effPower && r.effPower !== r.base ? `→${MA_MAP[r.effPower].name}` : '';
+      const eff = (r.effPower && r.effPower !== r.base ? `→${MA_MAP[r.effPower].name}` : '') +
+        (r.hogs ? ' 🐗×' + r.hogs : '') + (r.beast ? ' 狼人' : '') + (g.wind && r.active && !r.effPower ? ' 封印' : '');
       return `<button class="ma-rchip ${isAct ? 'act' : ''} ${r.eliminated ? 'elim' : ''}" style="--pc:${col}" data-a="maInspect" data-v="${esc(r.id)}">
         <img src="${maImg(r.base)}" alt=""><span><b>${esc(MA_MAP[r.base].name)}${esc(eff)}</b><small>${st}</small><i style="--dist:${(pos ?? r.pos) / 30}"></i></span></button>`;
     }).join('')}</div>`;
 
     moveBar = ma.animPos ? `<div class="ma-mbar"><span>${esc(ma.moveBanner || '準備出發')}</span><button class="ghost" data-a="maSkipMove">⏩ 跳過</button></div>` : '';
-    mainHTML = `<div class="ma-board ${isWild ? 'wild' : ''}">
+    let notice = '';
+    if (g.track === 'twisty') {
+      notice = drawing ? '<b>轉折卡</b>　即將揭曉本場變化…' : g.sw.final ? '巔峰對決 · 加賽勝者獨得金銀獎' : g.sw.cards.length
+        ? g.sw.cards.map(id => {
+          const [name,desc] = SECOND_WIND.twists[id];
+          const extra = id === 'fixed' ? '　' + Object.entries(g.sw.fixed).map(([pid,d]) => esc(nm(pid)) + ' 🎲' + d).join('、')
+            : id === 'lab' && typeof g.sw.wolf === 'number' ? '　狼人 ' + Math.min(g.sw.wolf,30) + ' 格' : '';
+          return `<div><b>${name}</b>　${desc}${extra}</div>`;
+        }).join('') : '<b>轉折卡待揭曉</b>　第一位越過第 13 格的選手會觸發事件。';
+    } else if (g.track === 'whirly') notice = '<b>雙向漩渦</b>　停在 ◉ 標記上，立即傳到標示的格數。';
+    mainHTML = `${notice ? `<div class="sw-info">${notice}</div>` : ''}<div class="ma-board ${g.track}">
       <div class="ma-bhd">
-        <span class="ma-trackname">${isWild ? '狂野跑道 <b>WILD WILDS</b>' : '溫和跑道 <b>MILD MILE</b>'}</span>
+        <span class="ma-trackname">${SECOND_WIND.tracks[g.track]}跑道 <b>${({mild:'MILD MILE',wild:'WILD WILDS',twisty:'TWISTY TWIRL',whirly:'WHIRLY WORLD'})[g.track]}</b></span>
         <div class="ma-start ${targets.has(0) ? 'valid' : ''}" data-cell="0" aria-label="起跑區 0"><span class="ma-start-lb">START</span><div class="ma-toks">${startToks}</div></div>
         <span class="ma-prizes">🏆 +${g.goldChip}　🥈 +${g.silverChip}</span>
       </div>
@@ -4542,7 +4700,9 @@ function magical() {
     </div>${racerStrip}`;
 
     // 底部互動操作托盤
-    if (g.status !== 'play') {
+    if (drawing) {
+      trayHTML = '<div class="tray"><div class="row act"><button data-a="maSkipMove">跳過動畫，查看轉折效果</button></div></div>';
+    } else if (g.status !== 'play') {
       trayHTML = ma.holdOverlay ? '<div class="tray"><div class="mute" style="text-align:center;padding:8px 0">🏁 選手衝線中，即將進入結算…</div></div>' : magicalOverlay(g, s);
     } else {
       const pr = g.prompt;
@@ -4559,6 +4719,10 @@ function magical() {
           : pr?.kind === 'twinPick' ? '選擇雙胞胎複製冠軍…'
           : '行動中…';
         body = `<div class="mute" style="text-align:center;padding:8px 0">等待 <b>${esc(who)}</b> ${what}</div>`;
+      } else if (pr.kind === 'wind') {
+        body = `<div class="crown"><b>${esc(rName(prRacer))} · ${esc(pr.title)}</b></div>
+          <div class="ma-opt-grid sw-options">${pr.options.map(([v,txt],i) =>
+            `<button data-a="maWind" data-v="${i}" class="${v === 'skip' ? 'ghost' : ''}">${rById[v] ? `<img src="${maImg(rById[v].base)}" alt="">` : ''}${esc(txt)}</button>`).join('')}</div>`;
       } else if (pr.kind === 'eggPick') {
         body = `<div style="margin-bottom:6px"><b class="crown">🥚 奇蹟蛋賽前孵化！選 1 位獲得其能力</b></div>
           <div class="ma-grid" style="margin:6px 0">${pr.choices.map((id) => maCard(id, { full: true, attrs: `data-a="maEggPick" data-v="${id}"` })).join('')}</div>`;
@@ -4609,6 +4773,7 @@ function magical() {
           ${guessUI}${flipUI}
           <div class="row act">
             <button data-a="maRoll">🎲 擲骰移動${ma.guess ? `（猜 ${ma.guess}）` : ''}</button>
+            ${pr.canMole ? '<button class="ghost" data-a="maMole">鑽地走 6 格</button>' : ''}
             ${pr.canLegs ? '<button class="ghost" data-a="maLegs">🦵 直接走 5 格</button>' : ''}
             ${pr.flipTargets.length ? `<button class="ghost" data-a="maFlipToggle">${ma.flipOpen ? '收起換位' : '🩴 換位傳送'}</button>` : ''}
           </div>`;
@@ -4665,34 +4830,39 @@ function magical() {
         ${rObj ? `<div class="res" style="margin-bottom:10px">玩家：<b>${esc(nm(rObj.ownerId))}</b> · 位置：<b>${rObj.finished ? `🏆 第 ${rObj.finishOrder} 名` : rObj.eliminated ? '☠ 本場淘汰' : `第 ${rObj.pos} 格`}</b>${rObj.tripped ? ' · <b>💫 絆倒中</b>' : ''}</div>` : ''}
         <p style="margin:0 0 8px;line-height:1.5">${esc(info.desc)}</p>
         ${eff && eff.id !== baseId ? `<div class="res me"><b>當前生效能力：${esc(eff.name)} ${esc(eff.en)}</b><div style="margin-top:4px;font-size:var(--s1)">${esc(eff.desc)}</div></div>` : ''}
+        ${g.wind && rObj?.active && !rObj.effPower ? '<div class="res">目前在虛無前方，選手能力暫停，主要移動 −1。</div>' : ''}
+        ${rObj?.gained?.map(id => `<div class="res"><b>${esc(MA_MAP[id].name)}</b>　${esc(MA_MAP[id].desc)}</div>`).join('') || ''}
+        ${rObj?.soulmate ? `<div class="res">伴侶　${esc(rName(rById[rObj.soulmate]))}</div>` : ''}
         ${mmTgt ? `<div class="res">🕶️ 預言冠軍：<b>${esc(rName(mmTgt))}（${esc(nm(mmTgt.ownerId))}）</b></div>` : ''}
       </div></div>`;
     }
   }
 
   // 36 位選手圖鑑抽屜
-  const dexUI = ma.dex && g.status === 'play' ? `<div class="overlay sheet"><div class="bd" data-a="maDex"></div><div class="modal" role="dialog" aria-label="36 位選手圖鑑">
-    <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0;color:var(--ink)">📖 36 位怪咖選手圖鑑</h2><button class="ghost ic" data-a="maDex" aria-label="關閉">✕</button></div>
-    <div class="ma-grid">${MA_RACERS.map((r) => maCard(r.id, { full: true, attrs: 'disabled style="cursor:default;opacity:1"' })).join('')}</div>
+  const dexUI = ma.dex && g.status === 'play' ? `<div class="overlay sheet"><div class="bd" data-a="maDex"></div><div class="modal" role="dialog" aria-label="選手圖鑑">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0;color:var(--ink)">📖 ${catalog.length} 位選手圖鑑</h2><button class="ghost ic" data-a="maDex" aria-label="關閉">✕</button></div>
+    <div class="ma-grid">${catalog.map((r) => maCard(r.id, { full: true, attrs: 'disabled style="cursor:default;opacity:1"' })).join('')}</div>
   </div></div>` : '';
 
   // 玩法與戰報抽屜
   const sheetUI = sheet && g.status === 'play' ? `<div class="overlay sheet"><div class="bd" data-a="sheet"></div><div class="modal" role="dialog" aria-label="玩法與賽況動態">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">🏃 瘋狂運動會 · ${g.race ? `第 ${g.race}/4 場` : '蛇行選秀'}</h2><button class="ghost ic" data-a="sheet" aria-label="關閉">✕</button></div>
-    <p class="mute" style="margin:8px 0">四場賽程：${g.schedule.map((t, i) => `${i + 1}.${t === 'wild' ? '狂野' : '溫和'}`).join(' → ')}</p>
-    <button class="ghost" data-a="maDex" style="width:100%;margin-bottom:8px">📖 查看 36 位選手完整圖鑑</button>
+    <p class="mute" style="margin:8px 0">四場賽程：${g.schedule.map((t, i) => `${i + 1}.${SECOND_WIND.tracks[t]}`).join(' → ')}</p>
+    <button class="ghost" data-a="maDex" style="width:100%;margin-bottom:8px">📖 查看 ${catalog.length} 位選手完整圖鑑</button>
     <h2 style="margin-top:8px">完整玩法</h2>${magicalRules()}
+    ${g.wind ? `<h2>轉折卡圖鑑</h2>${Object.entries(SECOND_WIND.twists).map(([id,[name,desc]]) =>
+      `<div class="sw-info"><b>${g.sw?.cards.includes(id) ? '本場 · ' : ''}${name}</b>　${desc}</div>`).join('')}` : ''}
     <h2 style="margin-top:16px">賽事動態</h2><div class="log">${g.log.map(esc).join('<br>')}</div>
     <button class="ghost" data-a="leave" style="width:100%;margin-top:16px">離開房間</button></div></div>` : '';
 
   return `<div class="ma-head">
     <div class="ma-brand"><svg viewBox="0 0 60 48" aria-hidden="true"><path fill="white" d="M0 9h26L13 27l12 1-2 5H10l-2-5h4l5-5H6l-2-5h11l4-4H2Z"/><path fill="#ffdd32" stroke="#fffcab" stroke-width="2" d="M32 3h23L39 19h16L22 45l9-20H18Z"/></svg>
-      <strong>瘋狂<em>運動會</em></strong><small>${s.code} · ${g.stage === 'rollOff' ? '比骰先手' : g.stage === 'draft' ? `選秀 ${g.draft.round}/${g.draft.totalRounds}` : `第 ${g.race}/4 場`}</small></div>
+      <strong>${g.wind ? (g.scheduleKey === 'mixed' ? '混盒' : '新版') : '瘋狂'}<em>運動會</em></strong><small>${s.code} · ${g.stage === 'rollOff' ? '比骰先手' : g.stage === 'draft' ? `選秀 ${g.draft.round}/${g.draft.totalRounds}` : `第 ${g.race}/4 場`}</small></div>
     <button class="ma-fast" data-a="maFast" aria-pressed="${maFast}" aria-label="快速模式，略過動畫" title="切換快速模式，略過擲骰與移動動畫">⏩ 快速</button>
     <button class="ghost ic" data-a="maDex" aria-label="選手圖鑑">📖</button>
     <span class="rxw"><button class="ghost ic" data-a="rxMenu" aria-label="送表情" aria-expanded="${rxOpen}">😀</button>${rxOpen ? `<div class="rxp">${EMOJI.map((e) => `<button data-a="react" data-v="${e}" aria-label="${e}">${e}</button>`).join('')}</div>` : ''}</span>
     <button class="ghost ic" data-a="sheet" aria-label="玩法與動態">📋</button></div>
-  ${moveBar || ticker}${playersBar}${mainHTML}${trayHTML}${inspectUI}${dexUI}${sheetUI}`;
+  ${g.stage === 'rollOff' && ma.roState === 'ready' ? '' : (moveBar || ticker) + playersBar}${mainHTML}${trayHTML}${inspectUI}${dexUI}${sheetUI}`;
 }
 
 function magicalOverlay(g, s) {
@@ -4700,12 +4870,12 @@ function magicalOverlay(g, s) {
   const nm = (id) => esc(g.players.find((p) => p.id === id)?.name ?? '?');
   const head = over
     ? (g.winners.includes(me) ? '<span class="trophy">🏆</span> 你是瘋狂運動會總冠軍！' : `🏆 ${g.winners.map(nm).join('、')} 奪下總冠軍！`)
-    : `🏁 第 ${sm.race}/4 場結算（${sm.track === 'wild' ? '🌋 狂野賽道' : '🌼 溫和賽道'}）`;
+    : `🏁 第 ${sm.race}/4 場結算（${SECOND_WIND.tracks[sm.track]}賽道）`;
 
   const pod = sm.first ? `<div class="ma-podium">
     <div class="ma-pod p1"><div style="font-size:var(--s1);color:var(--accent)">🏆 第 1 名 · 金盃 +${sm.first.pts} 分</div>
       <img src="${maImg(sm.first.base)}" alt=""><b>${esc(MA_MAP[sm.first.base].name)}</b><div class="mute" style="font-size:var(--s1)">${nm(sm.first.ownerId)}</div></div>
-    <div class="ma-pod p2"><div style="font-size:var(--s1);color:#d7e3f5">🥈 第 2 名 · ${sm.second ? `銀徽章 +${sm.second.pts} 分` : '從缺（全遭淘汰）'}</div>
+    <div class="ma-pod p2"><div style="font-size:var(--s1);color:#d7e3f5">🥈 第 2 名 · ${sm.second ? `銀徽章 +${sm.second.pts} 分` : '從缺'}</div>
       ${sm.second ? `<img src="${maImg(sm.second.base)}" alt=""><b>${esc(MA_MAP[sm.second.base].name)}</b><div class="mute" style="font-size:var(--s1)">${nm(sm.second.ownerId)}</div>` : '<div class="mute" style="padding:20px 0">本場銀徽章作廢</div>'}</div>
   </div>` : '';
 
@@ -4988,11 +5158,23 @@ const A = {
     return call('act', { action: { type: 'pirateDecide', ship: +si, dest } });
   },
   // 瘋狂運動會動作
+  maEdition(v) { lb.maSched = v; render(); },
+  maWind(v) {
+    const g = snap.game, option = g.prompt?.options?.[Number(v)];
+    if (option) return call('act', { action: { type:'wind', value:option[0], turn:g.turnNo } });
+  },
+  maMole: () => call('act', {action:{type:'mole'}}),
   maRollOffOk: () => call('act', { action: { type: 'rollOffOk' } }),
   maRoThrow() { triggerRoSpin(); },
   maDraftSel(v) { ma.draftSel = ma.draftSel === v ? null : v; render(); },
   maDraftGo() { const r = ma.draftSel; return call('act', { action: { type: 'draftPick', racer: r } }).then((ok) => { if (ok) ma.draftSel = null; }); },
+  maOrder(v) {
+    const order = ma.order || [...ma.pickSel,...snap.game.sw.extras];
+    ma.order = [v,...order.filter(id => id !== v)];
+    render();
+  },
   maPickCard(v) {
+    ma.order = null;
     const need = snap?.game?.doubleMode ? 2 : 1;
     if (ma.pickSel.includes(v)) ma.pickSel = ma.pickSel.filter((x) => x !== v);
     else if (need === 1) ma.pickSel = [v];
@@ -5000,7 +5182,7 @@ const A = {
     else ma.pickSel = [ma.pickSel[1], v];
     render();
   },
-  maSelectGo() { const racers = [...ma.pickSel]; return call('act', { action: { type: 'selectRacers', racers } }).then((ok) => { if (ok) ma.pickSel = []; }); },
+  maSelectGo() { const racers = [...ma.pickSel]; return call('act', { action: { type: 'selectRacers', racers, order: ma.order || undefined } }).then((ok) => { if (ok) ma.pickSel = []; }); },
   maUnselect: () => call('act', { action: { type: 'unselectRacers' } }),
   maEggPick: (v) => call('act', { action: { type: 'eggPick', racer: v } }),
   maTwinPick: (v) => call('act', { action: { type: 'twinPick', racer: v === 'skip' ? null : v } }),

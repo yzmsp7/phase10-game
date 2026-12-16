@@ -134,6 +134,8 @@ function watch(room) {
 
   if (g.status !== 'play') { room.dl = null; return; }
   const no = g.turnNo, cur = g.players[g.turn].id;
+  // 轉折卡可連抽。保留翻牌和閱讀時間，避免電腦的下一次擲骰蓋掉卡片。
+  const twistMs = room.kind === 'magical' ? g.twistAnimMs || 0 : 0;
 
   // 瘋狂運動會選秀比骰階段：等所有真人按確認才進入選秀；電腦玩家於骰子落地後自動確認
   if (room.kind === 'magical' && g.stage === 'rollOff') {
@@ -175,7 +177,7 @@ function watch(room) {
   if (isBot(room, cur) && K(room).eng.botPlay && !(room.kind === 'magical' && g.stage === 'select')) {
     room.dl = null;
     const maDelay = g.stage === 'race' ? Math.min(5500, Math.max(1800, (g.lastAnimMs || 0) + 650)) : 950;
-    const baseDelay = room.settings.botDelay ?? (room.kind === 'magical' ? maDelay : (g.ev?.kind === 'roll' ? 3400 : 1350));
+    const baseDelay = room.settings.botDelay ?? (room.kind === 'magical' ? maDelay + twistMs : (g.ev?.kind === 'roll' ? 3400 : 1350));
     room.botTimer = setTimeout(() => {
       if (room.game !== g || g.status !== 'play' || g.turnNo !== no) return;
       try { K(room).eng.botPlay(g, cur); } catch (e) { console.error(e); try { K(room).eng.autoPlay(g, cur); } catch {} }
@@ -185,7 +187,7 @@ function watch(room) {
     return;
   }
 
-  if (room.dl?.no !== no) room.dl = { no, at: Date.now() + room.settings.turn * 1000 };
+  if (room.dl?.no !== no) room.dl = { no, at: Date.now() + room.settings.turn * 1000 + twistMs };
   room.timer = setTimeout(() => {
     if (room.game !== g || g.status !== 'play' || g.turnNo !== no) return;
     room.dl = null; // 代打若失敗（牌堆空）也會重新倒數，不會空轉
@@ -341,6 +343,10 @@ const findAuth = (code, token) => {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    if (req.method === 'GET' && url.pathname === '/second-wind-data.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
+      return res.end(fs.readFileSync(path.join(__dirname, 'second-wind-data.js')));
+    }
     if (req.method === 'GET' && url.pathname === '/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       return res.end(fs.readFileSync(path.join(__dirname, 'index.html')));

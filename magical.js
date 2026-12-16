@@ -4,12 +4,17 @@
 const { randomInt } = require('node:crypto');
 const { err, shuffle } = require('./game');
 
+const SW = require('./second-wind-data');
 const FINISH = 30;
 const SECOND_CORNER = 15;
 const GOLD_CHIPS = [3, 4, 5, 6];
 const SILVER_CHIPS = [1, 2, 3, 4];
 
 const SCHEDULES = {
+  wind: ['twisty', 'whirly', 'twisty', 'whirly'],
+  twisty: Array(4).fill('twisty'),
+  whirly: Array(4).fill('whirly'),
+  mixed: ['mild', 'wild', 'twisty', 'whirly'],
   std: ['mild', 'wild', 'mild', 'wild'],
   mild: ['mild', 'mild', 'mild', 'mild'],
   wild: ['wild', 'wild', 'wild', 'wild'],
@@ -74,7 +79,8 @@ const RACERS = [
   { id: 'twin', name: '雙胞胎', en: 'Twin', color: '#c45e9c', short: '賽前複製先前場次的冠軍能力', desc: '比賽開始前，可選擇一位先前場次奪冠的選手並獲得其能力（含賽前能力）。', beforeRace: true },
 ];
 
-const RACER_MAP = Object.fromEntries(RACERS.map((r) => [r.id, r]));
+const ALL_RACERS = [...RACERS, ...SW.racers];
+const RACER_MAP = Object.fromEntries(ALL_RACERS.map((r) => [r.id, r]));
 const PCOLORS = ['#e63946', '#2a7de1', '#27a85d', '#e59f1a', '#8c4dd6', '#e05a9f'];
 
 const log = (g, m) => { g.log.push(m); if (g.log.length > 80) g.log.shift(); };
@@ -88,6 +94,12 @@ const nextIn = (g, i) => {
   for (let k = 1; k <= n; k++) { const j = (i + k) % n; if (g.players[j].in) return j; }
   return i;
 };
+
+const wind = require('./second-wind')({
+  RACER_MAP, emit, log, playerOf, racerOf, indexOf, activeRacers, activePlayers, leadRacers, lastRacers,
+  hasPower, racersWithPower, orderByTurn, syncTurn, racerLabel, totalPoints, addBronze,
+  moveRacer, warpRacer, triggerScoocher, finishRace, handleCrossFinish, startRacerTurn, advanceBeforeRace,
+});
 
 function totalPoints(p) {
   const gs = p.golds.reduce((a, x) => a + x, 0);
@@ -162,7 +174,8 @@ function lastRacers(g) {
 
 function effectivePower(g, r, depth = 0) {
   if (!r || !r.active || depth > 4) return null;
-  let pid = r.base;
+  if (g.wind && wind.muted(g, r)) return null;
+  let pid = g.wind ? (r.copiedPower || r.base) : r.base;
   if (pid === 'egg' || pid === 'twin') pid = r.copiedPower || null;
   if (!pid) return null;
   if (pid === 'copycat') {
@@ -178,7 +191,8 @@ function effectivePower(g, r, depth = 0) {
 }
 
 function hasPower(g, r, pid) {
-  return effectivePower(g, r) === pid;
+  return effectivePower(g, r) === pid ||
+    !!(g.wind && r?.active && r.gained?.includes(pid) && !wind.muted(g, r));
 }
 
 // 取得場上擁有某能力的活著選手（順序：原版擁有者優先於 Copycat，再依行動順位）
@@ -253,7 +267,7 @@ function syncTurn(g) {
 }
 
 function create(players, { schedule = 'std', double3p = false } = {}) {
-  const sched = SCHEDULES[schedule] ? schedule : 'std';
+  const sched = Object.hasOwn(SCHEDULES, schedule) ? schedule : 'std';
   const n = players.length;
   const mode = n === 2 ? '2p' : (n === 3 && double3p) ? '3p2' : 'std';
   const doubleMode = mode !== 'std';
@@ -262,9 +276,12 @@ function create(players, { schedule = 'std', double3p = false } = {}) {
     roster: [], used: [], selected: null,
     golds: [], silvers: [], bronze: 0, racePts: 0, turnsTaken: 0,
   }));
-  const deck = shuffle(RACERS.map((r) => r.id));
+  const windGame = SCHEDULES[sched].some(t => t === 'twisty' || t === 'whirly');
+  const pool = sched === 'mixed' ? ALL_RACERS : windGame ? SW.racers : RACERS;
+  const deck = shuffle(pool.map((r) => r.id));
   const g = {
     status: 'play', stage: 'rollOff', mode, doubleMode,
+    wind: windGame, twists: windGame ? shuffle(Object.keys(SW.twists)) : [],
     scheduleKey: sched, schedule: [...SCHEDULES[sched]],
     race: 0, track: SCHEDULES[sched][0],
     turn: 0, turnNo: 1, evNo: 0, ev: null, evFeed: [], log: [],
@@ -365,6 +382,7 @@ function handleDraftPick(g, pid, racerId) {
 // --- 賽前同時秘密出戰選擇（Select） ---
 function beginRaceSelect(g, nextStarterIdx) {
   g.race++;
+  if (g.wind) wind.reset(g);
   g.track = g.schedule[g.race - 1] || 'mild';
   g.status = 'play';
   g.stage = 'select';
@@ -392,11 +410,11 @@ function beginRaceSelect(g, nextStarterIdx) {
     const ro = rollOff(act.map((p) => p.id));
     g.activePlayerIdx = indexOf(g, ro.winner);
     const roTxt = ro.rolls.map((x) => `${playerOf(g, x.id).name} 🎲${x.d}`).join('、');
-    log(g, `🏁 第 ${g.race}/4 場（${g.track === 'wild' ? '🌋 狂野賽道' : '🌼 溫和賽道'}）！比骰決定先手：${roTxt} → ${playerOf(g, ro.winner).name} 先攻！`);
+    log(g, `🏁 第 ${g.race}/4 場（${SW.tracks[g.track]}賽道）！比骰決定先手：${roTxt} → ${playerOf(g, ro.winner).name} 先攻！`);
     emit(g, { kind: 'rollOff', rolls: ro.rolls, winner: ro.winner, tag: '先攻', title: `第 ${g.race} 場：${playerOf(g, ro.winner).name} 先攻！`, sub: roTxt, tone: 'gold' });
   } else {
     g.activePlayerIdx = nextStarterIdx;
-    log(g, `🏁 第 ${g.race}/4 場（${g.track === 'wild' ? '🌋 狂野賽道' : '🌼 溫和賽道'}）！本場由 ${g.players[g.activePlayerIdx].name} 先攻！`);
+    log(g, `🏁 第 ${g.race}/4 場（${SW.tracks[g.track]}賽道）！本場由 ${g.players[g.activePlayerIdx].name} 先攻！`);
   }
 
   // 最後一場若剛好只剩需要出戰的數量，不強制自動選，讓玩家可確認（但電腦玩家會立刻選好）
@@ -404,7 +422,7 @@ function beginRaceSelect(g, nextStarterIdx) {
   g.turnNo++;
 }
 
-function handleSelectRacers(g, pid, racers) {
+function handleSelectRacers(g, pid, racers, order) {
   if (g.stage !== 'select') err('目前不在出戰選擇階段');
   const p = playerOf(g, pid);
   if (!p?.in) err('玩家不在場上');
@@ -415,6 +433,9 @@ function handleSelectRacers(g, pid, racers) {
   for (const r of racers) {
     if (!avail.includes(r)) err('只能選擇尚未出賽的選手');
   }
+  const ids = [...new Set([...racers, ...(p.extras || []).map(x => x.base)])];
+  if (order !== undefined && (!Array.isArray(order) || order.length !== ids.length || !ids.every(id => order.includes(id)))) err('出戰順序無效');
+  p.lineupOrder = order || ids;
   p.selected = [...racers];
   if (activePlayers(g).every((x) => x.selected)) {
     revealAndStartRace(g);
@@ -437,12 +458,13 @@ function revealAndStartRace(g) {
   g.racers = [];
   const names = [];
   for (const p of act) {
-    p.selected.forEach((rid, slot) => {
-      p.used.push(rid);
+    p.used.push(...p.selected);
+    const lineup = wind.lineup(p);
+    lineup.forEach(({base: rid, gained}, slot) => {
       g.racers.push({
         id: `${p.id}:${rid}`,
         ownerId: p.id,
-        base: rid,
+        base: rid, gained,
         slot,
         pos: 0,
         tripped: false,
@@ -464,12 +486,13 @@ function revealAndStartRace(g) {
   log(g, `📣 同時翻牌亮出陣容：${names.join('、')}`);
   emit(g, { kind: 'reveal', title: `第 ${g.race}/4 場選手全員就位！`, sub: names.join(' · '), tone: 'gold' });
 
+  if (g.wind) wind.prepare(g);
   // 建立賽前能力（beforeRace）佇列：從先攻玩家開始順時針
   g.stage = 'beforeRace';
   g.queue = [];
   const ordered = orderByTurn(g, activeRacers(g));
   for (const r of ordered) {
-    if (r.base === 'egg' || r.base === 'twin' || r.base === 'sisyphus') {
+    if (g.wind || r.base === 'egg' || r.base === 'twin' || r.base === 'sisyphus') {
       g.queue.push({ kind: 'beforeRace', racerId: r.id });
     }
   }
@@ -482,7 +505,8 @@ function advanceBeforeRace(g) {
     const r = racerOf(g, task.racerId);
     if (!r || !r.active) continue;
     const pid = r.copiedPower || r.base;
-    if (pid === 'egg' && !r.copiedPower) {
+    if (g.wind && wind.before(g, r, pid)) return;
+    if (pid === 'egg' && (!r.copiedPower || r.copiedPower === 'egg')) {
       const choices = g.deck.splice(0, 3);
       if (choices.length) {
         g.prompt = { kind: 'eggPick', pid: r.ownerId, racerId: r.id, choices };
@@ -490,7 +514,7 @@ function advanceBeforeRace(g) {
         g.turnNo++;
         return;
       }
-    } else if (pid === 'twin' && !r.copiedPower) {
+    } else if (pid === 'twin' && (!r.copiedPower || r.copiedPower === 'twin')) {
       const uniq = [...new Set(g.prevWinners)];
       if (uniq.length) {
         g.prompt = { kind: 'twinPick', pid: r.ownerId, racerId: r.id, choices: uniq };
@@ -530,7 +554,7 @@ function beginPlayerTurn(g) {
   const p = g.players[g.activePlayerIdx];
   const mine = activeRacers(g).filter((r) => r.ownerId === p.id);
 
-  if (mine.length === 1) {
+  if (g.wind || mine.length === 1) {
     startRacerTurn(g, mine[0]);
   } else {
     // 雙選手模式：讓玩家選擇先動哪位（2 人局首回合只需選 1 位）
@@ -546,6 +570,7 @@ function startRacerTurn(g, r) {
   if (!r || !r.active) return advanceAfterRacerTurn(g);
   g.activeRacerId = r.id;
   if (!g.usedRacersThisTurn.includes(r.id)) g.usedRacersThisTurn.push(r.id);
+  if (g.wind && wind.stalled(g, r)) return finishRace(g);
   r.turnStartPos = r.pos;
   g.turnCtx = {
     racerId: r.id,
@@ -571,7 +596,13 @@ function startRacerTurn(g, r) {
 
 // 主驅動器：先清完中斷/連鎖事件佇列，再推進當前回合的下一個階段
 function continueTurn(g) {
+  let iterations = 0;
   while (g.status === 'play') {
+    if (g.wind && ++iterations > 1000) {
+      log(g, '連鎖效果陷入循環，本場提前結束。');
+      return finishRace(g);
+    }
+    if (g.wind && wind.checkEnd(g)) return;
     // 1. 先處理佇列裡的連鎖事件（賽道機關、能力觸發、決鬥、吸盤魚等）
     if (g.queue.length) {
       if (processNextQueued(g)) return; // 需要等待玩家輸入（已設 g.prompt）
@@ -585,10 +616,18 @@ function continueTurn(g) {
 
     // 若主動選手已完賽或被淘汰，直接結束該選手回合
     if (!r || !r.active) {
+      if (g.wind && ctx.follow) {
+        wind.follow(g, ctx);
+        continue;
+      }
       ctx.phase = 'done';
     }
 
     if (ctx.phase === 'start') {
+      if (g.wind && wind.start(g, r, ctx)) {
+        if (g.prompt) return;
+        continue;
+      }
       // 幕後黑手首回合必選預言（即使絆倒也是首回合開始）
       if (hasPower(g, r, 'mastermind') && !r.mastermindPicked) {
         r.mastermindPicked = true;
@@ -602,7 +641,7 @@ function continueTurn(g) {
         ctx.blimpMod = r.pos < SECOND_CORNER ? 3 : -1;
       }
       // 檢查是否絆倒：爬起來並跳過主要移動（不擲骰，但回合結束仍會觸發吐槽怪！）
-      if (r.tripped) {
+      if (r.tripped && !hasPower(g, r, 'penguin')) {
         r.tripped = false;
         log(g, `🩹 ${racerLabel(g, r)} 從絆倒中爬起（跳過本次主要移動）`);
         emit(g, { kind: 'recover', by: r.ownerId, racer: r.base, title: `${racerLabel(g, r)} 爬起來了`, sub: '跳過本次主要移動', tone: 'blue' });
@@ -707,16 +746,21 @@ function continueTurn(g) {
     }
 
     if (ctx.phase === 'chooseMain') {
+      if (g.wind && wind.chooseMain(g, r, ctx)) return;
       const canLegs = hasPower(g, r, 'legs');
       const flipTargets = hasPower(g, r, 'flip_flop') ? activeRacers(g).filter((x) => x.id !== r.id).map((x) => x.id) : [];
       const canGenius = hasPower(g, r, 'genius');
-      g.prompt = { kind: 'mainAction', pid: r.ownerId, racerId: r.id, canLegs, flipTargets, canGenius };
+      g.prompt = { kind: 'mainAction', pid: r.ownerId, racerId: r.id, canLegs, flipTargets, canGenius, canMole: g.wind && wind.canMole(g, r) };
       syncTurn(g);
       g.turnNo++;
       return;
     }
 
     if (ctx.phase === 'afterRoll') {
+      if (g.wind && wind.afterRoll(g, r, ctx)) {
+        if (g.prompt) return;
+        continue;
+      }
       const canMag = hasPower(g, r, 'magician') && ctx.magicianRerolls < 2;
       const dmList = racersWithPower(g, 'dicemonger', r.id);
       const canDM = dmList.length > 0 && !ctx.dicemongerUsed;
@@ -737,6 +781,10 @@ function continueTurn(g) {
     if (ctx.phase === 'commitRoll') {
       ctx.finalRoll = ctx.roll;
       const d = ctx.finalRoll;
+      if (g.wind && wind.commit(g, r, ctx)) {
+        if (g.prompt) return;
+        continue;
+      }
       // 天才預測檢查
       if (ctx.geniusGuess != null) {
         if (ctx.geniusGuess === d) {
@@ -859,7 +907,11 @@ function continueTurn(g) {
         }
       }
 
-      const total = Math.max(0, base + mod);
+      const total = g.wind ? wind.distance(g, r, ctx, base, mod, notes) : Math.max(0, base + mod);
+      if (g.wind && g.sw.cards.includes('limit') && Math.abs(total) >= 6) {
+        wind.eliminate(g, r, '禁止奔跑');
+        continue;
+      }
       const modStr = notes.length ? `（${notes.join('、')}）` : '';
       log(g, `🏃 ${racerLabel(g, r)} 主要移動 ${total} 格${modStr}`);
       moveRacer(g, r, total, { isMain: true, tripAfter: ctx.rocketUsed });
@@ -868,6 +920,10 @@ function continueTurn(g) {
     }
 
     if (ctx.phase === 'turnEnd') {
+      if (g.wind && wind.end(g, r, ctx)) {
+        if (g.prompt) return;
+        continue;
+      }
       // 吐槽怪：任一選手結束回合時，離回合開始位置 ≤1 格，吐槽怪前進 2 格
       if (r && r.active && Math.abs(r.pos - r.turnStartPos) <= 1) {
         const hecklers = racersWithPower(g, 'heckler', r.id);
@@ -883,6 +939,7 @@ function continueTurn(g) {
     }
 
     if (ctx.phase === 'done') {
+      if (g.wind && wind.afterTurn(g, ctx)) continue;
       const extra = ctx.extraTurn && r && r.active;
       g.turnCtx = null;
       if (extra) {
@@ -910,6 +967,7 @@ function advanceAfterRacerTurn(g) {
       return;
     }
   }
+  if (g.wind) return wind.advance(g);
   // 雙選手模式：同一位玩家還要移動第 2 位選手（2 人局首回合例外，只動 1 位）
   if (g.doubleMode && p?.in && !(g.mode === '2p' && p.turnsTaken === 0)) {
     const rest = activeRacers(g).filter((r) => r.ownerId === p.id && !g.usedRacersThisTurn.includes(r.id));
@@ -1012,6 +1070,7 @@ function moveRacer(g, r, delta, opts = {}) {
     g.queue.push({ kind: 'suckerfish', racerId: sf.id, targetPos: to, leaderId: r.id });
   }
 
+  if (g.wind) wind.passing(g, r, from, to, opts);
   // 超越判定（Passing：起點在後、終點在前）
   if (dir > 0) {
     const passed = orderByTurn(g, activeRacers(g).filter((o) => o.id !== r.id && from < o.pos && o.pos < to), r.id);
@@ -1033,6 +1092,7 @@ function moveRacer(g, r, delta, opts = {}) {
     }
   }
 
+  if (g.wind && wind.crossTwist(g, r, from, to)) return true;
   // 檢查衝過終點線
   if (to >= FINISH) {
     handleCrossFinish(g, r);
@@ -1043,18 +1103,19 @@ function moveRacer(g, r, delta, opts = {}) {
   return true;
 }
 
-function warpRacer(g, r, toPos) {
+function warpRacer(g, r, toPos, options = {}) {
   if (g.status !== 'play' || !r || !r.active) return;
   const from = r.pos;
   const to = Math.max(0, Math.min(FINISH - 1, toPos));
   r.pos = to;
   emit(g, { kind: 'warp', by: r.ownerId, racerId: r.id, racer: r.base, from, to });
   syncCopycats(g);
-  queueAfterStep(g, r, from, to, { isWarp: true });
+  queueAfterStep(g, r, from, to, { isWarp: true, ...options });
 }
 
 function queueAfterStep(g, r, _from, to, _opts = {}) {
   if (g.status !== 'play' || !r.active || to >= FINISH) return;
+  if (g.wind && wind.landing(g, r, to, _opts)) return;
   // 優先順序 1：賽道特殊格（Wild Wilds）
   if (g.track === 'wild' && WILD_SPACES[to]) {
     g.queue.push({ kind: 'trackSpace', racerId: r.id, pos: to });
@@ -1069,6 +1130,7 @@ function processNextQueued(g) {
   const trackIdx = g.queue.findIndex((t) => t.kind === 'trackSpace');
   const task = trackIdx >= 0 ? g.queue.splice(trackIdx, 1)[0] : g.queue.shift();
 
+  if (g.wind && task.kind === 'sw') return wind.queued(g, task);
   if (task.kind === 'trackSpace') {
     const r = racerOf(g, task.racerId);
     if (!r || !r.active || r.pos !== task.pos) return false;
@@ -1099,6 +1161,7 @@ function processNextQueued(g) {
     const r = racerOf(g, task.racerId);
     if (!r || !r.active || r.pos !== task.pos) return false;
     const pos = task.pos;
+    if (g.wind) wind.stop(g, r);
 
     // 1) 巨嬰（Huge Baby）：除起點(0)外沒人能同格，原版優先於 Copycat
     if (pos > 0) {
@@ -1225,6 +1288,7 @@ function processNextQueued(g) {
 }
 
 function handleCrossFinish(g, r) {
+  if (g.wind && wind.cross(g, r)) return;
   r.active = false;
   r.finished = true;
   r.pos = FINISH;
@@ -1261,6 +1325,7 @@ function finishRace(g) {
   g.prompt = null;
   g.turnCtx = null;
 
+  if (g.wind && wind.finish(g)) return;
   const goldVal = GOLD_CHIPS[g.race - 1];
   const silverVal = SILVER_CHIPS[g.race - 1];
   const first = g.finishers[0] ? racerOf(g, g.finishers[0]) : null;
@@ -1282,7 +1347,11 @@ function finishRace(g) {
   let nextStarterIdx = g.activePlayerIdx;
   if (g.race < 4) {
     const act = activePlayers(g);
-    if (g.mode === '2p' && act.length === 2) {
+    if (g.wind && g.doubleMode) {
+      const low = Math.min(...act.map(p => p.racePts));
+      const tied = act.filter(p => p.racePts === low).map(p => p.id);
+      nextStarterIdx = indexOf(g, tied.length === 1 ? tied[0] : rollOff(tied).winner);
+    } else if (g.mode === '2p' && act.length === 2) {
       // 2 人變體（PDF p.26）：本場得分較低者先攻；同分則比骰
       if (act[0].racePts < act[1].racePts) nextStarterIdx = indexOf(g, act[0].id);
       else if (act[1].racePts < act[0].racePts) nextStarterIdx = indexOf(g, act[1].id);
@@ -1335,6 +1404,7 @@ function finishRace(g) {
 function act(g, pid, a) {
   if (!a || typeof a !== 'object') err('無效的動作');
   g.lastAnimMs = 0;
+  g.twistAnimMs = 0;
   if (g.status === 'raceEnd') {
     if (a.type !== 'next') err('請先按準備進入下一場比賽');
     const p = playerOf(g, pid);
@@ -1364,7 +1434,7 @@ function act(g, pid, a) {
     return handleDraftPick(g, pid, a.racer);
   }
   if (g.stage === 'select') {
-    if (a.type === 'selectRacers') return handleSelectRacers(g, pid, a.racers);
+    if (a.type === 'selectRacers') return handleSelectRacers(g, pid, a.racers, a.order);
     if (a.type === 'unselectRacers') return handleUnselectRacers(g, pid);
     err('請選擇本場出戰選手');
   }
@@ -1373,6 +1443,11 @@ function act(g, pid, a) {
   if (!pr) err('目前不需要操作');
   if (pr.pid !== pid) err('還沒輪到你操作');
 
+  if (pr.kind === 'wind') {
+    wind.answer(g, pr, a);
+    if (g.prompt || g.status !== 'play') return;
+    return g.stage === 'beforeRace' ? advanceBeforeRace(g) : continueTurn(g);
+  }
   // 賽前選擇（Egg / Twin）
   if (pr.kind === 'eggPick') {
     if (a.type !== 'eggPick' || !pr.choices.includes(a.racer)) err('請從 3 位選手中選 1 位');
@@ -1381,7 +1456,7 @@ function act(g, pid, a) {
     g.prompt = null;
     log(g, `🥚 ${playerOf(g, pid).name} 的奇蹟蛋孵化出「${RACER_MAP[a.racer].name}」的能力！`);
     emit(g, { kind: 'power', by: pid, racer: 'egg', title: `奇蹟蛋孵化：${RACER_MAP[a.racer].name}！`, sub: RACER_MAP[a.racer].short, tone: 'gold' });
-    if (a.racer === 'sisyphus' || a.racer === 'twin') g.queue.unshift({ kind: 'beforeRace', racerId: r.id });
+    if (g.wind || a.racer === 'sisyphus' || a.racer === 'twin') g.queue.unshift({ kind: 'beforeRace', racerId: r.id });
     return advanceBeforeRace(g);
   }
   if (pr.kind === 'twinPick') {
@@ -1392,7 +1467,7 @@ function act(g, pid, a) {
       r.copiedPower = a.racer;
       log(g, `👯 ${playerOf(g, pid).name} 的雙胞胎複製了前冠軍「${RACER_MAP[a.racer].name}」的能力！`);
       emit(g, { kind: 'power', by: pid, racer: 'twin', title: `雙胞胎複製：${RACER_MAP[a.racer].name}`, sub: RACER_MAP[a.racer].short, tone: 'gold' });
-      if (a.racer === 'sisyphus') g.queue.unshift({ kind: 'beforeRace', racerId: r.id });
+      if (g.wind || a.racer === 'sisyphus') g.queue.unshift({ kind: 'beforeRace', racerId: r.id });
     } else {
       log(g, `👯 ${playerOf(g, pid).name} 的雙胞胎放棄複製`);
     }
@@ -1471,13 +1546,19 @@ function act(g, pid, a) {
   if (pr.kind === 'mainAction') {
     const r = racerOf(g, pr.racerId);
     const ctx = g.turnCtx;
+    if (a.type === 'mole' && pr.canMole) {
+      g.prompt = null;
+      ctx.mole = true;
+      ctx.phase = 'doMainMove';
+      return continueTurn(g);
+    }
     if (a.type === 'roll') {
       if (a.guess != null) {
         if (!pr.canGenius || !Number.isInteger(a.guess) || a.guess < 1 || a.guess > 6) err('無效的預測點數');
         ctx.geniusGuess = a.guess;
       }
       g.prompt = null;
-      ctx.roll = randomInt(1, 7);
+      ctx.roll = g.wind ? wind.roll(g, r) : randomInt(1, 7);
       log(g, `🎲 ${racerLabel(g, r)} 擲出 ${ctx.roll} 點${ctx.geniusGuess ? `（預測 ${ctx.geniusGuess}）` : ''}`);
       emit(g, { kind: 'roll', by: pid, racerId: r.id, racer: r.base, d: ctx.roll, from: r.pos, guess: ctx.geniusGuess, title: `${racerLabel(g, r)} 擲出 ${ctx.roll} 點`, tone: 'gold' });
       ctx.phase = 'afterRoll';
@@ -1522,7 +1603,7 @@ function act(g, pid, a) {
       if (!pr.canMag) err('魔術師重骰次數已用完');
       g.prompt = null;
       ctx.magicianRerolls++;
-      ctx.roll = randomInt(1, 7);
+      ctx.roll = g.wind ? wind.roll(g, r) : randomInt(1, 7);
       log(g, `🎩 ${racerLabel(g, r)} 施展魔術重骰 → 骰出 ${ctx.roll} 點！`);
       emit(g, { kind: 'roll', by: pid, racerId: r.id, racer: r.base, d: ctx.roll, from: r.pos, reroll: 'mag', title: `${racerLabel(g, r)} 魔術重骰：${ctx.roll} 點`, tone: 'gold' });
       triggerScoocher(g, r, 'magician');
@@ -1533,7 +1614,7 @@ function act(g, pid, a) {
       if (!pr.canDM) err('本回合已使用過骰子商人重骰');
       g.prompt = null;
       ctx.dicemongerUsed = true;
-      ctx.roll = randomInt(1, 7);
+      ctx.roll = g.wind ? wind.roll(g, r) : randomInt(1, 7);
       log(g, `🎰 ${racerLabel(g, r)} 使用骰子商人重骰 → 骰出 ${ctx.roll} 點！`);
       emit(g, { kind: 'roll', by: pid, racerId: r.id, racer: r.base, d: ctx.roll, from: r.pos, reroll: 'dm', title: `${racerLabel(g, r)} 商人重骰：${ctx.roll} 點`, tone: 'gold' });
       const dms = racersWithPower(g, 'dicemonger', r.id);
@@ -1595,7 +1676,8 @@ function act(g, pid, a) {
     const dl = racerOf(g, pr.racerId), foe = racerOf(g, pr.foeId);
     g.prompt = null;
     if (a.use && dl?.active && foe?.active && dl.pos === foe.pos) {
-      const d1 = randomInt(1, 7), d2 = randomInt(1, 7);
+      const d1 = g.wind ? wind.roll(g, dl) : randomInt(1, 7);
+      const d2 = g.wind ? wind.roll(g, foe) : randomInt(1, 7);
       const win = d1 >= d2 ? dl : foe;
       log(g, `⚔️ 決鬥！${racerLabel(g, dl)} 🎲${d1} vs ${racerLabel(g, foe)} 🎲${d2} → ${racerLabel(g, win)} 勝出前進 2 格！`);
       emit(g, { kind: 'duel', by: pid, racer: dl.base, racer1: dl.base, owner1: dl.ownerId, racer2: foe.base, owner2: foe.ownerId, d1, d2, winner: win.id, winSide: d1 >= d2 ? 1 : 2, title: `⚔️ 決鬥！${d1} vs ${d2}`, sub: `${racerLabel(g, win)} 勝出前進 2 格`, tone: 'gold' });
@@ -1653,7 +1735,9 @@ function leave(g, pid) {
     if (activePlayers(g).every((x) => x.selected)) revealAndStartRace(g);
     else syncTurn(g);
   } else if (g.status === 'play') {
-    if (g.prompt?.pid === pid) {
+    if (g.wind && g.stage === 'race' && activeRacers(g).length <= 1) {
+      wind.checkEnd(g);
+    } else if (g.prompt?.pid === pid) {
       autoPlay(g, pid);
     } else if (g.players[g.activePlayerIdx]?.id === pid) {
       g.turnCtx = null;
@@ -1701,6 +1785,8 @@ function autoPlay(g, pid) {
   const pr = g.prompt;
   if (!pr) return;
   const actor = pr.pid;
+  if (pr.kind === 'wind') return act(g, pr.pid, wind.bot(pr, g.turnNo));
+  if (pr.canMole && !g.sw.cards.includes('limit')) return act(g, pr.pid, {type:'mole'});
   switch (pr.kind) {
     case 'eggPick': return act(g, actor, { type: 'eggPick', racer: pr.choices[0] });
     case 'twinPick': return act(g, actor, { type: 'twinPick', racer: pr.choices[0] ?? null });
@@ -1751,6 +1837,8 @@ function botPlay(g, pid) {
   if (!pr || pr.pid !== pid) return;
   const r = pr.racerId ? racerOf(g, pr.racerId) : null;
 
+  if (pr.kind === 'wind') return act(g, pr.pid, wind.bot(pr, g.turnNo));
+  if (pr.canMole && !g.sw.cards.includes('limit')) return act(g, pr.pid, {type:'mole'});
   switch (pr.kind) {
     case 'eggPick': {
       const best = [...pr.choices].sort((a, b) => (DRAFT_TIER[b] ?? 60) - (DRAFT_TIER[a] ?? 60))[0];
@@ -1824,6 +1912,7 @@ function view(g, pid) {
   const me = playerOf(g, pid);
   return {
     status: g.status, stage: g.stage, mode: g.mode, doubleMode: g.doubleMode,
+    wind: g.wind, sw: g.wind ? wind.view(g, me) : null,
     scheduleKey: g.scheduleKey, schedule: g.schedule,
     race: g.race, track: g.track,
     turn: g.players[g.turn]?.id ?? null,
@@ -1847,10 +1936,12 @@ function view(g, pid) {
     myRoster: me ? me.roster : [],
     myUsed: me ? me.used : [],
     mySelected: me ? me.selected : null,
+    myOrder: me?.selected ? me.lineupOrder : null,
     racers: g.racers.map((r) => ({
       id: r.id, ownerId: r.ownerId, base: r.base,
       copiedPower: r.copiedPower, copyTarget: r.copyTarget,
       effPower: effectivePower(g, r),
+      gained: r.gained, hogs: r.hogs, beast: r.beast, soulmate: r.soulmate,
       pos: r.pos, tripped: r.tripped, active: r.active,
       finished: r.finished, eliminated: r.eliminated, finishOrder: r.finishOrder,
       mastermindTarget: r.mastermindTarget,
@@ -1867,7 +1958,7 @@ function view(g, pid) {
     })),
     nextReady: g.nextReady,
     ev: g.ev,
-    evFeed: g.evFeed.slice(-20),
+    evFeed: g.twistAnimMs ? g.evFeed : g.evFeed.slice(-20),
     log: g.log.slice(-30),
     summary: g.summary,
     winners: g.winners,
@@ -1875,6 +1966,6 @@ function view(g, pid) {
 }
 
 module.exports = {
-  RACERS, RACER_MAP, WILD_SPACES, SCHEDULES, GOLD_CHIPS, SILVER_CHIPS, FINISH, SECOND_CORNER,
+  RACERS, SW, RACER_MAP, WILD_SPACES, SCHEDULES, GOLD_CHIPS, SILVER_CHIPS, FINISH, SECOND_CORNER,
   create, act, leave, autoPlay, botPlay, view,
 };
