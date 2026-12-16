@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMin slice">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#39b7fc"/><stop offset=".44" stop-color="#bdfff5"/><stop offset="1" stop-color="#fffac9"/>
+    </linearGradient>
+    <linearGradient id="lawn" x2="0" y2="1">
+      <stop stop-color="#9de842"/><stop offset="1" stop-color="#28b178"/>
+    </linearGradient>
+    <pattern id="stands" width="56" height="38" patternUnits="userSpaceOnUse">
+      <path fill="#3474ba" d="M0 0h56v38H0z"/>
+      <path stroke="#205487" stroke-width="6" d="M0 18h56M0 37h56"/>
+      <path stroke="#ffd043" stroke-width="10" stroke-linecap="round" d="M8 9v3m28-5v3m-14 17v3"/>
+      <path stroke="#ff7170" stroke-width="9" stroke-linecap="round" d="M22 10v3m27 12v3M7 26v3"/>
+      <path stroke="#ecfbff" stroke-width="9" stroke-linecap="round" d="M49 8v3M35 29v3"/>
+    </pattern>
+    <pattern id="bulbs" width="15" height="15" patternUnits="userSpaceOnUse"><circle fill="#fffdd0" cx="7" cy="7" r="6"/></pattern>
+    <g id="grandstand">
+      <path fill="#ecffff" d="M0 190V74q33-12 52 38 41-21 60 22 34-16 48 23 56-36 71 33Z"/>
+      <path fill="#67b1c2" d="M0 290v-66h41v-23h43v51h42v-43h25v-29h56v73h85v77Z"/>
+      <g transform="translate(102 237) rotate(-14)">
+        <path stroke="#327297" stroke-width="13" d="M0 60V-81"/>
+        <rect x="-51" y="-131" width="102" height="69" rx="10" fill="#326291" stroke="white" stroke-width="4"/>
+        <path fill="url(#bulbs)" d="M-45-126h90v60h-90Z" transform="translate(0 6)"/>
+      </g>
+      <path d="M0 233q215 80 537 84v166H0Z" fill="url(#stands)" stroke="#edf9ff" stroke-width="10"/>
+      <path d="M0 332q215 80 537 84" fill="none" stroke="#275487" stroke-width="27"/>
+      <path d="M0 324q215 80 537 84" fill="none" stroke="white" stroke-width="7"/>
+      <path d="M0 420q215 67 537 70v56H0Z" fill="#278fcb" stroke="white" stroke-width="10"/>
+      <path d="M0 30q221 55 450-36" stroke="#176194" stroke-width="3" fill="none"/>
+      <path fill="#ff5248" d="m8 33 36 7-27 35zm156 15 36-2-16 39Z"/>
+      <path fill="#ffdd33" d="m60 43 36 4-23 36zm156 2 36-5-13 39Z"/>
+      <path fill="white" d="M111 48h36l-19 37Z"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1440v900H0Z"/>
+  <use xlink:href="#grandstand"/><use xlink:href="#grandstand" transform="translate(1440) scale(-1 1)"/>
+  <path fill="url(#lawn)" d="M0 480q720 130 1440 0v420H0Z"/>
+  <path fill="#007f7c" opacity=".14" d="m0 524 720 42L0 625Zm0 233 720-191-500 334H0Zm1440-233-720 42 720 59Zm0 233L720 566l500 334h220Z"/>
+  <path fill="none" stroke="#f7ffba" stroke-width="6" d="m0 740 350-96m1090 96-350-96M0 568h1440"/>
+</svg>

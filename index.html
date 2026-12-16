@@ -584,75 +584,86 @@ body.manila-mode button.ghost{border-color:#9e7d4a;color:#f3e4c3}
 .m-map{padding:10px 8px;gap:10px}.m-bay{height:300px;gap:5px}
 .m-boat-svg{width:52px;height:78px}.m-boat-cargo{top:13px;width:24px;height:24px}.m-boat-crew{top:41px;width:36px}
 }
-/* 瘋狂運動會（Magical Athlete）：CMYK 美漫賽道主題（4 級字級、4/8 格線、手機優先） */
-body.magical-mode{--bg:#151226;--panel:#211d3a;--panel2:#2d274e;--ink:#fbf8f1;--mute:#c9c4e4;--accent:#ffd23f;background:radial-gradient(circle at 50% 0%,#28214a 0%,#151226 72%)}
-body.magical-mode .tray{border-top:2px solid #483f78;box-shadow:0 -10px 24px #090712cc}
-body.magical-mode .fmeta,body.magical-mode .fticker{border-color:#483f78}
-body.magical-mode .rxp{border-color:#483f78;box-shadow:0 8px 20px #090712cc}
-body.magical-mode .slot{background:#161229}
-.ma-pbar{display:flex;gap:8px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none}.ma-pbar::-webkit-scrollbar{display:none}
-.ma-pl{flex:0 0 auto;min-width:116px;padding:8px 10px;border-radius:12px;background:var(--panel);border:2px solid #3c3466;text-align:left;color:var(--ink);cursor:pointer;transition:border-color .2s,transform .15s}
-.ma-pl.me{background:#2a244a;border-color:#685ca6}
-.ma-pl.turn{border-color:var(--accent);box-shadow:0 0 14px #ffd23f44}
-.ma-pl.out{opacity:.4}
-.ma-pl-top{display:flex;align-items:center;gap:6px;font-size:var(--s1);font-weight:600}
-.ma-pdot{width:10px;height:10px;border-radius:50%;flex:none;border:1.5px solid #fff}
-.ma-pl-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:90px}
-.ma-pl-pts{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;font-size:var(--s1);color:var(--mute);font-variant-numeric:tabular-nums}
-.ma-pl-pts b{font-size:var(--s2);color:var(--accent)}
-.ma-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:8px 0 12px}
-@media(min-width:640px){.ma-grid{grid-template-columns:repeat(3,1fr)}}
-@media(min-width:860px){.ma-grid{grid-template-columns:repeat(4,1fr)}}
-.ma-rcard{position:relative;display:flex;flex-direction:column;padding:0;overflow:hidden;border-radius:14px;background:#1b1730;border:2.5px solid var(--rc,#ffd23f);color:var(--ink);text-align:left;cursor:pointer;box-shadow:0 6px 16px #07050f99;transition:transform .16s ease,box-shadow .16s ease}
-.ma-rcard:active{transform:scale(.98)}
-.ma-rcard.sel{outline:3px solid var(--accent);box-shadow:0 0 0 3px var(--accent),0 10px 22px #07050fcc;transform:translateY(-3px)}
-.ma-rcard.used{opacity:.42;filter:grayscale(.7);cursor:default}
-.ma-rcard-img{width:100%;aspect-ratio:155/115;object-fit:cover;display:block;border-bottom:2px solid #0b0914;background:#0e0c1a}
-.ma-rcard-bd{padding:8px 10px 10px;display:flex;flex-direction:column;gap:4px;flex:1}
-.ma-rcard-nm{font-size:var(--s2);font-weight:600;line-height:1.2;display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap}
-.ma-rcard-nm small{font-size:11px;font-weight:400;color:var(--mute)}
-.ma-rcard-tx{font-size:var(--s1);color:#e5e1f7;line-height:1.35;font-weight:400}
-.ma-rtag{position:absolute;top:6px;right:6px;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:600;background:#141024e8;color:var(--accent);border:1px solid var(--accent)}
-/* 🏟️ 瘋狂運動會：田徑操場連續跑道（紅土/火山跑道、4條跑道線、180°彎道圓弧、起跑區與衝線區） */
+/* Field day • sports desk and collectible cards */
+body.magical-mode{
+  --bg:#188964;--panel:#102f51;--panel2:#1c486b;--ink:#fff;--mute:#cce8f8;--accent:#ffdf43;--navy:#102d4a;
+  background:var(--bg) url('/assets/magical/stadium.svg') center top/cover fixed;
+}
+.magical-mode #app{max-width:984px}
+.magical-mode .panel,.magical-mode .modal,.magical-mode .tray,.ma-head{
+  border:2px solid #092a4a;border-radius:18px;background:linear-gradient(125deg,#16466b,#0e2848 74%);
+  box-shadow:inset 0 2px #ffffff36,0 4px #062343,0 9px 16px #06324c40
+}
+.magical-mode .tray{margin:4px 0 12px;bottom:8px;z-index:4;padding:10px 14px calc(12px + env(safe-area-inset-bottom));max-height:62dvh;overflow:auto}
+.magical-mode .tray :is(.act,.ma-opt-grid,.ma-guess) button,.ma-fast{
+  position:relative;min-height:44px;border-radius:12px;border:2px solid #112d49;
+  background:linear-gradient(#fff48e,#ffe03b 49%,#ffce21 50%,#ffbd25);color:#142f4b;
+  box-shadow:inset 0 2px #fff9,0 3px #d9780a,0 5px #091e3e;
+}
+.magical-mode .tray button.ghost,.ma-head .ic,.ma-fast[aria-pressed=false]{
+  background:linear-gradient(#31628b,#204770);color:white;border:1px solid #6690b0;box-shadow:inset 0 2px #ffffff22,0 3px #061f38
+}
+.ma-head{display:flex;align-items:center;gap:8px;padding:6px 10px}
+.ma-head .ic{border-radius:12px;font-size:20px}
+.ma-brand{display:flex;gap:10px;align-items:center;flex:1;min-width:0}
+.ma-brand svg{width:48px;flex:none}
+.ma-brand strong{display:block;white-space:nowrap;font-size:24px;font-weight:1000;transform:skew(-10deg);letter-spacing:1px;text-shadow:1px 3px #071f38}
+.ma-brand em{font-style:normal;color:var(--accent)}
+.ma-brand small{color:#d2f6ff;font-size:12px;letter-spacing:1px;white-space:nowrap}
+.ma-fast{font-size:12px;padding:4px 12px;white-space:nowrap}
+.magical-mode .fticker{border:0;background:#0d3250ed;margin-top:8px;min-height:32px;font-weight:600}
+.magical-mode .fticker:before{content:'LIVE';font:italic 900 11px system-ui;background:#d63442;padding:2px 6px;border-radius:5px}
+.magical-mode .fticker span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.magical-mode .rxp{border-color:#31628b}
+.ma-pbar,.ma-rbar{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:8px 3px}
+.ma-pl,.ma-rchip{
+  flex:1 0 auto;display:flex;align-items:center;gap:8px;padding:6px 10px;min-width:128px;
+  border:2px solid var(--navy);border-radius:14px;background:linear-gradient(145deg,#fff 38%,#e2f3ff 38%,#fff 75%);
+  color:var(--navy);box-shadow:inset 0 -3px #bad3e2,0 3px #092a4a;position:relative
+}
+.ma-pl{display:block;border-left:7px solid var(--pc)}
+.ma-pl.turn,.ma-rchip.act{background:linear-gradient(155deg,#fff9bc,#ffdb37);box-shadow:inset 0 -3px #ffae21,0 3px #092a4a}
+.ma-pl.out,.ma-rchip.elim{opacity:.58;text-decoration:line-through}
+.ma-pl-top,.ma-pl-pts{display:flex;align-items:center;gap:4px;font-size:var(--s1);font-weight:700}
+.ma-pl-nm{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ma-pl-pts{justify-content:space-between;font-variant-numeric:tabular-nums;color:#34526a}
+.ma-pl-pts b{font-size:16px;color:#102b4d}
+.ma-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(155px,46%),1fr));gap:12px;margin:12px 0}
+.ma-rcard{position:relative;display:flex;flex-direction:column;padding:4px;overflow:hidden;border-radius:16px;background:var(--rc);border:2px solid white;color:var(--navy);text-align:left;box-shadow:0 4px #061e3a,0 7px 14px #08162380}
+.ma-rcard.used{opacity:.52;filter:grayscale(.7)}
+.ma-rcard-img{width:100%;aspect-ratio:155/115;object-fit:cover;border-radius:10px 10px 0 0;border:1px solid #102d4a}
+.ma-rcard-bd{width:100%;padding:8px;display:flex;flex-direction:column;gap:4px;flex:1;margin-top:4px;background:linear-gradient(145deg,white 50%,#edf7ff 50%);border-radius:0 0 10px 10px}
+.ma-rcard-nm{font-size:var(--s2);font-weight:800;line-height:1.2;display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.ma-rcard-nm small{font-size:11px;color:#405b70;font-style:italic}
+.ma-rcard-tx{font-size:var(--s1);font-weight:500}
+.ma-rtag{position:absolute;top:8px;right:8px;padding:3px 8px;border-radius:8px;font-size:12px;background:var(--navy);color:var(--accent)}
+.ma-rcard:before{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 20%,#fff4 21%,#fff1 33%,transparent 34%);pointer-events:none}
+.ma-rbar{padding:10px 3px;flex:none}
+.ma-rchip{font-size:12px;padding:4px 8px 6px 4px;min-width:118px;text-align:left;white-space:nowrap;border-radius:12px}
+.ma-rchip img{width:36px;height:36px;border-radius:9px;object-fit:cover;border:2px solid var(--pc,#198bb7)}
+.ma-rchip b,.ma-rchip small{display:block}
+.ma-rchip small{color:#33546b;font-size:12px}
+.ma-rchip i{display:block;height:4px;background:#b9d4df;border-radius:2px;margin:2px 0}
+.ma-rchip i:before{content:'';display:block;height:100%;border-radius:inherit;background:var(--pc);width:100%;transform:scaleX(var(--dist));transform-origin:left}
+.ma-rchip span{flex:1}
 .ma-board{
-  --ma-h:68px;--ma-g:17px;--ma-turn:36px;
-  --tr-edge:#ad3828;--tr-mid:#c94935;--tr-hi:#d95740;
-  --tr-line:rgba(255,255,255,.9);--tr-lane:rgba(255,255,255,.34);
-  --tr-curb-a:#f8fafc;--tr-curb-b:#c82828;
-  position:relative;border-radius:18px;padding:10px 10px 12px;margin:8px 0 12px;
-  border:3px solid #163d24;
-  background:
-    radial-gradient(ellipse at 50% -10%,rgba(255,248,196,.2),transparent 58%),
-    radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(5,20,10,.5) 100%),
-    repeating-linear-gradient(90deg,#1d6b3b 0 28px,#237a45 28px 56px);
-  box-shadow:inset 0 0 0 2px rgba(255,255,255,.18),0 10px 26px #06040dcc;
-  overflow:hidden;
+  --ma-h:clamp(52px,calc((100dvh - 498px) / 6),80px);--ma-g:calc(var(--ma-h) / 4);--ma-turn:5%;
+  --tr-edge:#ac322a;--tr-mid:#da4934;--tr-hi:#f36b46;--tr-line:#fff;--tr-lane:#fff6;
+  isolation:isolate;position:relative;border-radius:20px;padding:10px 12px 16px;margin-top:2px;
+  border:3px solid var(--navy);background:linear-gradient(#ebff812e,transparent),repeating-linear-gradient(105deg,#2fb960 0 48px,#3fc763 48px 96px);
+  box-shadow:inset 0 3px #fbffac99,inset 0 -5px #087053,0 4px #092a4a,0 8px 24px #06314c66;
 }
-.ma-board.wild{
-  --tr-edge:#5b203c;--tr-mid:#752c4d;--tr-hi:#8b375c;
-  --tr-line:rgba(255,224,130,.88);--tr-lane:rgba(255,212,128,.28);
-  --tr-curb-a:#ffd23f;--tr-curb-b:#1d1228;
-  border-color:#53204d;
-  background:
-    radial-gradient(ellipse at 50% -5%,rgba(255,112,67,.22),transparent 55%),
-    radial-gradient(ellipse at 50% 50%,transparent 48%,rgba(10,5,18,.62) 100%),
-    repeating-linear-gradient(90deg,#1e152e 0 28px,#261b39 28px 56px);
-  box-shadow:inset 0 0 0 2px rgba(255,166,77,.24),0 10px 26px #06040dcc;
-}
-.ma-bhd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;padding:6px 10px;border-radius:11px;background:rgba(12,16,22,.82);border:1.5px solid rgba(255,255,255,.18);font-size:var(--s1);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-.ma-start{
-  position:relative;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:48px;
-  padding:6px 12px 6px 10px;margin-bottom:8px;border-radius:12px;color:#fff;
-  background:
-    linear-gradient(180deg,transparent calc(33% - .6px),var(--tr-lane) calc(33% - .6px),var(--tr-lane) calc(33% + .6px),transparent calc(33% + .6px)),
-    linear-gradient(180deg,transparent calc(66% - .6px),var(--tr-lane) calc(66% - .6px),var(--tr-lane) calc(66% + .6px),transparent calc(66% + .6px)),
-    linear-gradient(180deg,var(--tr-edge) 0%,var(--tr-hi) 50%,var(--tr-edge) 100%);
-  border:2px solid var(--tr-line);
-  box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 0 0 1px rgba(0,0,0,.18);
-  z-index:2;
-}
-.ma-start::after{content:'START';position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;letter-spacing:3px;color:rgba(255,255,255,.26);pointer-events:none}
-.ma-start-lb{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:var(--s1);letter-spacing:.8px;background:rgba(12,10,20,.78);color:#fff;padding:3px 9px;border-radius:8px;border:1.5px solid rgba(255,255,255,.45);flex:none;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.ma-bhd,.ma-mbar{height:44px;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;font-size:14px;color:white}
+.ma-trackname,.ma-prizes,.ma-start,.ma-mbar{display:flex;align-items:center;gap:8px;font-weight:700;background:#0e3453;border-radius:10px;border:2px solid #092a4a;padding:6px 10px;box-shadow:inset 0 2px #ffffff2e,0 2px #077645}
+.ma-trackname{transform:skew(-6deg);white-space:nowrap}
+.ma-trackname b{color:var(--accent);font-style:italic;font-weight:900;letter-spacing:.5px}
+.ma-prizes{white-space:nowrap;font-size:12px}
+.ma-start{position:relative;flex:1;justify-content:center;background:#07734b99;border:2px dashed #fff9;box-shadow:none;height:44px;padding:0 6px}
+.ma-start-lb{font:italic 900 14px system-ui;letter-spacing:1px;color:white}
+.ma-mbar{font-size:12px;background:var(--navy);padding:0 6px;margin:8px 0 0;height:32px}
+.ma-mbar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ma-mbar button{padding:4px 8px;min-height:34px;white-space:nowrap}
+
 .ma-track{
   display:grid;
   grid-template-columns:var(--ma-turn) repeat(6,minmax(0,1fr)) var(--ma-turn);
@@ -680,52 +691,6 @@ body.magical-mode .slot{background:#161229}
 .ma-entry svg{position:absolute;left:0;top:-10px;width:calc(100% + 1.5px);height:calc(100% + 10px);display:block}
 .ma-endcap{grid-column:8;grid-row:9;position:relative;z-index:1;pointer-events:none;filter:drop-shadow(0 3px 5px rgba(0,0,0,.28))}
 .ma-endcap svg{display:block;width:calc(100% + 1.5px);height:100%;margin-left:-1.5px}
-.ma-median{grid-column:2 / 8;display:flex;align-items:center;justify-content:center;gap:12px;font-size:10px;font-weight:600;letter-spacing:1.2px;color:rgba(255,255,255,.46);text-shadow:0 1px 2px rgba(0,0,0,.45);pointer-events:none;user-select:none}
-.ma-cell{
-  position:relative;height:100%;padding:2px;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  border-right:1.5px dashed rgba(255,255,255,.36);
-  overflow:visible;transition:background-color .2s ease;
-}
-.ma-cell:last-child{border-right:none}
-.ma-cell.alt{background:rgba(0,0,0,.075)}
-.ma-cell.mile{border-right-style:solid;border-right-color:rgba(255,255,255,.68)}
-.ma-cell.corner{background:linear-gradient(180deg,rgba(255,210,63,.22),rgba(255,210,63,.08));box-shadow:inset 3px 0 0 #ffd23f,inset 0 0 14px rgba(255,210,63,.25)}
-.ma-cell.sp-star{background:radial-gradient(circle at 50% 50%,rgba(255,210,63,.28),transparent 72%)}
-.ma-cell.sp-trip{background:repeating-linear-gradient(-45deg,rgba(0,0,0,.24) 0 5px,rgba(255,114,102,.18) 5px 10px)}
-.ma-cell.sp-arr{background:linear-gradient(90deg,rgba(74,222,128,.08),rgba(74,222,128,.3),rgba(74,222,128,.08))}
-.ma-cell.sp-back{background:linear-gradient(90deg,rgba(255,110,96,.1),rgba(255,110,96,.3),rgba(255,110,96,.1))}
-.ma-cell.finish{
-  background:
-    linear-gradient(90deg,rgba(255,210,63,.22),transparent 35%,transparent 65%,rgba(255,210,63,.24)),
-    repeating-conic-gradient(#171422 0 25%,#f9f6ee 0 50%) 50% / 12px 12px;
-  border-left:2.5px solid #ffd23f;
-  box-shadow:inset 0 0 14px rgba(255,210,63,.45);
-}
-.ma-cnum{position:absolute;top:4px;left:3px;font-size:10px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;background:rgba(16,8,6,.56);color:#fff;padding:1px 4px;border-radius:4px;letter-spacing:-.2px;z-index:1;pointer-events:none}
-.ma-cell.mile .ma-cnum,.ma-cell.corner .ma-cnum{background:rgba(20,14,4,.8);color:#ffd23f;box-shadow:0 0 0 1px rgba(255,210,63,.5)}
-.ma-cdir{position:absolute;top:3px;right:3px;font-size:11px;line-height:1;color:rgba(255,255,255,.42);pointer-events:none;font-weight:700}
-.ma-csp{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);font-size:9.5px;font-weight:700;line-height:1.15;padding:1px 5px;border-radius:999px;background:rgba(14,10,24,.88);color:#fff;border:1px solid rgba(255,255,255,.45);white-space:nowrap;z-index:3;pointer-events:none;box-shadow:0 2px 4px rgba(0,0,0,.45)}
-.ma-csp.star{color:#ffd23f;border-color:#ffd23f;background:rgba(36,24,4,.92)}
-.ma-csp.trip{color:#ffb0a8;border-color:#ff7266;background:rgba(46,12,12,.92)}
-.ma-csp.arr{color:#8df2b8;border-color:#5fe094;background:rgba(8,40,22,.92)}
-.ma-csp.back{color:#ffb4a8;border-color:#ff7b6b;background:rgba(48,14,14,.92)}
-.ma-csp.half{color:#ffe082;border-color:#ffd23f;background:rgba(30,22,8,.9)}
-.ma-toks{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px;z-index:4;max-width:100%}
-.ma-toks.crowd{gap:0}.ma-toks.crowd .ma-tok{margin:-2px}
-.ma-tok{position:relative;width:34px;height:34px;border-radius:50%;padding:0;border:2.5px solid var(--pc,#fff);background:#120f21;box-shadow:0 4px 8px rgba(0,0,0,.72),0 0 0 1px rgba(0,0,0,.35);cursor:pointer;flex:none;transition:transform .2s ease}
-.ma-tok img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
-.ma-tok.act{box-shadow:0 0 0 2.5px var(--accent),0 0 16px var(--accent),0 4px 10px rgba(0,0,0,.75);transform:scale(1.14);z-index:5}
-.ma-tok.trip{transform:rotate(-88deg);filter:brightness(.78)}
-.ma-tok.trip::after{content:'💫';position:absolute;top:-7px;right:-6px;font-size:13px;transform:rotate(88deg)}
-.ma-tok.fin::after{content:'🏆';position:absolute;top:-7px;right:-6px;font-size:12px}
-.ma-tok.sm{width:26px;height:26px}
-.ma-tok.xs{width:22px;height:22px;border-width:2px}
-.ma-rbar{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;scrollbar-width:none}.ma-rbar::-webkit-scrollbar{display:none}
-.ma-rchip{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:4px 8px 4px 4px;border-radius:999px;background:var(--panel);border:1.5px solid #423970;color:var(--ink);font-size:var(--s1);cursor:pointer;white-space:nowrap}
-.ma-rchip.act{border-color:var(--accent);background:#332b5e}
-.ma-rchip.elim{opacity:.42;text-decoration:line-through}
-.ma-rchip img{width:24px;height:24px;border-radius:50%;object-fit:cover;border:2px solid var(--pc,#fff)}
 .ma-die-big{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;background:#fff;color:#151226;font-size:var(--s4);font-weight:600;border:2.5px solid #090710;box-shadow:0 4px 10px #0008;font-variant-numeric:tabular-nums}
 .ma-opt-grid{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px}
 .ma-opt-grid button{min-height:40px;padding:6px 10px;font-size:var(--s1);display:inline-flex;align-items:center;gap:6px}
@@ -737,15 +702,7 @@ body.magical-mode .slot{background:#161229}
 .ma-pod.p1{border-color:#ffd23f;background:linear-gradient(180deg,#3d3017,#251d3a)}
 .ma-pod.p2{border-color:#c9d6e8;background:linear-gradient(180deg,#2d3448,#211d3a)}
 .ma-pod img{width:56px;height:56px;border-radius:50%;object-fit:cover;border:3px solid #fff;margin:4px auto;display:block}
-.ma-tok.hop{animation:maHop .65s cubic-bezier(.2,1.35,.35,1) both;z-index:5}
-.ma-tok.moving{box-shadow:0 0 0 3px #fff,0 0 18px 4px var(--accent);z-index:6}
-.ma-cell.trail{box-shadow:inset 0 0 0 2.5px #fff,0 0 14px #ffd23faa}
-.ma-cell.trail::after{content:'';position:absolute;inset:2px 0;background:#ffd23f44;pointer-events:none;animation:maTrail .45s ease-out both}
-@keyframes maTrail{from{opacity:.95}to{opacity:.18}}
-.ma-mbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;margin-bottom:8px;border-radius:10px;background:linear-gradient(90deg,#33265c,#241c45);border:1.5px solid var(--accent);color:#fff;font-size:var(--s1);font-weight:600;box-shadow:0 4px 12px #0006}
-.ma-mbar button{min-height:28px;padding:2px 10px;font-size:11px;border-radius:8px}
-@keyframes maHop{0%{transform:translateY(-22px) scale(1.28);box-shadow:0 0 0 3px var(--accent),0 10px 20px #000c}55%{transform:translateY(3px) scale(.92)}80%{transform:translateY(-6px) scale(1.08)}100%{transform:none}}
-.m-dtray.ma-dtray{background:radial-gradient(circle at 50% 25%,#332861 0%,#17132c 84%);border:3px solid var(--accent);box-shadow:0 20px 48px #000e,inset 0 0 28px #0a0718bb,0 0 28px #ffd23f33;color:#fbf8f1}
+.m-dtray.ma-dtray{background:radial-gradient(circle at 50% 25%,#1d6687 0%,#102f51 84%);border:3px solid var(--accent);box-shadow:0 20px 48px #000e,inset 0 0 28px #0a0718bb,0 0 28px #ffd23f33;color:#fbf8f1}
 .ma-dsingle{display:flex;flex-direction:column;align-items:center;gap:12px}
 .ma-dhero{display:flex;align-items:center;gap:10px;background:#120e24;border:2px solid var(--pc,var(--accent));border-radius:999px;padding:4px 14px 4px 4px;box-shadow:0 4px 12px #0008}
 .ma-dhero img{width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #fff;display:block}
@@ -760,7 +717,7 @@ body.magical-mode .slot{background:#161229}
 .ma-dpill{display:inline-block;padding:4px 12px;border-radius:10px;font-size:var(--s1);font-weight:600;background:#120e24;border:1.5px solid var(--accent);color:#fff;font-variant-numeric:tabular-nums}
 .ma-dpill.win{background:#185e3a;border-color:#7fe8b0;color:#e6fff2}
 .ma-dpill.bad{background:#7d1c24;border-color:#ff938b;color:#fff}
-.ma-dban{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:8px 0 10px;border-radius:12px;background:linear-gradient(90deg,#2d2458,#1f193d);border:2px solid #5c4ea6;color:#fbf8f1}
+.ma-dban{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:8px 0 10px;border-radius:12px;background:linear-gradient(90deg,#24577b,#102e4d);border:2px solid #5c4ea6;color:#fbf8f1}
 .ma-dban.now{background:linear-gradient(90deg,#4d3812,#2e2348);border-color:var(--accent);box-shadow:0 0 18px #ffd23f44}
 .ma-dban-num{flex:none;min-width:60px;padding:6px 8px;border-radius:10px;background:#120e24;border:1.5px solid var(--accent);text-align:center;line-height:1.1;font-variant-numeric:tabular-nums}
 .ma-dban-num b{display:block;font-size:var(--s3);color:var(--accent)}.ma-dban-num small{font-size:10px;color:var(--mute)}
@@ -773,27 +730,276 @@ body.magical-mode .slot{background:#161229}
 .ma-dslot.cur{border-color:#5fe094;background:#16402b;color:#e6fff2;box-shadow:0 0 10px #5fe09455}
 .ma-dslot.cur.me{border-color:var(--accent);background:#4a3712;color:#fff7d6;box-shadow:0 0 12px #ffd23f77}
 .ma-dturn{flex:0 0 auto;display:inline-flex;align-items:center;font-size:11px;color:var(--accent);opacity:.85;padding:0 2px}
-/* 🖐️ 手動甩出 3D 骰子物理舞台（支援手機滑動甩出 / 按住蓄力放開，60fps 彈跳撞牆） */
-.ma-arena{position:relative;width:100%;height:230px;border-radius:16px;background:radial-gradient(circle at 50% 45%,#28204d 0%,#141028 82%);border:2.5px dashed #ffd23f88;box-shadow:inset 0 0 28px #070510cc;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;margin:10px 0 8px}
-.ma-arena.dragging{cursor:grabbing;border-style:solid;border-color:var(--accent);box-shadow:inset 0 0 32px #ffd23f22,0 0 18px #ffd23f33}
-.ma-arena.flying{cursor:default;border-style:solid;border-color:#685ca6}
-.ma-aim-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
-.ma-tsh{position:absolute;left:50%;top:50%;width:52px;height:16px;margin:-8px 0 0 -26px;border-radius:50%;background:#000000aa;filter:blur(5px);pointer-events:none;z-index:1;will-change:transform,opacity}
-.ma-tdie{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;perspective:420px;pointer-events:none;z-index:3;will-change:transform}
-.ma-tdie .m-dcube{animation:none!important;transition:none!important;transform-style:preserve-3d}
-.ma-tdie.idle{animation:maIdleBob 1.5s ease-in-out infinite}
-.ma-tdie.land::after{content:'';position:absolute;inset:-8px;border-radius:16px;border:2.5px solid var(--accent);animation:mRing .65s ease-out both;pointer-events:none}
-@keyframes maIdleBob{0%,100%{filter:drop-shadow(0 0 6px #ffd23f55)}50%{filter:drop-shadow(0 0 14px #ffd23faa)}}
-.ma-thint{position:absolute;left:12px;right:12px;top:12px;text-align:center;font-size:var(--s1);font-weight:600;color:#ffe68a;pointer-events:none;z-index:4;text-shadow:0 2px 6px #000}
-.ma-tlab{position:absolute;left:50%;bottom:-22px;transform:translateX(-50%);font-size:11px;font-weight:600;white-space:nowrap;color:#fff;background:#120e24dd;padding:1px 7px;border-radius:8px;border:1px solid #ffffff44}
-.ma-pwr{height:8px;width:100%;border-radius:999px;background:#120e24;border:1px solid #483f78;overflow:hidden;margin-bottom:8px}
-.ma-pwr-fill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#3bb56b,#ffd23f,#eb5a3c);transition:width .06s linear}
-.ma-tfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
-.ma-tfoot button{min-height:40px}
-@media(max-width:600px){
-.ma-board{--ma-h:60px;--ma-g:15px;--ma-turn:26px;padding:8px 8px 10px}
-.ma-tok{width:28px;height:28px}.ma-tok.sm{width:23px;height:23px}.ma-tok.xs{width:20px;height:20px}
-.ma-csp{font-size:9px;padding:1px 4px;bottom:2px}.ma-cnum{font-size:9.5px;top:3px;left:2px}
+/* 運動會骰盤：骰面、球場與落地特效只套用在這個模式。 */
+.magical-mode #mDiceStage{background:#041b37bb}
+.magical-mode #mDiceStage.out{animation-duration:.16s}
+#mDiceStage .ma-dtray{max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
+.ma-dtray .ma-dhero{background:#092847}
+.ma-dtray .ma-dhero img{flex:none}
+.ma-dtray .ma-dhero-tx{overflow-wrap:anywhere}
+.ma-dtray .m-dface{
+  border:1px solid #0b234c88;border-radius:6px;
+  background:linear-gradient(145deg,#fffa,transparent 36%,#00173844),var(--dc);
+  box-shadow:inset 0 2px #fff9,inset 0 -4px #10234a42,inset 0 0 0 3px #fff4
+}
+.ma-dtray .m-dface svg{width:54px;height:54px;overflow:visible}
+.ma-dtray .m-dface circle{fill:#fffdf1;stroke:#102e5266;stroke-width:.65;paint-order:stroke}
+.ma-dtray .m-dface.f1 circle{r:3.5px}
+.ma-dtray .m-dwrap.throw .m-dthrow{animation:maToss var(--flight) linear var(--dl) both}
+.ma-dtray .m-dwrap.throw .m-dcube{animation:mDiceSpin var(--flight) cubic-bezier(.24,.44,.28,1) var(--dl) both}
+.ma-dtray .m-dwrap.throw:before{animation:maDieShadow var(--flight) linear var(--dl) both}
+.ma-dtray .m-dwrap.throw:after,.ma-tdie.land:after{
+  content:'';position:absolute;inset:-18px;pointer-events:none;
+  background:repeating-conic-gradient(#fff37c 0 6deg,transparent 6deg 30deg);
+  mask:radial-gradient(closest-side,transparent 65%,black 67% 96%,transparent 98%);
+  animation:maDieBurst .36s ease-out var(--impact,0s) both
+}
+.ma-tdie.land:after{inset:-30px}
+#mDiceStage .ma-dtray .m-dres.show,.ma-dtray .m-dres.rolling{animation:maResult .3s cubic-bezier(.34,1.56,.64,1) var(--reveal,0ms) both}
+.ma-dtray .ma-dpill{background:#0a2744;border-color:#6ebfe9;padding:5px 10px;font-size:14px}
+.ma-dtray .ma-dpill.win{color:#152e4c;background:linear-gradient(#fff3a2,#ffd33e);border-color:#fffcbe;box-shadow:0 3px #cc8313}
+.ma-dtray .ma-dpill.bad{background:#9d2a44}
+.ma-dsingle .m-dwrap{margin:12px 0 4px;transform:scale(1.16)}
+.ma-dtray .ma-dro{gap:12px 6px}
+.ma-dtray .ma-dro .m-dcol{gap:6px;min-width:72px;flex:0 1 98px}
+.ma-dtray .ma-dduel,.ma-dtray .ma-dro{padding:14px 0 6px}
+.ma-dtray .ma-dduel .ma-dpill{font-size:12px;padding:4px}
+@keyframes maToss{
+  0%{transform:translate3d(var(--tx0),40px,0) scale(.55,.45);opacity:0;animation-timing-function:ease-out}
+  14%{opacity:1}
+  32%{transform:translate3d(calc(var(--tx0) * .24),-22px,0) scale(1.08);animation-timing-function:ease-in}
+  58%{transform:translate3d(calc(var(--tx0) * -.16),5px,0) scale(1.12,.85);animation-timing-function:ease-out}
+  74%{transform:translate3d(0,-9px,0) scale(.96,1.04);animation-timing-function:ease-in}
+  90%{transform:translate3d(0,3px,0) scale(1.06,.93)}
+  100%{transform:none}
+}
+@keyframes maDieShadow{
+  0%,32%{transform:translateX(-50%) scale(.64);opacity:.28}
+  58%,90%{transform:translateX(-50%) scale(1.08);opacity:1}
+  74%{transform:translateX(-50%) scale(.85);opacity:.5}
+  100%{transform:translateX(-50%);opacity:.85}
+}
+@keyframes maDieBurst{from{opacity:0;transform:scale(.55)}28%{opacity:1}to{opacity:0;transform:scale(1.38)}}
+@keyframes maResult{from{opacity:0;transform:translateY(6px) scale(.8)}to{opacity:1;transform:none}}
+.ma-arena{
+  position:relative;isolation:isolate;width:100%;height:clamp(184px,30dvh,242px);margin:12px 0 8px;
+  border:3px solid #0a2241;border-radius:18px;overflow:hidden;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+  background:radial-gradient(ellipse at 50% 35%,#baff813d,transparent 72%),repeating-linear-gradient(90deg,#118965 0 10%,#0c805e 10% 20%);
+  box-shadow:inset 0 5px 12px #00282f99,0 2px #ffffff44
+}
+.ma-arena:before,.ma-arena:after{content:'';position:absolute;pointer-events:none}
+.ma-arena:before{inset:10px;border:2px solid #fff7;border-radius:6px;background:linear-gradient(90deg,transparent calc(50% - 1px),#fff7 0 calc(50% + 1px),transparent 0)}
+.ma-arena:after{width:78px;height:78px;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff7}
+.ma-arena.dragging{cursor:grabbing;border-color:var(--accent)}
+.ma-arena.flying{cursor:default}
+.ma-aim{position:absolute;left:50%;top:50%;width:100px;height:5px;transform-origin:left center;background:repeating-linear-gradient(90deg,#fff389 0 8px,transparent 8px 13px);pointer-events:none;z-index:2}
+.ma-aim:after{content:'';position:absolute;right:-4px;top:-6px;border-left:15px solid #ffe438;border-block:8px solid transparent}
+.ma-tsh{position:absolute;left:50%;top:50%;width:66px;height:24px;margin:-12px 0 0 -33px;border-radius:50%;background:radial-gradient(closest-side,#00223ace,transparent);pointer-events:none;z-index:1}
+.ma-tdie{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;perspective:420px;pointer-events:none;z-index:3}
+.ma-tdie.idle{animation:maIdleBob 1.45s ease-in-out infinite alternate}
+@keyframes maIdleBob{to{translate:0 -7px}}
+.ma-thint{color:#ffee96;font-size:14px;font-weight:600;min-height:22px;margin-top:10px}
+.ma-tlab{position:absolute;z-index:1;left:50%;bottom:-24px;transform:translateX(-50%);font-size:11px;font-weight:600;white-space:nowrap;color:#fff;background:#0c274a;padding:1px 7px;border-radius:8px;border:1px solid #ffffff66}
+.ma-arena.flying .ma-tlab{opacity:0}
+.ma-arena.flying .land .ma-tlab{opacity:1}
+.ma-pwr{height:10px;border-radius:999px;background:#071e37;border:1px solid #46789a;overflow:hidden;margin-bottom:10px}
+.ma-pwr-fill{height:100%;transform:scaleX(0);transform-origin:left;border-radius:inherit;background:repeating-linear-gradient(110deg,transparent 0 14px,#10294255 14px 17px),linear-gradient(90deg,#47eca0,#ffe53f,#ff7143)}
+.ma-tfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.ma-tfoot button{min-height:44px}
+#maThrowQuick{background:linear-gradient(#fff395,#ffca27);box-shadow:0 3px #e19715}
+#maThrowHint{min-height:36px;display:grid;place-items:center}
+#maThrowHint .ma-dpill{padding-block:4px;animation:maResult .3s cubic-bezier(.34,1.56,.64,1) both}
+.ma-dtray .ma-dro .m-dwrap{transform:scale(.86)}
+@media(max-height:730px) and (orientation:portrait){
+  #maRoStage{padding:12px 6px}
+  #maRoStage .ma-dro{gap:4px;padding-top:4px}
+  #maRoStage .ma-dro .m-dcol{gap:2px}
+  #maRoStage .ma-dro .m-dwrap{height:62px;transform:scale(.78)}
+  #maRoStage .m-dres{min-height:28px}
+  #maRoStage .m-dtray-hd{font-size:16px}
+  #maRoStage .ma-ro-desc{margin-bottom:6px}
+  #maRoStage + .tray .act button{padding-inline:4px;font-size:14px}
+}
+@media(max-width:420px){
+  .ma-dtray .ma-dhero{padding:4px 8px 4px 4px;gap:4px}
+  .ma-dtray .ma-dhero img{width:32px;height:32px}
+  .ma-dtray .ma-dhero-tx b{font-size:14px}
+  .ma-dtray .ma-dro .m-dcol{flex-basis:30%}
+  .ma-dtray .ma-dro .m-dcol>b{max-width:76px!important}
+  .ma-dtray .ma-dro .ma-dpill{font-size:12px;padding:4px}
+}
+.ma-cell{
+  position:relative;height:100%;display:grid;place-items:center;
+  border-right:2px solid #fffb;border-radius:10px;
+  box-shadow:inset 0 5px #fff3,inset 0 -6px #912a2755;
+}
+.ma-cell.alt{background:#ffe4c412}
+.ma-cell.corner{background:#ffcd304a}
+.ma-cell.finish{background:repeating-conic-gradient(#152944 0 25%,white 0 50%) 50% / 20px 20px;border:3px solid #ffe13b}
+.ma-cnum,.ma-cdir{position:absolute;top:5px;color:white;font:italic 900 16px/1 system-ui;text-shadow:1px 2px #8e3327;pointer-events:none}
+.ma-cnum{left:7px}
+.ma-cdir{right:6px;font-size:20px;top:3px;color:#fffc}
+.ma-cell.finish .ma-cnum,.ma-cell.mile .ma-cnum{background:#182f4c;color:#ffeb62;padding:1px 4px;border-radius:5px;text-shadow:none}
+.ma-csp{display:flex;align-items:center;justify-content:center;position:absolute;bottom:7px;background:#ffe238;color:#2b293c;font:italic 900 15px/1 system-ui;border:2px solid #152e4b;border-radius:9px;min-width:46%;padding:2px 6px;box-shadow:inset 0 2px #fffa,0 2px #132742;pointer-events:none}
+.ma-csp svg{width:20px;height:20px}
+.ma-csp.arr{background:#59f5c5}.ma-csp.back{background:#b6b5ff}
+.ma-csp.trip{background:repeating-linear-gradient(-55deg,#ffe741 0 6px,#1f2b45 6px 12px)}
+.ma-csp.half{background:#fff}
+.ma-toks{display:flex;justify-content:center;align-items:center;gap:4px;z-index:4}
+.ma-cell .ma-toks{display:grid;grid-template-columns:repeat(2,auto);gap:0}
+.ma-toks:has(>:only-child){grid-template-columns:auto}
+.ma-toks.crowd{grid-template-columns:repeat(3,auto)}
+.ma-tok{
+  position:relative;width:clamp(34px,4.6dvh,44px);aspect-ratio:1;min-height:0;border-radius:50%;padding:0;
+  border:3px solid var(--pc);background:white;box-shadow:0 0 0 2px white,0 0 0 4px var(--navy),0 6px 6px #361822a6;flex:none;
+}
+.ma-tok img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.ma-tok.act,.ma-tok.moving{box-shadow:0 0 0 2px white,0 0 0 4px var(--navy),0 0 0 7px var(--accent),0 9px 12px #7f3519;z-index:5}
+.ma-tok.act:before{content:'';position:absolute;top:-14px;left:calc(50% - 7px);border:7px solid transparent;border-top:10px solid #ffef39;filter:drop-shadow(0 2px #092a4a);animation:maBob .65s ease-in-out alternate infinite}
+@keyframes maBob{to{transform:translateY(-4px)}}
+.ma-tok.trip img{transform:rotate(-75deg)}
+.ma-tok.trip:after,.ma-tok.fin:after{content:'💫';position:absolute;top:-11px;right:-8px;font-size:16px;animation:maTwirl 2s linear infinite}
+.ma-tok.fin:after{content:'🏆';animation:none}
+@keyframes maTwirl{to{transform:rotate(1turn)}}
+.ma-tok.sm{width:30px}
+.ma-tok.xs{width:24px;border-width:2px}
+.ma-cell:has(.ma-tok) .ma-csp{bottom:3px;right:4px;transform:scale(.74);transform-origin:bottom right}
+.ma-trow:has(.moving){z-index:3}
+.ma-cell:has(.moving){z-index:6}
+.ma-cell.trail:after{content:'';position:absolute;inset:0;border-radius:inherit;background:#fff6;animation:maFade .4s ease-out both;pointer-events:none}
+@keyframes maFade{to{opacity:0}}
+@media(max-width:760px){
+  .ma-head,.ma-brand{gap:4px}
+  .ma-head{padding:4px 6px}
+  .ma-brand strong{font-size:17px}
+  .ma-brand svg{display:none}
+  .ma-brand{flex-direction:column;align-items:flex-start;gap:0}
+  .ma-brand small{display:block;font-size:10px}
+  .ma-fast{padding:2px 6px}
+  .ma-board{padding:6px 4px 12px;--ma-h:clamp(48px,calc((100dvh - 482px) / 6),68px);--ma-turn:6%}
+  .ma-trackname,.ma-prizes,.ma-mbar{padding:4px 6px;font-size:12px}
+  .ma-trackname b,.ma-start:not(:has(.ma-tok)) .ma-toks{display:none}
+  .ma-start{gap:2px;padding:0 2px}
+  .ma-start-lb{font-size:11px}
+  .ma-start:has(.ma-tok) .ma-start-lb{display:none}
+  .ma-start .ma-tok{width:26px;margin:0 -2px}
+  .ma-cell{border-radius:6px;border-width:1px}
+  .ma-cnum{left:3px;top:4px;font-size:12px}
+  .ma-cdir{right:3px;font-size:14px}
+  .ma-csp{font-size:11px;bottom:6px;padding:1px 3px;border-radius:6px}
+  .ma-csp svg{width:15px;height:15px}
+  .ma-tok{width:28px}
+  .ma-tok.sm,.ma-tok.xs{width:20px;border-width:2px;margin:-1px}
+  .ma-tok.xs{width:17px}
+  .ma-toks.crowd .ma-tok{box-shadow:0 0 0 1px white,0 2px 3px #102d4a}
+  .ma-cell:has(.crowd) .ma-cnum{transform:translate(-2px,-4px)}
+  .ma-cell .ma-toks.crowd{grid-template-columns:repeat(2,auto)}
+  .ma-cell:has(.ma-tok) .ma-csp{right:0;z-index:5;bottom:0;transform:scale(.72)}
+  .ma-cell:has(.ma-tok) .ma-cnum{z-index:5;top:2px;left:1px;background:#122d47;border-radius:4px;padding:1px 2px;text-shadow:none;font-size:10px}
+  .ma-cell:has(.moving) .ma-cnum{z-index:1}
+  .magical-mode .tray{padding:8px 10px calc(10px + env(safe-area-inset-bottom))}
+}
+@media(max-width:410px){
+  .ma-start .ma-tok{width:23px;margin:0 -3px}
+  .ma-prizes{padding:4px}
+}
+@media(max-width:360px){
+  .ma-brand strong{font-size:14px;letter-spacing:0}
+  .ma-head .ic{min-width:38px}
+  .ma-start .ma-tok{width:20px;margin:0 -4px}
+}
+@media(max-height:710px) and (orientation:portrait){
+  .magical-mode .ma-pl{padding:3px 6px}
+  .magical-mode .ma-pbar{padding-block:5px}
+  .ma-board{--ma-h:44px;padding-block:4px 9px}
+  .ma-bhd,.ma-start{height:34px}
+  .ma-csp{bottom:4px}
+  .ma-cell .ma-toks.crowd .ma-tok{margin:-2px}
+  .magical-mode .tray{padding-block:4px calc(6px + env(safe-area-inset-bottom))}
+}
+
+/* Card lift and target feedback. The tray remains the source of all legal choices. */
+.magical-mode :is(.ma-rcard,.ma-rchip,.ma-cell,.ma-start,.tray button,.ma-fast){
+  transition:transform .18s ease;
+}
+.magical-mode :is(.ma-rcard.sel,.valid,.ma-guess button:not(.ghost),button:focus-visible){
+  transform:translateY(-3px);outline:3px solid var(--accent);box-shadow:0 8px 14px #05254c70
+}
+@media(hover:hover){
+  .magical-mode :is(.ma-rcard,.ma-rchip,.valid,.tray button,.ma-fast):enabled:hover,
+  .magical-mode .valid:hover{transform:translateY(-3px);box-shadow:0 8px 14px #05254c80}
+}
+.magical-mode :is(.ma-rcard.sel,.valid,.ma-guess button:not(.ghost),.ma-rcard:hover,.ma-rchip:hover,.tray button:enabled:hover,.ma-fast:hover):after{
+  content:'';position:absolute;inset:0;border-radius:inherit;border:3px solid #fff784;box-shadow:inset 0 0 6px #ffb800;
+  animation:maPulse .75s ease-in-out infinite alternate;pointer-events:none
+}
+@keyframes maPulse{from{opacity:.35}to{opacity:1}}
+.magical-mode .tray button{position:relative}
+.ma-ghost,.ma-dust,.ma-effect{pointer-events:none;position:absolute}
+.ma-ghost{background:center/cover;border-radius:50%;border:2px solid white}
+.ma-ghost:before{content:'';position:absolute;top:45%;left:-40%;width:180%;height:3px;background:white;box-shadow:6px -7px #fff8,-4px 7px #fff8;border-radius:50%}
+.ma-dust{z-index:5;width:10px;height:9px;background:white;border-radius:50%;box-shadow:9px 1px #fffada,-10px 0 #fffada,-16px -3px 0 -2px white,16px -3px 0 -2px white}
+.ma-trow:has(.ma-effect),.ma-cell:has(.ma-effect),.ma-tok:has(.ma-effect){z-index:7}
+.ma-effect{inset:-9px;display:grid;place-items:center;font-style:normal}
+.ma-effect.impact>*{position:absolute}
+.ma-effect.impact i{font:30px system-ui;animation:maDrop .5s .1s both}
+.ma-effect.impact b{font:italic 1000 18px system-ui;color:#172941;background:#ffeb30;clip-path:polygon(0 36%,20% 34%,10% 4%,40% 23%,60% 0,70% 19%,96% 10%,86% 40%,100% 60%,80% 64%,87% 96%,58% 80%,38% 100%,29% 76%,0 92%,14% 60%);padding:20px;animation:maBang .53s .38s both}
+.ma-effect.impact em{color:#fff43b;white-space:nowrap;top:-12px;text-shadow:1px 2px #123;animation:maTwirl .5s .4s reverse both}
+@keyframes maDrop{from{opacity:0;transform:translateY(-90px) rotate(-90deg)}60%{opacity:1;transform:none}to{opacity:0;transform:translateY(-20px) rotate(50deg)}}
+@keyframes maBang{from{opacity:0;transform:scale(.1)}25%{opacity:1;transform:scale(1.2) rotate(-10deg)}85%{opacity:1;transform:rotate(-6deg)}to{opacity:0;transform:scale(.8)}}
+.ma-effect.shield,.ma-effect.dice{
+  border:3px solid #baffff;border-radius:50%;box-shadow:0 0 16px #00efff,inset 0 0 16px #00efff;
+  background:radial-gradient(ellipse at 26% 15%,white,transparent 24%);animation:maDome .85s .09s both
+}
+.ma-effect.shield:before,.ma-lock:after{content:'';position:absolute;inset:0;border:4px solid #eaffff;border-radius:50%;animation:maSurge .52s .32s both}
+.ma-effect.shield i{color:#9afffb;text-shadow:1px 2px #036;font:900 22px system-ui;animation:maRise .63s .24s both}
+.ma-effect.dash{font-size:28px;animation:maFlame .76s both}
+@keyframes maFlame{from{opacity:0;transform:translateY(8px) scale(.6)}40%{opacity:1;transform:translateY(-18px) scale(1.25)}to{opacity:0;transform:translateY(-38px) scale(.85)}}
+@keyframes maDome{from{transform:scale(.25);opacity:0}30%{transform:scale(1.22);opacity:1}76%{transform:scale(1)}to{opacity:0;transform:scale(1.35)}}
+@keyframes maSurge{from{opacity:1;transform:scale(.6)}to{opacity:0;transform:scale(2)}}
+@keyframes maRise{from{opacity:0;transform:translateY(0) rotate(-90deg)}40%{opacity:1}to{opacity:0;transform:translateY(-60px) rotate(-90deg)}}
+#maFX{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:8}
+#maFX:empty{display:none}
+.ma-dim{position:absolute;inset:0;background:#05213cb3;pointer-events:auto;animation:maDim .94s both}
+@keyframes maDim{from{opacity:0}22%{opacity:1}62%{opacity:.78}to{opacity:0}}
+.ma-cut{
+  --flash:#ffde38;position:absolute;inset:22% 0 auto;display:flex;align-items:center;justify-content:center;
+  gap:clamp(8px,3vw,28px);height:clamp(100px,17vw,148px);padding:0 5%;
+  border-block:5px solid white;box-shadow:0 6px var(--navy),0 -4px var(--navy),0 10px var(--flash);
+  background:repeating-linear-gradient(176deg,transparent 0 9px,#ffffff26 9px 12px,transparent 12px 22px),
+    linear-gradient(115deg,var(--flash) 4%,var(--rc) 4% 28%,#0b3158 28% 79%,var(--rc) 79% 93%,var(--flash) 93%);
+  transform:rotate(-5deg) scaleX(1.04);animation:maCut .96s both
+}
+.ma-cut.low{top:55%}
+.ma-cut.shield{--flash:#65ffe3}.ma-cut.impact{--flash:#ff9770}.ma-cut.dice{--flash:#90ddff}
+.ma-cut img{width:clamp(84px,22vw,168px);aspect-ratio:1;object-fit:cover;border:5px solid white;border-radius:25%;transform:rotate(-6deg);box-shadow:0 0 0 4px var(--navy),0 8px var(--navy)}
+.ma-cut div{min-width:0;max-width:52vw;text-shadow:2px 2px #061c3a}
+.ma-cut b{display:block;line-height:1.2;font-size:clamp(22px,6vw,54px);font-style:italic;font-weight:1000;color:var(--flash);text-shadow:2px 3px #061c3a}
+.ma-cut small,.ma-cut span{display:block;font-size:clamp(11px,2.6vw,16px);font-weight:700}
+.ma-cut span{max-width:42ch;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@keyframes maCut{
+  0%{opacity:0;transform:translateX(-95%) scale(.72) rotate(-8deg);animation-timing-function:cubic-bezier(0.34, 1.56, 0.64, 1)}
+  32%,76%{opacity:1;transform:rotate(-5deg) scaleX(1.04)}
+  100%{opacity:0;transform:translateX(100%) rotate(-5deg)}
+}
+.ma-lock{position:relative;display:grid;place-items:center;min-width:1.4em;height:1.4em;padding:0 4px;border-radius:20%;background:white;color:var(--navy);font:900 clamp(26px,6vw,52px) system-ui;box-shadow:0 0 22px #69feff;animation:maLock .6s .12s both}
+@keyframes maLock{from{transform:rotate(-1turn) scale(.4)}65%{transform:rotate(15deg) scale(1.3)}80%{transform:rotate(-4deg) scale(.9)}to{transform:none}}
+.ma-sweep,.ma-party b{
+  position:absolute;top:24%;left:0;right:0;width:fit-content;max-width:94%;margin:auto;
+  padding:10px 28px;transform:skew(-10deg);background:#ffda29;border:3px solid #102d4a;box-shadow:0 5px #102d4a;
+  color:#102d4a;font-size:clamp(18px,4vw,32px);font-weight:1000;animation:maSweep .71s both
+}
+@keyframes maSweep{from{opacity:0;transform:translateX(-100vw) skew(-10deg)}24%,76%{opacity:1;transform:skew(-10deg)}to{opacity:0;transform:translateX(100vw) skew(-10deg)}}
+.ma-party{position:absolute;inset:0;background:repeating-conic-gradient(from 0deg at 50% 68%,#fff9a844 0 6deg,transparent 6deg 18deg);animation:maDim 1.23s both}
+.ma-party b{text-align:center;animation:maCut 1.2s both}
+.ma-party small{display:block;font-size:16px}
+.ma-party i{position:absolute;top:-10px;width:9px;height:16px;background:#ff4e59;animation:maRain .94s var(--delay) both}
+.ma-party i:nth-child(2n){background:#ffec32}.ma-party i:nth-child(3n){background:#43e4ff}.ma-party i:nth-child(5n){background:white}
+@keyframes maRain{to{transform:translate(var(--drift),105vh) rotate(2turn)}}
+.ma-fast-mode :is(.ma-tok,.ma-cell,.ma-rcard,.tray button,.ma-rchip){transition:none}
+.ma-fast-mode #app *::before,.ma-fast-mode #app *::after{animation:none!important}
+@media(prefers-reduced-motion:reduce){
+  .magical-mode #app *,.magical-mode #app *::before,.magical-mode #app *::after{animation:none!important;transition:none!important}
 }
 
 body.ninja-mode{--bg:#120f1e;--panel:#1e1931;--panel2:#2a2444;--ink:#f5f2fc;--mute:#cdc6e4;--accent:#ff6b81;--nj-gold:#f6c945;background:radial-gradient(circle at 50% 0%,#2d1e47 0%,#120f1e 68%)}
@@ -909,6 +1115,7 @@ body.ninja-mode .modal{background:linear-gradient(180deg,#231d3a,#171326);border
 <div id="skipBan" role="status"></div>
 <div id="rx" aria-hidden="true"></div>
 <div id="mActBan" role="status" aria-live="polite"></div>
+<div id="maFX" role="status"></div>
 <div id="mDiceStage" role="dialog" aria-label="擲骰結果動畫"></div>
 <div id="njRoundBan" role="status" aria-live="polite"></div>
 <script>
@@ -1249,7 +1456,9 @@ const showNjRoundBan = (round, totalPlayers, winScore) => {
   njBanT1 = setTimeout(closeNjRoundBan, 2400);
 };
 const resetMs = () => { closeNjRoundBan(); nj = { pick: null, decl: [], tg: [], key: null, view: 'flag', mine: null, theirs: null, dig: null, hideFlag: false, inspect: null, dex: false, shownRound: 0 }; ms = { bidAmt: 1, spot: null, masterGoods: ['jade', 'silk', 'nutmeg'], masterPos: { jade: 3, silk: 3, nutmeg: 3, ginseng: 0 }, navMoves: {}, plunderShip: null, stockSheet: false, infoSheet: false, cashWarn: null, pendingBuy: null, holdOverlay: false, animFrom: null, sailAnim: null, stageKey: null }; closeManilaDice(); clearManilaActs(); };
-let ma = { draftSel: null, pickSel: [], guess: null, inspect: null, dex: false, flipOpen: false, animPos: null, movingIds: null, trailCells: null, moveBanner: null, hopIds: null, holdOverlay: false, roState: 'ready' };
+let ma = { draftSel: null, pickSel: [], guess: null, inspect: null, dex: false, flipOpen: false, animPos: null, movingIds: null, trailCells: null, moveBanner: null, holdOverlay: false, roState: 'ready' };
+let maFast = false;
+try { maFast = localStorage.getItem('maFast') === '1'; } catch {}
 let maMoveTimers = [];
 let maMoveAfter = null;
 let maRoTimer = null;
@@ -1263,14 +1472,14 @@ const clearMaMoves = () => {
   ma.movingIds = null;
   ma.trailCells = null;
   ma.moveBanner = null;
-  ma.hopIds = null;
 };
 const stopMaThrow = () => {
   if (mThrow?.raf) cancelAnimationFrame(mThrow.raf);
+  if (mThrow?.chargeRaf) cancelAnimationFrame(mThrow.chargeRaf);
   if (mThrow?.autoClose) clearTimeout(mThrow.autoClose);
   mThrow = null;
 };
-const resetMa = () => { stopMaThrow(); clearMaMoves(); clearTimeout(maRoTimer); maRoTimer = null; ma = { draftSel: null, pickSel: [], guess: null, inspect: null, dex: false, flipOpen: false, animPos: null, movingIds: null, trailCells: null, moveBanner: null, hopIds: null, holdOverlay: false, roState: 'ready' }; closeManilaDice(); };
+const resetMa = () => { clearMaFX(); stopMaThrow(); clearMaMoves(); clearTimeout(maRoTimer); maRoTimer = null; ma = { draftSel: null, pickSel: [], guess: null, inspect: null, dex: false, flipOpen: false, animPos: null, movingIds: null, trailCells: null, moveBanner: null, holdOverlay: false, roState: 'ready' }; closeManilaDice(); };
 if (sess && urlRoom && sess.code !== urlRoom) sess = null; // 邀請連結指向另一間房 → 先顯示加入畫面
 // 在 localhost 開頁面時，邀請連結／QR 要換成手機連得到的區網 IP（undefined = 查詢中，null = 查不到）。部署後網址不是 localhost，這段不會跑。
 const isLocal = /^(localhost|127\.|\[?::1)/.test(location.hostname);
@@ -2543,8 +2752,210 @@ function finishManilaDice() {
     }, wait));
   }
 }
-// 🏃 瘋狂運動會逐格／傳送／換位平滑 FLIP 移動動畫引擎（依序播完連鎖事件，每一步拋物線滑行）
+// Presentation only. Map a power to [effect, cut-in title]. Copied powers keep the caster portrait.
+const MA_FX = {
+  alchemist: ['dice', '煉金改點'], baba_yaga: ['impact', '魔屋絆倒'], banana: ['impact', '香蕉陷阱'],
+  blimp: ['dash', '飛船變速'], centaur: ['impact', '半人馬飛踢'], cheerleader: ['shield', '全力加油'],
+  coach: ['shield', '教練加持'], copycat: ['shield', '完美模仿'], dicemonger: ['dice', '商人重骰'],
+  duelist: ['dice', '決鬥開戰'], egg: ['shield', '奇蹟孵化'], flip_flop: ['dice', '換位傳送'],
+  genius: ['dice', '神預測'], gunk: ['impact', '黏液減速'], hare: ['dash', '野兔衝刺'],
+  heckler: ['dash', '吐槽衝刺'], huge_baby: ['impact', '巨嬰擠壓'], hypnotist: ['impact', '催眠傳送'],
+  inchworm: ['dash', '尺蠖偷跑'], lackey: ['dash', '搶先兩步'], leaptoad: ['dash', '跳蛙飛越'],
+  legs: ['dash', '大步流星'], lovable_loser: ['shield', '墊底加分'], magician: ['dice', '魔術重骰'],
+  mastermind: ['shield', '冠軍預言'], mouth: ['impact', '一口吞掉'], party_animal: ['shield', '全場開趴'],
+  rocket_scientist: ['dash', '雙倍噴射'], romantic: ['dash', '浪漫加速'], scoocher: ['dash', '偷偷挪動'],
+  sisyphus: ['shield', '賽前加分'], skipper: ['dice', '船長插隊'], stickler: ['shield', '封鎖終點'],
+  suckerfish: ['dash', '搭便車'], third_wheel: ['dash', '強勢插花'], twin: ['shield', '複製冠軍'],
+};
+const maReduced = matchMedia('(prefers-reduced-motion: reduce)');
+const maSkipFX = () => maFast || maReduced.matches;
+const maToken = (id) => id && $(`.ma-tok[data-rid="${CSS.escape(id)}"]`);
+const maCell = (pos) => $(`.ma-board [data-cell="${pos}"]`);
+
+// Some passives only appear in the public movement log. Only use lines from this update.
+function maNewLog(prev, log) {
+  if (!prev) return [];
+  let overlap = Math.min(prev.length, log.length);
+  while (overlap && !prev.slice(-overlap).every((v,i) => v === log[i])) overlap--;
+  return log.slice(overlap);
+}
+function maCuePlan(feed, g, lines) {
+  const find = (base) => g.racers.find(r => r.base === base);
+  const byPower = (id) => find(id) || g.racers.find(r => r.effPower === id);
+  const inText = (text) => g.racers.find(r => text?.startsWith(MA_MAP[r.base].name));
+  const cues = new Map();
+  const add = (event, actor, power, target = actor, value = '', override) => {
+    const spec = override || MA_FX[power];
+    if (!actor || !spec) return;
+    const [type, title] = spec;
+    const detail = event.kind === 'chomp' ? event.title : event.sub || event.title || '';
+    cues.set(event, {type, title, actor, target, power, value, detail});
+  };
+  const roll = feed.find(ev => ev.kind === 'roll');
+  for (const ev of feed) {
+    const r = find(ev.racer);
+    if (!r) continue;
+    const power = r.effPower || r.copiedPower || r.base;
+    if (ev.kind === 'power') {
+      const target = inText(ev.sub) || inText(ev.title);
+      if (ev.title.endsWith('打瞌睡了！')) add(ev,r,power,r,'',['impact','領先打瞌睡']);
+      else if (ev.title.endsWith('巨石滾落！')) add(ev,r,power,r,'',['impact','巨石滾落']);
+      else if (/^(奇蹟蛋孵化|雙胞胎複製)/.test(ev.title)) add(ev,r,r.base);
+      else add(ev,r,power,MA_FX[power]?.[0] === 'impact' ? target : r,roll?.d);
+    } else if (ev.kind === 'chomp') {
+      add(ev,r,'mouth',inText(ev.title.replace(/^👄 /,'')));
+    } else if (ev.kind === 'trip') {
+      add(ev,r,null,r,'',['impact','踢到石頭']);
+    } else if (ev.kind === 'swap') {
+      add(ev,r,'flip_flop',r,'⇄');
+    } else if (ev.kind === 'duel') {
+      add(ev,r,'duelist',r,ev.d1 + '︰' + ev.d2);
+    } else if (ev.kind === 'roll' && ev.reroll) {
+      const id = ev.reroll === 'dm' ? 'dicemonger' : 'magician';
+      add(ev, id === 'dicemonger' ? byPower(id) || r : r, id, r,ev.d);
+    } else if (ev.kind === 'move') {
+      if (ev.reason?.startsWith('挪動(')) add(ev,r,'scoocher');
+      if (ev.reason !== '主要移動') continue;
+      const summary = lines.find(l => l.startsWith('🏃 ' + MA_MAP[r.base].name) && l.includes('主要移動'));
+      const mod = summary?.match(/主要移動 \d+ 格（(.+)）$/)?.[1] || '';
+      const codes = { '大長腿=':'legs', '火箭×':'rocket_scientist', '煉金=':'alchemist', '飛船':'blimp', '野兔+':'hare', '派對+':'party_animal' };
+      const key = Object.keys(codes).find(k => mod.includes(k));
+      if (key) add(ev,r,codes[key],r,codes[key] === 'alchemist' ? 4 : '');
+      else if (lines.some(l => l.startsWith('🐸 ' + MA_MAP[r.base].name))) add(ev,r,'leaptoad');
+      else if (mod.includes('教練+')) add(ev,byPower('coach'),'coach',r);
+      else if (mod.includes('黏液-')) add(ev,byPower('gunk'),'gunk',r);
+    }
+  }
+  for (const line of lines) {
+    if (line.startsWith('🐱 ') && line.includes('選擇複製領先者')) add(line,find('copycat'),'copycat');
+    if (!line.startsWith('🏚️ ')) continue;
+    const [mover, other] = line.replace(/^🏚️ /,'').split(' 停在 ');
+    const [actor,target] = line.includes('被芭芭雅嘎') ? [other,mover] : [mover,other];
+    add(line,inText(actor),'baba_yaga',inText(target));
+  }
+  return cues;
+}
+
+// The fixed FX layer survives board redraws. Only cut-ins intercept input.
+let maFxTimer;
+function clearMaFX() {
+  clearTimeout(maFxTimer);
+  $('#maFX').replaceChildren();
+}
+function maShowFX(html, ms) {
+  clearMaFX();
+  $('#maFX').innerHTML = html;
+  maFxTimer = setTimeout(clearMaFX,ms);
+}
+function maSpotlight(cue) {
+  const {actor,target,type,title,value,detail} = cue;
+  const card = MA_MAP[actor.base];
+  const token = maToken(target?.id);
+  const low = token && token.getBoundingClientRect().top < innerHeight * .42;
+  const die = type === 'dice' ? `<strong class="ma-lock">${esc(value || '⚄')}</strong>` : '';
+  maShowFX(`<div class="ma-dim"></div>
+    <div class="ma-cut ${type} ${low ? 'low' : ''}" style="--rc:${card.color}">
+      <img src="${maImg(actor.base)}" alt="">
+      <div><small>${esc(card.name)} · ${esc(card.en)}</small><b>${esc(title)}！</b>
+        <span>${esc(detail)}</span></div>${die}
+    </div>`, 980);
+  if (!token) return;
+  const fx = document.createElement('span');
+  fx.className = 'ma-effect ' + type;
+  fx.ariaHidden = 'true';
+  if (type === 'impact') {
+    const drop = {banana:'🍌', hypnotist:'🌀', centaur:'🥾', mouth:'👄', gunk:'🫟', huge_baby:'🍼'}[cue.power] || '🪨';
+    fx.innerHTML = `<i>${drop}</i><b>${cue.power === 'hypnotist' ? 'ZAP!' : 'BONK!'}</b><em>★ ★ ★</em>`;
+    token.classList.toggle('trip',target.tripped);
+    if (cue.power === 'mouth') token.animate([{opacity:1},{opacity:0}],{delay:650,duration:280,fill:'forwards'});
+    $('.ma-board').animate([{transform:'none'},{transform:'translate(-4px,2px)'},{transform:'translate(4px,-2px)'},{transform:'translate(-2px,1px)'},{transform:'none'}],{delay:390,duration:170});
+    token.querySelector('img').animate([-18,18,-10,10,0].map(a=>({transform:`rotate(${a}deg)`})),{delay:390,duration:470});
+  } else if (type === 'shield') fx.innerHTML = '<i>❯❯</i>';
+  else if (type === 'dash') fx.textContent = '🔥';
+  token.append(fx);
+  setTimeout(()=>fx.remove(),980);
+}
+function maCelebrate(ev) {
+  const pieces = Array.from({length:42},(_,i)=>`<i style="left:${i*37%100}%;--delay:${i*53%320}ms;--drift:${i*47%201-100}px"></i>`).join('');
+  maShowFX(`<div class="ma-party">${pieces}<b>${esc(ev.title)}<small>${esc(ev.sub)}</small></b></div>`,1250);
+}
+function maTurnSweep(label) {
+  maShowFX(`<div class="ma-sweep">${esc(label)}</div>`,720);
+}
+
+// Reparent the existing buttons. Measure all starts, update the affected cells, then measure all ends.
+function maHopStep(st) {
+  const moving = st.changes.map(c => {
+    const el = maToken(c.rid);
+    return { ...c, el, fromRect: el?.getBoundingClientRect() };
+  }).filter(c => c.el);
+  const board = $('.ma-board');
+  if (!board) return;
+  board.querySelectorAll('.moving,.trail').forEach(el=>el.classList.remove('moving','trail'));
+  ma.movingIds = new Set(st.changes.map(c=>c.rid));
+  ma.trailCells = new Set(st.changes.map(c=>c.to));
+  ma.moveBanner = st.banner;
+  const label = $('.ma-mbar span');
+  if (label) label.textContent = st.banner;
+  for (const c of st.changes) ma.animPos[c.rid] = c.to;
+  for (const c of moving) {
+    const dest = maCell(c.to);
+    dest.querySelector('.ma-toks').append(c.el);
+    dest.classList.add('trail');
+    c.el.classList.add('moving');
+    c.el.classList.toggle('fin',c.to === 30);
+    const chip = $(`.ma-rchip[data-v="${CSS.escape(c.rid)}"]`);
+    if (chip) {
+      chip.querySelector('small').textContent = `${c.to}格`;
+      chip.querySelector('i').style.setProperty('--dist',c.to / 30);
+    }
+  }
+  for (const pos of new Set(moving.flatMap(c=>[c.from,c.to]))) {
+    const group = maCell(pos).querySelector('.ma-toks');
+    const count = group.childElementCount;
+    group.classList.toggle('crowd',count >= 3);
+    for (const tok of group.children) {
+      tok.classList.toggle('sm',pos > 0 && count === 2);
+      tok.classList.toggle('xs',pos > 0 && count >= 3);
+    }
+  }
+  const ends = moving.map(({el})=>({
+    rect: el.getBoundingClientRect(), left: el.offsetLeft, top: el.offsetTop,
+  }));
+  moving.forEach(({el,fromRect:a},i)=>{
+    const {rect:b, left, top} = ends[i];
+    const dx = a.x-b.x+(a.width-b.width)/2, dy = a.y-b.y+(a.height-b.height)/2;
+    const frame = (t,x,y,sx,sy) => ({offset:t,transform:`translate3d(${x}px,${y}px,0) scale(${sx},${sy})`});
+    const peak = st.type === 'warp' ? 1.35 : 1.05;
+    const frames = [
+      frame(0,dx,dy,1.18,.78),frame(.2,dx*.82,dy*.82-st.arc*.64,.84,1.18),
+      frame(.48,dx*.5,dy*.5-st.arc,peak,peak),frame(.76,dx*.14,dy*.14-st.arc*.5,.94,1.12),
+      frame(.88,0,2,1.22,.78),frame(1,0,0,1,1)
+    ];
+    el.animate(frames,{duration:st.dur});
+    if (st.dash) {
+      for (const delay of [32,64]) {
+        const ghost = document.createElement('i');
+        ghost.className = 'ma-ghost';
+        ghost.style.backgroundImage = `url("${el.querySelector('img').src}")`;
+        Object.assign(ghost.style,{width:b.width+'px',height:b.height+'px',left:left+'px',top:top+'px'});
+        el.closest('[data-cell]').append(ghost);
+        const anim = ghost.animate(frames.map(f=>({...f,opacity:.48*(1-f.offset)})),{duration:st.dur,delay,fill:'both'});
+        anim.onfinish = ()=>ghost.remove();
+      }
+    }
+    const dust = document.createElement('i');
+    dust.className = 'ma-dust';
+    dust.style.left = (left + b.width / 2 - 5) + 'px';
+    dust.style.top = (top + b.height - 5) + 'px';
+    el.closest('[data-cell]').append(dust);
+    const puff = dust.animate([{opacity:0,transform:'scale(.3)'},{opacity:1,offset:.25},{opacity:0,transform:'scale(1.7) translateY(-5px)'}],{duration:160,delay:st.dur*.76,fill:'both'});
+    puff.onfinish = ()=>dust.remove();
+  });
+}
+
 function finishMaMoves(instant = false) {
+  if (instant) clearMaFX();
   maMoveTimers.forEach((id) => clearTimeout(id));
   maMoveTimers = [];
   const after = maMoveAfter;
@@ -2554,7 +2965,7 @@ function finishMaMoves(instant = false) {
   ma.trailCells = null;
   ma.moveBanner = null;
   if (snap?.kind === 'magical') render();
-  if (after) after();
+  if (after && !instant) after();
   if (ma.holdOverlay) {
     if (instant) {
       ma.holdOverlay = false;
@@ -2568,7 +2979,9 @@ function finishMaMoves(instant = false) {
   }
 }
 
-function buildMaMotionPlan(motionEvs, g) {
+function buildMaMotionPlan(feed, g, lines) {
+  const cues = maCuePlan(feed,g,lines);
+  const dashing = new Set();
   const initPos = {};
   const steps = [];
   const rById = Object.fromEntries((g?.racers || []).map((r) => [r.id, r]));
@@ -2579,12 +2992,20 @@ function buildMaMotionPlan(motionEvs, g) {
   };
   const setInit = (rid, pos) => { if (rid && pos != null && initPos[rid] === undefined) initPos[rid] = pos; };
 
-  for (const ev of motionEvs) {
+  for (const ev of [...feed, ...lines.filter(line => cues.has(line))]) {
+    const cue = cues.get(ev);
+    if (cue) {
+      if (ev.kind === 'chomp' && cue.target) setInit(cue.target.id, cue.target.pos);
+      steps.push({cue});
+      if (cue.type === 'dash') dashing.add(cue.actor.id);
+    }
+    if (ev.kind === 'finish') steps.push({finish:ev});
     if (ev.kind === 'move' && ev.racerId && ev.from != null && ev.to != null && ev.from !== ev.to) {
       setInit(ev.racerId, ev.from);
       const dir = ev.to > ev.from ? 1 : -1;
       const dist = Math.abs(ev.to - ev.from);
-      const stepMs = dist >= 8 ? 205 : dist >= 5 ? 245 : 275;
+      const dash = dashing.delete(ev.racerId) || ev.reason?.startsWith('箭頭(+');
+      const stepMs = dash ? Math.max(95,Math.min(175,800/dist)) : dist >= 5 ? 185 : 225;
       const name = labelOf(ev.racerId, ev.racer);
       const tag = ev.reason ? `${ev.reason}` : (dir > 0 ? '前進' : '後退');
       const toLbl = ev.to >= 30 ? '終點🏁' : `第 ${ev.to} 格`;
@@ -2592,10 +3013,10 @@ function buildMaMotionPlan(motionEvs, g) {
       for (let p = ev.from; p !== ev.to; p += dir) {
         const nxt = p + dir;
         steps.push({
-          type: 'step',
+          type: 'step', dash,
           changes: [{ rid: ev.racerId, from: p, to: nxt }],
           dur: stepMs,
-          pause: nxt === ev.to ? 210 : 30,
+          pause: nxt === ev.to ? 145 : 24,
           arc: 16,
           banner,
         });
@@ -2605,7 +3026,7 @@ function buildMaMotionPlan(motionEvs, g) {
       const name = labelOf(ev.racerId, ev.racer);
       const tag = ev.reason || '傳送';
       steps.push({
-        type: 'warp',
+        type: 'warp', dash: dashing.delete(ev.racerId),
         changes: [{ rid: ev.racerId, from: ev.from, to: ev.to }],
         dur: 440,
         pause: 220,
@@ -2642,7 +3063,7 @@ function buildMaMotionPlan(motionEvs, g) {
 }
 
 function playMaMoves(initPos, steps, opts = {}) {
-  const reduced = matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const reduced = maSkipFX();
   maMoveTimers.forEach((id) => clearTimeout(id));
   maMoveTimers = [];
   maMoveAfter = opts.onDone || null;
@@ -2650,64 +3071,57 @@ function playMaMoves(initPos, steps, opts = {}) {
   if (reduced || !steps.length) return finishMaMoves(true);
 
   ma.animPos = { ...initPos };
+  ma.moveBanner = steps.find(st => st.banner)?.banner || '⚡ 賽況快報';
   ma.trailCells = new Set();
 
-  let idx = 0;
+  let idx = 0, cutUntil = 0;
+  const later = ms => maMoveTimers.push(setTimeout(runNext,ms));
   const runNext = () => {
-    if (snap?.kind !== 'magical' || !ma.animPos) return finishMaMoves(true);
-    if (idx >= steps.length) return finishMaMoves(false);
-    const st = steps[idx++];
-
-    // FLIP：記錄移動前各棋子（或起始格）的螢幕座標
-    const before = {};
-    for (const c of st.changes) {
-      const tokEl = document.querySelector(`.ma-tok[data-rid="${CSS.escape(c.rid)}"]`);
-      const cellEl = document.querySelector(`[data-cell="${c.from}"]`);
-      const rect = (tokEl || cellEl)?.getBoundingClientRect();
-      if (rect) before[c.rid] = { cx: rect.left + rect.width / 2, cy: rect.top + rect.height / 2 };
+    if (snap?.kind !== 'magical' || !ma.animPos || maSkipFX()) return finishMaMoves(true);
+    const st = steps[idx];
+    const remaining = cutUntil - performance.now();
+    if (remaining > 0 && !st?.changes) return later(remaining);
+    if (!st) return finishMaMoves();
+    idx++;
+    if (st.cue) {
+      maSpotlight(st.cue);
+      cutUntil = performance.now() + 980;
+      return later(st.cue.type === 'impact' ? 460 : 290);
     }
-
-    // 套用本步新位置並重繪
-    ma.movingIds = new Set(st.changes.map((c) => c.rid));
-    ma.moveBanner = st.banner;
-    ma.trailCells = new Set(st.changes.map((c) => c.to));
-    for (const c of st.changes) ma.animPos[c.rid] = c.to;
-    render();
-
-    // 套用 Web Animations API 拋物線滑行（60fps GPU 合成，跨蛇行轉彎也完全順暢）
-    for (const c of st.changes) {
-      const b = before[c.rid];
-      const tokEl = document.querySelector(`.ma-tok[data-rid="${CSS.escape(c.rid)}"]`);
-      if (!b || !tokEl || !tokEl.animate) continue;
-      const ar = tokEl.getBoundingClientRect();
-      const dx = b.cx - (ar.left + ar.width / 2);
-      const dy = b.cy - (ar.top + ar.height / 2);
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-      const midX = dx * 0.5, midY = dy * 0.5 - (st.arc || 16);
-      tokEl.animate([
-        { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(1.06)` },
-        { transform: `translate(${midX.toFixed(1)}px, ${midY.toFixed(1)}px) scale(${st.type === 'warp' ? 1.28 : 1.18})`, offset: 0.48 },
-        { transform: 'translate(0, 0) scale(1)' },
-      ], { duration: st.dur, easing: 'cubic-bezier(.22,1,.36,1)' });
+    if (st.finish) {
+      maCelebrate(st.finish);
+      return later(1150);
     }
-
-    maMoveTimers.push(setTimeout(runNext, st.dur + (st.pause || 40)));
+    maHopStep(st);
+    later(st.dur + st.pause);
   };
-
-  // 先讓起點畫面穩定進 DOM，下一幀立刻開跑第一步
-  maMoveTimers.push(setTimeout(runNext, 40));
+  later(32);
 }
 
 // 🖐️ 瘋狂運動會手動 3D 物理拋骰引擎（手指滑動甩出 / 按住蓄力放開 → 真實撞牆反彈 → 平滑停在伺服器公正點數）
 const MA_FACE_ANG = { 1: [0, 0], 2: [0, -90], 3: [-90, 0], 4: [90, 0], 5: [0, 90], 6: [0, 180] };
 const maDieFaces = (color) => [1, 2, 3, 4, 5, 6].map((f) => `<div class="m-dface f${f}" style="--dc:${color}"><svg viewBox="0 0 28 28" aria-hidden="true">${M_DIE_PIPS[f].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4" fill="#fbf2dc"/>`).join('')}</svg></div>`).join('');
+// 同一組時間控制旋轉、落地、揭曉點數。不同步的多人骰依序落地。
+const MA_ROLL_MS = 820;
+const maRollDelay = i => i * 65;
+const maRollDuration = count => MA_ROLL_MS + maRollDelay(count - 1);
+function maRollCube(value, color, index, spinning, elapsed = 0) {
+  const delay = maRollDelay(index) - elapsed;
+  const timing = `--flight:${MA_ROLL_MS}ms;--dl:${delay}ms;--impact:${delay + MA_ROLL_MS}ms`;
+  return `<div class="m-dwrap ${spinning ? 'throw' : ''}" data-di="${index}" style="${timing}">${mDieCube(value, color, index)}</div>`;
+}
+function maAim(arrow, meter, x, y, vx, vy, power) {
+  meter.style.transform = `scaleX(${power})`;
+  arrow.hidden = false;
+  arrow.style.transform = `translate3d(${x}px,${y}px,0) rotate(${Math.atan2(vy,vx)}rad) scaleX(${.5 + .6 * power})`;
+}
 const nearAngle = (cur, targetMod) => {
   const base = Math.round((cur - targetMod) / 360) * 360 + targetMod;
   return base;
 };
 
 function openMaThrow(cfg) {
-  const reduced = matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const reduced = maSkipFX();
   if (reduced) return call('act', { action: cfg.action });
   const box = $('#mDiceStage');
   if (!box) return call('act', { action: cfg.action });
@@ -2733,15 +3147,14 @@ function openMaThrow(cfg) {
   box.innerHTML = `<div class="m-dtray ma-dtray" style="max-width:440px">
     <div class="m-dtray-hd" style="margin-bottom:10px">${esc(cfg.title)}</div>
     ${heroHTML}
+    <div class="ma-thint" id="maThrowHint" role="status">輕點擲骰，或按住蓄力再甩出</div>
     <div class="ma-arena" id="maArena">
-      <div class="ma-thint" id="maThrowHint">👆 按住骰子往上甩出（或按住蓄力放開）</div>
-      <svg class="ma-aim-svg" id="maAimSvg" viewBox="0 0 300 230" preserveAspectRatio="none"></svg>
+      <i class="ma-aim" id="maAim" aria-hidden="true" hidden></i>
       <div class="ma-tsh" id="maSh0"></div>
       <div class="ma-tdie idle" id="maDie0"><div class="m-dcube" id="maCube0">${maDieFaces(col1)}</div>${isDuel ? `<span class="ma-tlab">${esc(rInfo.name)}</span>` : ''}</div>
       ${isDuel ? `<div class="ma-tsh" id="maSh1"></div><div class="ma-tdie" id="maDie1"><div class="m-dcube" id="maCube1">${maDieFaces(col2)}</div><span class="ma-tlab">${esc(foeInfo.name)}</span></div>` : ''}
     </div>
     <div class="ma-pwr"><div class="ma-pwr-fill" id="maPwrFill"></div></div>
-    <div class="m-dres" id="maThrowRes" style="min-height:32px"></div>
     <div class="ma-tfoot" id="maThrowFoot">
       <button class="ghost" id="maThrowCancel" style="flex:1">取消</button>
       <button id="maThrowQuick" style="flex:1">🎲 直接輕丟</button>
@@ -2749,15 +3162,21 @@ function openMaThrow(cfg) {
   </div>`;
   box.classList.add('on');
 
-  const arena = $('#maArena'), hintEl = $('#maThrowHint'), aimSvg = $('#maAimSvg'), pwrEl = $('#maPwrFill');
-  const die0 = { el: $('#maDie0'), cube: $('#maCube0'), sh: $('#maSh0'), x: isDuel ? -46 : 0, y: 58, z: 0, vx: 0, vy: 0, vz: 0, rx: -22, ry: 28, rz: 0, vrx: 0, vry: 0, vrz: 0, target: null, lock: null };
-  const die1 = isDuel ? { el: $('#maDie1'), cube: $('#maCube1'), sh: $('#maSh1'), x: 66, y: -48, z: 0, vx: 0, vy: 0, vz: 0, rx: 18, ry: -32, rz: 0, vrx: 0, vry: 0, vrz: 0, target: null, lock: null } : null;
+  const arena = $('#maArena'), hintEl = $('#maThrowHint'), aim = $('#maAim'), pwrEl = $('#maPwrFill');
+  const maxX = () => arena.clientWidth / 2 - 56;
+  const maxY = () => arena.clientHeight / 2 - 52;
+  const die0 = { el: $('#maDie0'), cube: $('#maCube0'), sh: $('#maSh0'), x: isDuel ? -54 : 0, y: Math.min(maxY(),isDuel ? 22 : 48), z: 0, vx: 0, vy: 0, vz: 0, rx: -22, ry: 28, rz: 0, vrx: 0, vry: 0, vrz: 0, target: null, lock: null };
+  const die1 = isDuel ? { el: $('#maDie1'), cube: $('#maCube1'), sh: $('#maSh1'), x: 54, y: -22, z: 0, vx: 0, vy: 0, vz: 0, rx: 18, ry: -32, rz: 0, vrx: 0, vry: 0, vrz: 0, target: null, lock: null } : null;
   const dice = die1 ? [die0, die1] : [die0];
 
+  // 往遠端拋出時壓縮投影高度，讓旋轉中的八個頂點留在骰盤內。
   const syncDom = () => {
+    const limit = maxY();
     for (const d of dice) {
-      const sc = 1 + d.z / 260;
-      d.el.style.transform = `translate3d(${d.x.toFixed(1)}px,${(d.y - d.z * 0.55).toFixed(1)}px,0) scale(${sc.toFixed(3)})`;
+      const height = Math.min(1,d.z / 100);
+      const sc = 1 + height * .12;
+      const lift = Math.min(44, Math.max(0, d.y + limit - 6)) * height;
+      d.el.style.transform = `translate3d(${d.x.toFixed(1)}px,${(d.y - lift).toFixed(1)}px,0) scale(${sc.toFixed(3)})`;
       d.cube.style.transform = `rotateX(${d.rx.toFixed(1)}deg) rotateY(${d.ry.toFixed(1)}deg) rotateZ(${d.rz.toFixed(1)}deg)`;
       const shSc = Math.max(0.45, 1 - d.z / 340);
       d.sh.style.transform = `translate3d(${d.x.toFixed(1)}px,${(d.y + 24).toFixed(1)}px,0) scale(${shSc.toFixed(3)})`;
@@ -2771,48 +3190,31 @@ function openMaThrow(cfg) {
     ev: null, meta: null, settled: false, t0: 0,
   };
 
-  let dragging = false, ptrId = null, dragStart = 0, lastX = 0, lastY = 0, pts = [], chargeRaf = null;
-  const maxX = () => Math.max(85, arena.clientWidth / 2 - 36);
-  const maxY = () => Math.max(68, arena.clientHeight / 2 - 36);
-
-  const drawAim = (vx, vy, pwr) => {
-    pwrEl.style.width = `${Math.round(pwr * 100)}%`;
-    const aw = arena.clientWidth || 300, ah = arena.clientHeight || 230;
-    const ox = aw / 2 + die0.x, oy = ah / 2 + die0.y;
-    const len = 32 + pwr * 68;
-    const mag = Math.hypot(vx, vy) || 1;
-    const ux = vx / mag, uy = vy / mag;
-    const tx = ox + ux * len, ty = oy + uy * len;
-    const sx = (v) => (v / aw * 300).toFixed(1), sy = (v) => (v / ah * 230).toFixed(1);
-    const ang = Math.atan2(uy, ux);
-    const a1x = tx - Math.cos(ang - 0.5) * 14, a1y = ty - Math.sin(ang - 0.5) * 14;
-    const a2x = tx - Math.cos(ang + 0.5) * 14, a2y = ty - Math.sin(ang + 0.5) * 14;
-    aimSvg.innerHTML = `<line x1="${sx(ox)}" y1="${sy(oy)}" x2="${sx(tx)}" y2="${sy(ty)}" stroke="#ffd23f" stroke-width="4" stroke-linecap="round" stroke-dasharray="7 5"/>
-      <polygon points="${sx(tx)},${sy(ty)} ${sx(a1x)},${sy(a1y)} ${sx(a2x)},${sy(a2y)}" fill="#ffd23f"/>`;
-  };
+  let dragging = false, ptrId = null, dragStart = 0, lastX = 0, lastY = 0, pts = [];
+  const drawAim = (vx, vy, power) => maAim(aim,pwrEl,die0.x,die0.y,vx,vy,power);
 
   const launch = (vx, vy, pwr) => {
     if (state.phase !== 'aim') return;
     state.phase = 'flying';
-    if (chargeRaf) cancelAnimationFrame(chargeRaf);
+    if (state.chargeRaf) cancelAnimationFrame(state.chargeRaf);
     arena.classList.remove('dragging');
     arena.classList.add('flying');
     die0.el.classList.remove('idle');
-    aimSvg.innerHTML = '';
-    pwrEl.style.width = `${Math.round(pwr * 100)}%`;
+    aim.hidden = true;
+    pwrEl.style.transform = `scaleX(${pwr})`;
     hintEl.textContent = '🎲 骰子翻滾中…';
-    $('#maThrowFoot').innerHTML = '<div class="mute" style="width:100%;font-size:var(--s1)">等待骰子落地定格…</div>';
+    $('#maThrowFoot').replaceChildren();
     navigator.vibrate?.(18);
 
     const sp = Math.hypot(vx, vy);
-    die0.vx = vx; die0.vy = vy; die0.vz = 420 + pwr * 280;
+    die0.vx = vx; die0.vy = vy; die0.vz = 370 + pwr * 270;
     die0.vrx = -(vy * 1.45) + (Math.random() - 0.5) * 260;
     die0.vry = (vx * 1.45) + (Math.random() - 0.5) * 260;
     die0.vrz = (Math.random() - 0.5) * (320 + sp * 0.4);
     if (die1) {
       die1.vx = -260 - Math.random() * 240;
       die1.vy = 260 + Math.random() * 260;
-      die1.vz = 480 + Math.random() * 180;
+      die1.vz = 430 + Math.random() * 175;
       die1.vrx = 680 + Math.random() * 260;
       die1.vry = -720 - Math.random() * 240;
       die1.vrz = (Math.random() - 0.5) * 420;
@@ -2827,54 +3229,65 @@ function openMaThrow(cfg) {
     let prev = state.t0;
     const step = (now) => {
       if (mThrow !== state) return;
-      const dt = Math.min(0.033, (now - prev) / 1000);
+      const dt = Math.max(0, Math.min(0.033, (now - prev) / 1000));
       prev = now;
       const elapsed = (now - state.t0) / 1000;
       const mx = maxX(), my = maxY();
       let allLockedDone = true;
 
       for (const d of dice) {
-        // 平面移動 + 撞牆彈性反彈
-        d.x += d.vx * dt;
-        d.y += d.vy * dt;
-        if (d.x > mx) { d.x = mx; d.vx = -Math.abs(d.vx) * 0.68; d.vry = -d.vry * 0.7; navigator.vibrate?.(10); }
-        else if (d.x < -mx) { d.x = -mx; d.vx = Math.abs(d.vx) * 0.68; d.vry = -d.vry * 0.7; navigator.vibrate?.(10); }
-        if (d.y > my) { d.y = my; d.vy = -Math.abs(d.vy) * 0.68; d.vrx = -d.vrx * 0.7; navigator.vibrate?.(10); }
-        else if (d.y < -my) { d.y = -my; d.vy = Math.abs(d.vy) * 0.68; d.vrx = -d.vrx * 0.7; navigator.vibrate?.(10); }
+        if (!d.lock) {
+          // 平面移動 + 撞牆彈性反彈
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          if (d.x > mx) { d.x = mx; d.vx = -Math.abs(d.vx) * 0.68; d.vry = -d.vry * 0.7; navigator.vibrate?.(10); }
+          else if (d.x < -mx) { d.x = -mx; d.vx = Math.abs(d.vx) * 0.68; d.vry = -d.vry * 0.7; navigator.vibrate?.(10); }
+          if (d.y > my) { d.y = my; d.vy = -Math.abs(d.vy) * 0.68; d.vrx = -d.vrx * 0.7; navigator.vibrate?.(10); }
+          else if (d.y < -my) { d.y = -my; d.vy = Math.abs(d.vy) * 0.68; d.vrx = -d.vrx * 0.7; navigator.vibrate?.(10); }
 
-        // 3D 高度重力彈跳
-        d.vz -= 1850 * dt;
-        d.z += d.vz * dt;
-        if (d.z < 0) {
-          d.z = 0;
-          if (Math.abs(d.vz) > 95) { d.vz = -d.vz * 0.5; navigator.vibrate?.(8); }
-          else d.vz = 0;
+          // 3D 高度重力彈跳
+          d.vz -= 2100 * dt;
+          d.z += d.vz * dt;
+          if (d.z < 0) {
+            d.z = 0;
+            if (Math.abs(d.vz) > 95) { d.vz = -d.vz * 0.5; navigator.vibrate?.(8); }
+            else d.vz = 0;
+          }
+
+          // 地面摩擦減速
+          const damp = Math.pow(d.z > 2 ? 0.55 : 0.12, dt);
+          d.vx *= damp; d.vy *= damp;
         }
-
-        // 地面摩擦減速
-        const damp = Math.pow(d.z > 2 ? 0.55 : 0.12, dt);
-        d.vx *= damp; d.vy *= damp;
-
-        // 拿到伺服器點數且已翻滾 >= 0.42 秒 → 平滑導引至正確點數面
-        if (d.target != null && elapsed >= 0.42 && !d.lock) {
-          const [tx, ty] = MA_FACE_ANG[d.target] || [0, 0];
-          const dirX = d.vrx >= 0 ? 1 : -1, dirY = d.vry >= 0 ? 1 : -1;
+        // 先收到點數才開始收尾。沿當前角速度減速，雙骰各自在自己的半場停穩。
+        if (d.target != null && elapsed >= .38 && !d.lock) {
+          const [tx, ty] = MA_FACE_ANG[d.target];
+          const dur = d === die0 ? .46 : .54;
           d.lock = {
-            tStart: elapsed, dur: 0.56,
-            sx: d.rx, sy: d.ry, sz: d.rz,
-            ex: nearAngle(d.rx + dirX * 180, tx),
-            ey: nearAngle(d.ry + dirY * 180, ty),
-            ez: Math.round(d.rz / 360) * 360,
+            start: elapsed, dur,
+            x: d.x, y: d.y, z: d.z, rx: d.rx, ry: d.ry, rz: d.rz,
+            ex: nearAngle(d.rx + d.vrx * dur * .48, tx),
+            ey: nearAngle(d.ry + d.vry * dur * .48, ty),
+            ez: nearAngle(d.rz + d.vrz * dur * .48, 0),
           };
         }
-
         if (d.lock) {
-          const u = Math.min(1, (elapsed - d.lock.tStart) / d.lock.dur);
-          const ease = 1 - Math.pow(1 - u, 3);
-          d.rx = d.lock.sx + (d.lock.ex - d.lock.sx) * ease;
-          d.ry = d.lock.sy + (d.lock.ey - d.lock.sy) * ease;
-          d.rz = d.lock.sz + (d.lock.ez - d.lock.sz) * ease;
+          const l = d.lock;
+          const u = Math.min(1, (elapsed - l.start) / l.dur);
+          const ease = 1 - (1 - u) ** 3;
+          const lane = isDuel ? (d === die0 ? -1 : 1) * Math.min(76,mx * .82) : 0;
+          const pan = u * u * (3 - 2 * u);
+          d.x = l.x + (lane - l.x) * pan;
+          d.y = l.y * (1 - pan);
+          // 兩次遞減的小彈跳，最後一幀精準貼地。
+          d.z = l.z * (1 - u) ** 2 + 36 * Math.abs(Math.sin(2 * Math.PI * u)) * (1 - u);
+          d.rx = l.rx + (l.ex - l.rx) * ease;
+          d.ry = l.ry + (l.ey - l.ry) * ease;
+          d.rz = l.rz + (l.ez - l.rz) * ease;
           if (u < 1) allLockedDone = false;
+          else if (!d.el.classList.contains('land')) {
+            d.el.classList.add('land');
+            d.el.animate([{scale:'1.12 .86'},{scale:'.96 1.06'},{scale:'1'}],{duration:180});
+          }
         } else {
           d.rx += d.vrx * dt;
           d.ry += d.vry * dt;
@@ -2893,15 +3306,17 @@ function openMaThrow(cfg) {
         }
       }
 
+      for (const d of dice) {
+        d.x = Math.max(-mx, Math.min(mx,d.x));
+        d.y = Math.max(-my, Math.min(my,d.y));
+      }
       syncDom();
 
-      if (allLockedDone && state.ev && elapsed >= 0.98) {
+      if (allLockedDone && state.ev) {
         state.phase = 'landed';
-        for (const d of dice) { d.z = 0; d.el.classList.add('land'); }
-        syncDom();
         navigator.vibrate?.([15, 30, 25]);
-        hintEl.textContent = '✨ 落地定格！';
-        const resEl = $('#maThrowRes');
+        arena.classList.remove('flying');
+        pwrEl.parentElement.style.opacity = '0';
         const ev = state.ev;
         if (ev.kind === 'roll') {
           const curR = snap?.game?.racers?.find((r) => r.id === ev.racerId);
@@ -2914,17 +3329,16 @@ function openMaThrow(cfg) {
           } else if (ev.from != null && toPos != null && toPos !== ev.from && !state.meta?.pendingChoice) {
             pill = `<span class="ma-dpill ${toPos < ev.from ? 'bad' : 'win'}">🎲 ${ev.d} 點 · 第 ${ev.from} → ${toPos} 格</span>`;
           }
-          resEl.innerHTML = pill;
+          hintEl.innerHTML = pill;
         } else if (ev.kind === 'duel') {
           const w1 = ev.winSide === 1 || ev.d1 >= ev.d2;
-          resEl.innerHTML = `<span class="ma-dpill win">⚔️ ${ev.d1} vs ${ev.d2} · ${w1 ? esc(rInfo.name) : esc(foeInfo.name)} 勝出 +2 格！</span>`;
+          hintEl.innerHTML = `<span class="ma-dpill win">⚔️ ${ev.d1} vs ${ev.d2} · ${w1 ? esc(rInfo.name) : esc(foeInfo.name)} 勝出 +2 格！</span>`;
         }
-        resEl.classList.add('show');
         $('#maThrowFoot').innerHTML = '<div class="mute" style="width:100%;font-size:var(--s1)">點擊任意處立即繼續</div>';
         state.autoClose = setTimeout(() => {
           box.classList.add('out');
-          mDiceTimers.push(setTimeout(finishManilaDice, 240));
-        }, state.meta?.pendingChoice ? 780 : 1020);
+          mDiceTimers.push(setTimeout(finishManilaDice, 160));
+        }, isDuel ? 900 : state.meta?.pendingChoice ? 520 : 700);
         return;
       }
 
@@ -2935,7 +3349,7 @@ function openMaThrow(cfg) {
   };
 
   arena.addEventListener('pointerdown', (e) => {
-    if (state.phase !== 'aim') return;
+    if (dragging || state.phase !== 'aim') return;
     e.preventDefault();
     dragging = true;
     ptrId = e.pointerId;
@@ -2947,19 +3361,21 @@ function openMaThrow(cfg) {
     lastX = e.clientX; lastY = e.clientY;
     pts = [{ x: e.clientX, y: e.clientY, t: dragStart }];
     // 按住時若沒滑動，蓄力條平滑上升、骰子微微顫動
+    const startRx = die0.rx, startRy = die0.ry;
     const chargeLoop = () => {
-      if (!dragging || state.phase !== 'aim') return;
+      if (!dragging || mThrow !== state || state.phase !== 'aim') return;
       const hold = Math.min(1, (performance.now() - dragStart) / 950);
       const moved = pts.length > 1 ? Math.hypot(pts.at(-1).x - pts[0].x, pts.at(-1).y - pts[0].y) : 0;
       if (moved < 18) {
-        die0.rx += (Math.random() - 0.5) * 6;
-        die0.ry += (Math.random() - 0.5) * 6;
+        const t = (performance.now() - dragStart) * .026;
+        die0.rx = startRx + Math.sin(t) * (3 + hold * 8);
+        die0.ry = startRy + Math.cos(t * 1.3) * (3 + hold * 8);
         syncDom();
         drawAim(0, -1, 0.3 + hold * 0.68);
       }
-      chargeRaf = requestAnimationFrame(chargeLoop);
+      state.chargeRaf = requestAnimationFrame(chargeLoop);
     };
-    chargeRaf = requestAnimationFrame(chargeLoop);
+    state.chargeRaf = requestAnimationFrame(chargeLoop);
   });
 
   arena.addEventListener('pointermove', (e) => {
@@ -3005,7 +3421,15 @@ function openMaThrow(cfg) {
     launch(vx, vy, pwr);
   };
   arena.addEventListener('pointerup', endDrag);
-  arena.addEventListener('pointercancel', endDrag);
+  arena.addEventListener('pointercancel', (e) => {
+    if (!dragging || e.pointerId !== ptrId) return;
+    dragging = false;
+    aim.hidden = true;
+    arena.classList.remove('dragging');
+    die0.el.classList.add('idle');
+    hintEl.textContent = '輕點擲骰，或按住蓄力再甩出';
+    pwrEl.style.transform = 'scaleX(0)';
+  });
 
   $('#maThrowCancel').addEventListener('click', (e) => { e.stopPropagation(); closeManilaDice(); });
   $('#maThrowQuick').addEventListener('click', (e) => {
@@ -3033,15 +3457,14 @@ function feedMaThrowResult(ev, opts = {}) {
 function triggerRoSpin() {
   if (ma.roState !== 'ready') return;
   ma.roState = 'spin';
+  ma.roStarted = performance.now();
   navigator.vibrate?.(18);
   render();
   clearTimeout(maRoTimer);
   maRoTimer = setTimeout(() => {
     ma.roState = 'landed';
-    document.querySelectorAll('#maRoStage [data-di]').forEach((el) => el.classList.add('land'));
-    document.querySelectorAll('#maRoStage [data-dr]').forEach((el) => el.classList.add('show'));
     if (snap?.kind === 'magical' && snap.game?.stage === 'rollOff') render();
-  }, 1180);
+  }, maRollDuration(snap.game.rollOff.rolls.length) + 350);
 }
 
 function bindRoArena() {
@@ -3056,34 +3479,41 @@ function bindRoArena() {
     sh.style.transform = `translate3d(${x.toFixed(1)}px,${(y + 24).toFixed(1)}px,0)`;
   };
   arena.addEventListener('pointerdown', (e) => {
-    if (ma.roState !== 'ready') return;
+    if (down || ma.roState !== 'ready') return;
     e.preventDefault();
     down = true; maRoDrag = true; pid = e.pointerId; lx = e.clientX; ly = e.clientY; t0 = performance.now();
     arena.setPointerCapture(pid);
     arena.classList.add('dragging');
     die.classList.remove('idle');
-    pwrEl.style.width = '40%';
+    const charge = () => {
+      if (!down || !arena.isConnected || !t0) return;
+      const power = Math.min(1,.35 + (performance.now() - t0) / 1100);
+      maAim(aim,pwrEl,x,y,0,-1,power);
+      if (power < 1) requestAnimationFrame(charge);
+    };
+    charge();
   });
   arena.addEventListener('pointermove', (e) => {
     if (!down || e.pointerId !== pid) return;
     const dx = e.clientX - lx, dy = e.clientY - ly;
     lx = e.clientX; ly = e.clientY;
-    const mx = Math.max(80, arena.clientWidth / 2 - 36), my = Math.max(55, arena.clientHeight / 2 - 34);
+    const mx = arena.clientWidth / 2 - 52, my = arena.clientHeight / 2 - 52;
     x = Math.max(-mx, Math.min(mx, x + dx));
     y = Math.max(-my, Math.min(my, y + dy));
     rx -= dy * 1.15; ry += dx * 1.15;
     sync();
     const pwr = Math.min(1, 0.35 + Math.hypot(dx, dy) / 36);
-    pwrEl.style.width = `${Math.round(pwr * 100)}%`;
-    const aw = arena.clientWidth || 300, ah = arena.clientHeight || 200;
-    const ox = (aw / 2 + x) / aw * 300, oy = (ah / 2 + y) / ah * 200;
-    aim.innerHTML = `<line x1="${ox.toFixed(1)}" y1="${oy.toFixed(1)}" x2="${(ox + dx * 2.5).toFixed(1)}" y2="${(oy + dy * 2.5 - 30).toFixed(1)}" stroke="#ffd23f" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 5"/>`;
+    t0 = 0;
+    maAim(aim,pwrEl,x,y,dx,dy,pwr);
   });
   const rel = (e) => {
     if (!down || e.pointerId !== pid) return;
     down = false; maRoDrag = false;
     arena.classList.remove('dragging');
-    void t0;
+    if (e.type === 'pointercancel') {
+      render();
+      return;
+    }
     triggerRoSpin();
   };
   arena.addEventListener('pointerup', rel);
@@ -3097,7 +3527,7 @@ function playMaDice(ev, opts = {}) {
   const keepAnimPos = opts.keepAnimPos || null;
   closeManilaDice();
   if (keepAnimPos) ma.animPos = { ...keepAnimPos };
-  const reduced = matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const reduced = maSkipFX();
   const g = snap?.kind === 'magical' ? snap.game : null;
   const pById = Object.fromEntries((g?.players || []).map((p) => [p.id, p]));
   const rById = Object.fromEntries((g?.racers || []).map((r) => [r.id, r]));
@@ -3107,7 +3537,7 @@ function playMaDice(ev, opts = {}) {
 
   let inner = '';
   let count = 1;
-  let stayMs = reduced ? 1300 : 1950;
+  let readMs = opts.pendingChoice ? 520 : 700;
 
   if (ev.kind === 'roll') {
     const info = MA_MAP[ev.racer] || { name: '選手', color: '#e6b800' };
@@ -3126,31 +3556,30 @@ function playMaDice(ev, opts = {}) {
     } else if (ev.from != null && toPos != null && toPos !== ev.from && !opts.pendingChoice) {
       pill = `<span class="ma-dpill ${toPos < ev.from ? 'bad' : 'win'}">🎲 ${ev.d} 點 · 第 ${ev.from} → ${toPos} 格</span>`;
     }
-    if (opts.pendingChoice) stayMs = reduced ? 1100 : 1700;
     inner = `<div class="m-dtray ma-dtray"><div class="m-dtray-hd">${hd}</div>
       <div class="ma-dsingle">
         <div class="ma-dhero" style="--pc:${pcol}"><img src="${maImg(ev.racer)}" alt="${esc(info.name)}"><div class="ma-dhero-tx"><b>${esc(info.name)}</b><small>${esc(owner?.name || '')}</small></div></div>
-        <div class="m-dwrap ${reduced ? '' : 'throw'}" data-di="0" style="--dl:0s">${mDieCube(ev.d, info.color || pcol, 1)}</div>
+        ${maRollCube(ev.d, info.color || pcol, 0, !reduced)}
         <div class="m-dres ${reduced ? 'show' : ''}" data-dr="0">${pill}</div>
       </div>
       <div class="m-dtray-ft">${holdOverlay ? '點擊任意處跳過骰盤，查看衝線結算' : '點擊任意處快速繼續'}</div></div>`;
   } else if (ev.kind === 'duel') {
     count = 2;
-    stayMs = reduced ? 1500 : 2450;
+    readMs = 900;
     const i1 = MA_MAP[ev.racer1 || ev.racer] || { name: '決鬥家', color: '#b556a8' };
     const i2 = MA_MAP[ev.racer2] || { name: '對手', color: '#3b82c4' };
     const w1 = ev.winSide === 1 || ev.d1 >= ev.d2;
     inner = `<div class="m-dtray ma-dtray"><div class="m-dtray-hd">⚔️ DUEL 決鬥比骰！</div>
       <div class="ma-dduel">
         <div class="m-dcol" data-dc="0">
-          <div class="m-dwrap ${reduced ? '' : 'throw'}" data-di="0" style="--dl:0s">${mDieCube(ev.d1, i1.color, 0)}</div>
+          ${maRollCube(ev.d1, i1.color, 0, !reduced)}
           <img src="${maImg(i1.id || ev.racer)}" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #fff">
           <b style="font-size:var(--s1)">${esc(i1.name)}</b>
           <div class="m-dres ${reduced ? 'show' : ''}" data-dr="0"><span class="ma-dpill ${w1 ? 'win' : ''}">${w1 ? `🏆 ${ev.d1} 勝 +2格` : `${ev.d1} 點`}</span></div>
         </div>
         <div class="ma-dvs">VS</div>
         <div class="m-dcol" data-dc="1">
-          <div class="m-dwrap ${reduced ? '' : 'throw'}" data-di="1" style="--dl:0.12s">${mDieCube(ev.d2, i2.color, 2)}</div>
+          ${maRollCube(ev.d2, i2.color, 1, !reduced)}
           <img src="${maImg(i2.id || ev.racer2)}" alt="" style="width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #fff">
           <b style="font-size:var(--s1)">${esc(i2.name)}</b>
           <div class="m-dres ${reduced ? 'show' : ''}" data-dr="1"><span class="ma-dpill ${!w1 ? 'win' : ''}">${!w1 ? `🏆 ${ev.d2} 勝 +2格` : `${ev.d2} 點`}</span></div>
@@ -3159,12 +3588,12 @@ function playMaDice(ev, opts = {}) {
       <div class="m-dtray-ft">平手決鬥家勝 · 點擊任意處繼續</div></div>`;
   } else if (ev.kind === 'rollOff' && ev.rolls?.length) {
     count = ev.rolls.length;
-    stayMs = reduced ? 1600 : 2550;
+    readMs = 1050;
     inner = `<div class="m-dtray ma-dtray"><div class="m-dtray-hd">🎲 比骰決定先手順序！</div>
       <div class="ma-dro">${ev.rolls.map((x, i) => {
         const p = pById[x.id], col = MA_PCOLORS[(p?.color ?? i) % MA_PCOLORS.length], win = x.id === ev.winner;
         return `<div class="m-dcol">
-          <div class="m-dwrap ${reduced ? '' : 'throw'}" data-di="${i}" style="--dl:${(i * 0.08).toFixed(2)}s">${mDieCube(x.d, col, i)}</div>
+          ${maRollCube(x.d, col, i, !reduced)}
           <b style="font-size:var(--s1);max-width:86px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p?.name || '?')}</b>
           <div class="m-dres ${reduced ? 'show' : ''}" data-dr="${i}"><span class="ma-dpill ${win ? 'win' : ''}">${win ? `👑 ${x.d} ${ev.tag || '先選'}` : `${x.d} 點`}</span></div>
         </div>`;
@@ -3178,24 +3607,22 @@ function playMaDice(ev, opts = {}) {
   box.classList.add('on');
   navigator.vibrate?.(ev.kind === 'duel' ? [25, 45, 35] : [20, 40, 25]);
 
+  const lastLanding = reduced ? 0 : maRollDuration(count);
   if (!reduced) {
-    const landAt = ev.kind === 'roll' ? 1020 : 1180;
-    mDiceTimers.push(setTimeout(() => {
-      for (let i = 0; i < count; i++) {
-        const w = box.querySelector(`[data-di="${i}"]`), r = box.querySelector(`[data-dr="${i}"]`);
-        if (w) w.classList.add('land');
-        if (r) r.classList.add('show');
-      }
-      if (ev.kind === 'duel') {
-        const loseIdx = (ev.winSide === 1 || ev.d1 >= ev.d2) ? 1 : 0;
-        box.querySelector(`[data-dc="${loseIdx}"]`)?.classList.add('ma-dcol-lose');
-      }
-    }, landAt));
+    for (let i = 0; i < count; i++) {
+      mDiceTimers.push(setTimeout(() => {
+        box.querySelector(`[data-dr="${i}"]`)?.classList.add('show');
+        if (ev.kind === 'duel' && i === count - 1) {
+          const loser = ev.winSide === 1 || ev.d1 >= ev.d2 ? 1 : 0;
+          box.querySelector(`[data-dc="${loser}"]`)?.classList.add('ma-dcol-lose');
+        }
+      }, ev.kind === 'duel' ? lastLanding : maRollDuration(i + 1)));
+    }
   }
   mDiceTimers.push(setTimeout(() => {
     box.classList.add('out');
-    mDiceTimers.push(setTimeout(finishManilaDice, 260));
-  }, stayMs));
+    mDiceTimers.push(setTimeout(finishManilaDice, 160));
+  }, lastLanding + readMs));
 }
 function playManilaDice(ev, opts = {}) {
   const box = $('#mDiceStage');
@@ -3754,7 +4181,7 @@ function manilaOverlay(g, s) {
   </div><div class="foot">${readyBar}<div class="row act">${foot}</div></div></div></div>`;
 }
 
-// --- 瘋狂運動會（Magical Athlete）：CMYK 美漫賽道與 36 位選手 ---
+// --- 瘋狂運動會（Magical Athlete）：田徑賽道與 36 位選手 ---
 const maImg = (id) => `/assets/magical/${id}.jpg`;
 const maCard = (id, o = {}) => {
   const r = MA_MAP[id]; if (!r) return '';
@@ -3789,62 +4216,48 @@ function magical() {
   seen ??= {};
   const feed = g.evFeed || [];
   const lastNo = feed.at(-1)?.no ?? null;
-  const playFreshAlerts = (list) => {
-    for (const fe of list) {
-      if (fe.kind === 'chomp' || fe.kind === 'finish') {
-        skipBanner(`${esc(fe.title)}${fe.sub ? `<div style="margin-top:6px;font-size:var(--s2)">${esc(fe.sub)}</div>` : ''}`, 2400);
-        navigator.vibrate?.([40, 30, 50]);
-      } else if (fe.title && !['move', 'warp', 'swap', 'partyMove', 'roll', 'duel', 'rollOff'].includes(fe.kind)) {
-        enqueueManilaAct(fe, null);
+  const turn = g.stage === 'race' && g.status === 'play' ? g.activePlayer : null;
+  const changed = turn && seen.maTurn !== undefined && turn !== seen.maTurn;
+  const fresh = seen.evNo === undefined ? [] : feed.filter(ev => ev.no > (seen.evNo ?? 0));
+  const lines = maNewLog(seen.maLog,g.log);
+  seen.evNo = lastNo;
+  seen.maLog = g.log;
+  seen.maTurn = turn;
+  if (fresh.length || changed || lines.some(l => /^(🏚️|🐱) /.test(l))) {
+    clearMaFX();
+    clearMaMoves();
+    ma.holdOverlay = false;
+    const diceEv = [...fresh].reverse().find(ev => ev.kind === 'roll' || ev.kind === 'duel' || (ev.kind === 'rollOff' && ev.rolls?.length));
+    const skip = maSkipFX();
+    const {initPos,steps} = skip ? {steps:[]} : buildMaMotionPlan(fresh,g,lines);
+    const holdOverlay = g.status !== 'play';
+    const onDone = () => {
+      if (changed && !maSkipFX()) maTurnSweep(turn === me ? '輪到你了！' : `輪到 ${nm(turn)}！`);
+      for (const ev of fresh) {
+        if (['star','recover','draft','reveal'].includes(ev.kind) && !maSkipFX()) enqueueManilaAct(ev,null);
       }
-    }
-  };
-  if (seen.evNo !== undefined) {
-    const fresh = feed.filter((x) => x.no > (seen.evNo ?? 0));
-    if (fresh.length) {
-      const diceEv = [...fresh].reverse().find((x) => x.kind === 'roll' || x.kind === 'duel' || (x.kind === 'rollOff' && x.rolls?.length));
-      const motionEvs = fresh.filter((x) => ['move', 'warp', 'swap', 'partyMove'].includes(x.kind));
-      const alertEvs = fresh.filter((x) => x !== diceEv && !['move', 'warp', 'swap', 'partyMove'].includes(x.kind));
-      const { initPos, steps } = buildMaMotionPlan(motionEvs, g);
-      const reduced = matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-      const hasMoves = !reduced && steps.length > 0;
-      const pendingChoice = !!(g.prompt && ['reroll', 'alchemist', 'rocket'].includes(g.prompt.kind));
-
-      if (diceEv) {
-        const diceOpts = {
-          holdOverlay: g.status !== 'play',
-          pendingChoice,
-          keepAnimPos: hasMoves ? initPos : null,
-          onFinish: () => {
-            if (hasMoves) {
-              playMaMoves(initPos, steps, {
-                holdOverlay: g.status !== 'play',
-                onDone: alertEvs.length ? () => playFreshAlerts(alertEvs) : null,
-              });
-            } else {
-              if (alertEvs.length) playFreshAlerts(alertEvs);
-              if (ma.holdOverlay) { ma.holdOverlay = false; if (snap?.kind === 'magical') render(); }
-            }
-          },
-        };
-        if (mThrow && mThrow.phase === 'flying' && mThrow.kind === diceEv.kind) {
-          feedMaThrowResult(diceEv, diceOpts);
-        } else {
-          playMaDice(diceEv, diceOpts);
-        }
-      } else if (hasMoves) {
-        clearMaMoves();
-        ma.animPos = { ...initPos };
-        playMaMoves(initPos, steps, {
-          holdOverlay: g.status !== 'play',
-          onDone: alertEvs.length ? () => playFreshAlerts(alertEvs) : null,
-        });
-      } else {
-        playFreshAlerts(alertEvs);
+    };
+    const onFinish = () => {
+      if (steps.length) playMaMoves(initPos,steps,{holdOverlay,onDone});
+      else {
+        onDone();
+        if (ma.holdOverlay) { ma.holdOverlay = false; render(); }
       }
+    };
+    if (skip) {
+      closeManilaDice();
+    } else if (diceEv) {
+      const opts = {
+        holdOverlay, onFinish, keepAnimPos: steps.length ? initPos : null,
+        pendingChoice: ['reroll','alchemist','rocket'].includes(g.prompt?.kind),
+      };
+      if (mThrow?.phase === 'flying' && mThrow.kind === diceEv.kind) feedMaThrowResult(diceEv,opts);
+      else playMaDice(diceEv,opts);
+    } else {
+      if ($('#mDiceStage').classList.contains('on')) closeManilaDice();
+      onFinish();
     }
   }
-  seen.evNo = lastNo;
   if (g.stage !== 'rollOff') { clearTimeout(maRoTimer); maRoTimer = null; ma.roState = 'ready'; }
 
   // 頂部玩家積分條
@@ -3857,20 +4270,20 @@ function magical() {
     const st = g.stage === 'rollOff' ? (g.rollOff?.ready.includes(p.id) ? '✅ 已確認' : '🎲 比骰中')
       : g.stage === 'draft' ? `第${mySlots.join('、')}順 · ${p.rosterCount}人`
       : g.stage === 'select' ? (p.ready ? '✅ 已選好' : '💭 挑選中') : chips;
-    return `<div class="ma-pl ${isMe ? 'me' : ''} ${isTurn ? 'turn' : ''} ${p.in ? '' : 'out'}" data-pid="${p.id}">
-      <div class="ma-pl-top"><span class="ma-pdot" style="background:${col}"></span><span class="ma-pl-nm">${esc(p.name)}${isMe ? '(你)' : ''}</span>${online[p.id] ? '' : '💤'}</div>
+    return `<div class="ma-pl ${isMe ? 'me' : ''} ${isTurn ? 'turn' : ''} ${p.in ? '' : 'out'}" style="--pc:${col}" data-pid="${p.id}">
+      <div class="ma-pl-top"><span class="ma-pl-nm">${esc(p.name)}${isMe ? '(你)' : ''}</span>${online[p.id] ? '' : '💤'}</div>
       <div class="ma-pl-pts"><b>${p.points} 分</b><span>${st}</span></div></div>`;
   }).join('')}</div>`;
 
   const lastLog = g.log.at(-1) || '瘋狂運動會開跑！';
   const ticker = `<button class="fticker" data-a="sheet" aria-label="查看玩法與動態"><span>${esc(lastLog)}</span><i aria-hidden="true">›</i></button>`;
 
-  let mainHTML = '';
+  let mainHTML = '', moveBar = '';
   let trayHTML = '';
 
   if (g.stage === 'rollOff' && g.rollOff) {
     const ro = g.rollOff;
-    const reduced = matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const reduced = maSkipFX();
     if (reduced && ma.roState === 'ready') ma.roState = 'landed';
     const readySet = new Set(ro.ready || []);
     const activePs = g.players.filter((p) => p.in);
@@ -3879,16 +4292,16 @@ function magical() {
     const waitingThrow = ma.roState === 'ready';
     const doSpin = ma.roState === 'spin';
     const landed = ma.roState === 'landed' || reduced;
-    const myRoll = ro.rolls.find((x) => x.id === me);
+    const spinElapsed = doSpin ? performance.now() - ma.roStarted : 0;
     const myCol = MA_PCOLORS[((pById[me]?.color ?? 0)) % MA_PCOLORS.length];
     const readyBar = `<div class="m-ready-bar" style="margin-top:14px">${activePs.map((p) => `<span class="m-rchip ${readySet.has(p.id) ? 'ok' : ''}">${esc(p.name)} ${readySet.has(p.id) ? '✓ 已確認' : '…'}</span>`).join('')}</div>`;
     if (waitingThrow) {
       mainHTML = `<div id="maRoStage" class="m-dtray ma-dtray" style="max-width:none;margin:12px 0">
         <div class="m-dtray-hd" style="margin-bottom:6px">🎲 選秀比骰決定先手！</div>
         <div class="mute" style="font-size:var(--s1);margin-bottom:10px">手動甩出你的先手骰！點數最高且不重複者優先選秀</div>
+        <div class="ma-thint">輕點或往上甩出骰子</div>
         <div class="ma-arena" id="maRoArena" style="height:200px">
-          <div class="ma-thint">👆 按住骰子往上甩出（或點一下直接丟）</div>
-          <svg class="ma-aim-svg" id="maRoAim" viewBox="0 0 300 200" preserveAspectRatio="none"></svg>
+          <i class="ma-aim" id="maRoAim" aria-hidden="true" hidden></i>
           <div class="ma-tsh" id="maRoSh" style="transform:translate3d(0px,64px,0)"></div>
           <div class="ma-tdie idle" id="maRoDie" style="transform:translate3d(0px,40px,0)"><div class="m-dcube" id="maRoCube" style="transform:rotateX(-22deg) rotateY(28deg)">${maDieFaces(myCol)}</div></div>
         </div>
@@ -3899,17 +4312,17 @@ function magical() {
         <b class="crown">🖐️ 在上方骰盤滑動甩出你的先手骰！</b></div>
         <div class="row act"><button data-a="maRoThrow">🎲 擲出我的先手骰！</button></div></div>`;
       // 下一幀綁定 inline 比骰甩動手勢
-      setTimeout(() => bindRoArena(myRoll?.d ?? 1), 0);
+      setTimeout(bindRoArena, 0);
     } else {
       mainHTML = `<div id="maRoStage" class="m-dtray ma-dtray" style="max-width:none;margin:12px 0">
         <div class="m-dtray-hd" style="margin-bottom:6px">🎲 選秀比骰結果！</div>
-        <div class="mute" style="font-size:var(--s1);margin-bottom:18px">點數最高且不重複者優先選秀（相同點數抵銷）</div>
+        <div class="mute ma-ro-desc" style="font-size:var(--s1)">點數最高且不重複者優先選秀</div>
         <div class="ma-dro">${ro.rolls.map((x, i) => {
           const p = pById[x.id], col = MA_PCOLORS[(p?.color ?? i) % MA_PCOLORS.length], win = x.id === ro.winner;
           return `<div class="m-dcol">
-            <div class="m-dwrap ${doSpin ? 'throw' : landed ? 'land' : ''}" data-di="${i}" style="--dl:${(i * 0.08).toFixed(2)}s">${mDieCube(x.d, col, i)}</div>
+            ${maRollCube(x.d,col,i,doSpin,spinElapsed)}
             <b style="font-size:var(--s1);max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p?.name || '?')}${x.id === me ? '(你)' : ''}</b>
-            <div class="m-dres ${landed ? 'show' : ''}" data-dr="${i}"><span class="ma-dpill ${win ? 'win' : ''}">${win ? `👑 ${x.d} 先選！` : `${x.d} 點`}</span></div>
+            <div class="m-dres ${landed ? 'show' : 'rolling'}" style="--reveal:${maRollDuration(i+1)-spinElapsed}ms" data-dr="${i}"><span class="ma-dpill ${win ? 'win' : ''}">${win ? `👑 ${x.d} 先選！` : `${x.d} 點`}</span></div>
           </div>`;
         }).join('')}</div>
         ${readyBar}
@@ -4000,10 +4413,13 @@ function magical() {
   } else {
     // 賽道畫面（beforeRace / race / raceEnd / over）
     const isWild = g.track === 'wild';
+    const choice = g.prompt?.pid === me && !ma.animPos ? g.prompt : null;
+    const targetIds = choice?.targets || choice?.cands || choice?.racerIds || (ma.flipOpen && choice?.flipTargets) || [];
+    const targets = new Set([...(choice?.spaces || []), ...g.racers.filter(r => targetIds.includes(r.id)).map(r=>r.pos)]);
     const byPos = {};
     for (const r of g.racers) {
-      if (r.eliminated) continue;
-      const held = ma.animPos && ma.animPos[r.id] !== undefined ? ma.animPos[r.id] : null;
+      const held = ma.animPos?.[r.id] ?? null;
+      if (r.eliminated && held === null) continue;
       const k = held !== null ? held : (r.finished ? 30 : r.pos);
       (byPos[k] ??= []).push(r);
     }
@@ -4011,9 +4427,8 @@ function magical() {
       const p = pById[r.ownerId], col = MA_PCOLORS[(p?.color ?? 0) % MA_PCOLORS.length];
       const isAct = g.status === 'play' && (g.prompt?.racerId === r.id || (!g.prompt && g.activeRacerId === r.id));
       const isMov = ma.movingIds?.has(r.id);
-      const isHop = ma.hopIds?.has(r.id);
       const showFin = r.finished && !(ma.animPos && ma.animPos[r.id] !== undefined && ma.animPos[r.id] < 30);
-      return `<button class="ma-tok ${sz} ${isAct ? 'act' : ''} ${isMov ? 'moving' : ''} ${isHop ? 'hop' : ''} ${r.tripped ? 'trip' : ''} ${showFin ? 'fin' : ''}" style="--pc:${col}" data-rid="${esc(r.id)}" data-a="maInspect" data-v="${esc(r.id)}" title="${esc(rName(r))}（${esc(nm(r.ownerId))}）" aria-label="${esc(rName(r))}"><img src="${maImg(r.base)}" alt="${esc(MA_MAP[r.base].name)}"></button>`;
+      return `<button class="ma-tok ${sz} ${isAct ? 'act' : ''} ${isMov ? 'moving' : ''} ${r.tripped && ma.animPos?.[r.id] == null ? 'trip' : ''} ${showFin ? 'fin' : ''}" style="--pc:${col}" data-rid="${esc(r.id)}" data-a="maInspect" data-v="${esc(r.id)}" title="${esc(rName(r))}（${esc(nm(r.ownerId))}）" aria-label="${esc(rName(r))}"><img src="${maImg(r.base)}" alt="${esc(MA_MAP[r.base].name)}"></button>`;
     };
     const startToks = (byPos[0] || []).map((r) => renderTok(r, '')).join('');
     // 連續彎道田徑跑道（起跑入口 → 5 條直道 + 4 個 180° 彎道圓弧 → 終點衝線緩衝區；15 格＝第 2 轉角、30 格＝終點線）
@@ -4024,9 +4439,7 @@ function magical() {
       { nums: [24, 23, 22, 21, 20, 19], dir: '←', gr: 7 },
       { nums: [25, 26, 27, 28, 29, 30], dir: '→', gr: 9 },
     ];
-    const trPal = isWild
-      ? { edge: '#5b203c', mid: '#752c4d', hi: '#8b375c', line: 'rgba(255,224,130,.88)', lane: 'rgba(255,212,128,.28)', curbA: '#ffd23f', curbB: '#1d1228' }
-      : { edge: '#ad3828', mid: '#c94935', hi: '#d95740', line: 'rgba(255,255,255,.9)', lane: 'rgba(255,255,255,.34)', curbA: '#f8fafc', curbB: '#c82828' };
+    const trPal = { edge: '#ac322a', mid: '#da4934', hi: '#f36b46', line: 'white', lane: '#fff6', curbA: '#fff', curbB: '#c82828' };
     const mkTurnSvg = (idx) => `<svg viewBox="-1 0 45 90" preserveAspectRatio="none" aria-hidden="true">
       <defs><radialGradient id="maTG${idx}" cx="0" cy="45" r="45" gradientUnits="userSpaceOnUse" gradientTransform="translate(0,45) scale(0.878,1) translate(0,-45)">
         <stop offset="11%" stop-color="${trPal.edge}"/><stop offset="27%" stop-color="${trPal.mid}"/><stop offset="56%" stop-color="${trPal.hi}"/><stop offset="84%" stop-color="${trPal.mid}"/><stop offset="100%" stop-color="${trPal.edge}"/>
@@ -4064,49 +4477,46 @@ function magical() {
       <path d="M -1 1.4 L 20 1.4 A 18.6 18.6 0 0 1 20 38.6 L -1 38.6" fill="none" stroke="${trPal.line}" stroke-width="1.8"/>
       <polygon points="18,13 20.2,17.5 25,18.2 21.5,21.5 22.3,26.2 18,24 13.7,26.2 14.5,21.5 11,18.2 15.8,17.5" fill="#ffd23f" opacity=".82"/>
     </svg>`;
-    const medians = [
-      { gr: 2, txt: '▸ 起跑衝刺 1–6  ·  7–12 折返 ◂' },
-      { gr: 4, txt: '▸ 中段彎道 13–18（15格飛船分界）▸' },
-      { gr: 6, txt: '◂ 後半追擊 19–24  ·  準備過彎 ◂' },
-      { gr: 8, txt: '▸ 最後直線衝刺 25–30 🏁 ▸' },
-    ];
     const turns = [
       { cls: 'r', gr: '1 / 4' },
       { cls: 'l', gr: '3 / 6' },
       { cls: 'r', gr: '5 / 8' },
       { cls: 'l', gr: '7 / 10' },
     ];
+    const symbol = (paths) => `<svg aria-hidden="true" viewBox="0 0 24 24" stroke="#142b49" stroke-width="2" stroke-linejoin="round">${paths}</svg>`;
+    const star = symbol('<path fill="#fff68a" d="m12 1 3 7 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1Z"/>');
+    const rock = symbol('<path fill="#aec2d6" d="m2 18 3-10 8-5 7 5 3 10-5 3H6Z"/><path fill="white" d="m5 8 8-5 3 6-6 3Z"/><path fill="#5d779a" d="m10 12 6-3 4-1 3 10-5 3Z"/>');
+    const boost = symbol('<path d="m3 4 7 8-7 8m10-16 7 8-7 8" fill="none" stroke-width="4"/>');
     const rowsHTML = rows.map(({ nums, dir, gr }) => `<div class="ma-trow" style="grid-row:${gr}">${nums.map((n) => {
       const isFin = n === 30, isCorner = n === 15, isMile = !isFin && n % 5 === 0;
       const sp = isWild && !isFin ? MA_WILD[n] : null;
       const cnt = byPos[n]?.length ?? 0;
-      const tokSz = cnt >= 4 ? 'xs' : cnt >= 2 ? 'sm' : '';
+      const tokSz = cnt >= 3 ? 'xs' : cnt >= 2 ? 'sm' : '';
       const toks = (byPos[n] || []).map((r) => renderTok(r, tokSz)).join('');
       const isTrail = ma.trailCells?.has(n);
       let spCls = '', spBadge = '';
       if (isFin) {
-        spBadge = '<span class="ma-csp star">🏁 終點</span>';
+        spBadge = '<span class="ma-csp star">終點</span>';
       } else if (sp) {
-        if (sp.type === 'star') { spCls = 'sp-star'; spBadge = '<span class="ma-csp star">⭐+1</span>'; }
-        else if (sp.type === 'trip') { spCls = 'sp-trip'; spBadge = '<span class="ma-csp trip">🪨絆</span>'; }
+        if (sp.type === 'star') { spCls = 'sp-star'; spBadge = `<span class="ma-csp star">${star}+1</span>`; }
+        else if (sp.type === 'trip') { spCls = 'sp-trip'; spBadge = `<span class="ma-csp trip" title="絆倒">${rock}</span>`; }
         else {
           const isFwd = sp.delta > 0;
           const goRight = (dir === '→') ? isFwd : !isFwd;
           const val = isFwd ? `+${sp.delta}` : `${sp.delta}`;
-          const lbl = goRight ? `${val}»` : `«${val}`;
+          const lbl = goRight ? val + boost : boost.replace('<svg', '<svg style="transform:scaleX(-1)"') + val;
           spCls = isFwd ? 'sp-arr' : 'sp-back';
           spBadge = `<span class="ma-csp ${isFwd ? 'arr' : 'back'}">${lbl}</span>`;
         }
       } else if (isCorner) {
-        spBadge = '<span class="ma-csp half">⚡15轉角</span>';
+        spBadge = '<span class="ma-csp half">½</span>';
       }
-      return `<div class="ma-cell ${n % 2 === 0 ? 'alt' : ''} ${isFin ? 'finish' : ''} ${isMile ? 'mile' : ''} ${isCorner ? 'corner' : ''} ${spCls} ${isTrail ? 'trail' : ''}" data-cell="${n}" aria-label="第 ${n} 格${sp ? ` ${sp.label}` : ''}">
+      return `<div class="ma-cell ${targets.has(n) ? 'valid' : ''} ${n % 2 === 0 ? 'alt' : ''} ${isFin ? 'finish' : ''} ${isMile ? 'mile' : ''} ${isCorner ? 'corner' : ''} ${spCls} ${isTrail ? 'trail' : ''}" data-cell="${n}" aria-label="第 ${n} 格${sp ? ` ${sp.label}` : ''}">
         <span class="ma-cnum">${n}</span>${!isFin ? `<span class="ma-cdir">${dir === '→' ? '›' : '‹'}</span>` : ''}
         <div class="ma-toks ${cnt >= 3 ? 'crowd' : ''}">${toks}</div>${spBadge}</div>`;
     }).join('')}</div>`).join('');
     const trackHTML = `<div class="ma-entry">${entrySvg}</div>`
       + turns.map((t, i) => `<div class="ma-turn ${t.cls}" style="grid-row:${t.gr}">${mkTurnSvg(i)}</div>`).join('')
-      + medians.map((m) => `<div class="ma-median" style="grid-row:${m.gr}">${m.txt}</div>`).join('')
       + rowsHTML
       + `<div class="ma-endcap">${endcapSvg}</div>`;
 
@@ -4114,18 +4524,20 @@ function magical() {
     const racerStrip = `<div class="ma-rbar">${g.racers.map((r) => {
       const p = pById[r.ownerId], col = MA_PCOLORS[(p?.color ?? 0) % MA_PCOLORS.length];
       const isAct = g.activeRacerId === r.id;
-      const st = r.eliminated ? '☠淘汰' : r.finished ? `🏆第${r.finishOrder}` : r.tripped ? `💫${r.pos}格` : `${r.pos}格`;
+      const pos = ma.animPos?.[r.id];
+      const st = pos != null ? `${pos}格` : r.eliminated ? '☠淘汰' : r.finished ? `🏆第${r.finishOrder}` : r.tripped ? `💫${r.pos}格` : `${r.pos}格`;
       const eff = r.effPower && r.effPower !== r.base ? `→${MA_MAP[r.effPower].name}` : '';
       return `<button class="ma-rchip ${isAct ? 'act' : ''} ${r.eliminated ? 'elim' : ''}" style="--pc:${col}" data-a="maInspect" data-v="${esc(r.id)}">
-        <img src="${maImg(r.base)}" alt=""><span><b>${esc(MA_MAP[r.base].name)}</b>${eff ? `<small style="color:var(--accent)">${esc(eff)}</small>` : ''} · ${st}</span></button>`;
+        <img src="${maImg(r.base)}" alt=""><span><b>${esc(MA_MAP[r.base].name)}${esc(eff)}</b><small>${st}</small><i style="--dist:${(pos ?? r.pos) / 30}"></i></span></button>`;
     }).join('')}</div>`;
 
-    const moveBar = ma.moveBanner ? `<div class="ma-mbar"><span>${esc(ma.moveBanner)}</span><button class="ghost" data-a="maSkipMove">⏩ 跳過</button></div>` : '';
+    moveBar = ma.animPos ? `<div class="ma-mbar"><span>${esc(ma.moveBanner || '準備出發')}</span><button class="ghost" data-a="maSkipMove">⏩ 跳過</button></div>` : '';
     mainHTML = `<div class="ma-board ${isWild ? 'wild' : ''}">
-      <div class="ma-bhd"><b>${isWild ? '🌋 狂野跑道 Wild Wilds' : '🏟️ 溫和跑道 Mild Mile'} · 第 ${g.race}/4 場</b>
-        <span class="fmeta">🏆+${g.goldChip} · 🥈+${g.silverChip}</span></div>
-      ${moveBar}
-      <div class="ma-start" data-cell="0"><span class="ma-start-lb">🚦 起跑區 0</span><div class="ma-toks">${startToks || '<span style="opacity:.8;font-size:var(--s1)">全員已起跑 💨</span>'}</div></div>
+      <div class="ma-bhd">
+        <span class="ma-trackname">${isWild ? '狂野跑道 <b>WILD WILDS</b>' : '溫和跑道 <b>MILD MILE</b>'}</span>
+        <div class="ma-start ${targets.has(0) ? 'valid' : ''}" data-cell="0" aria-label="起跑區 0"><span class="ma-start-lb">START</span><div class="ma-toks">${startToks}</div></div>
+        <span class="ma-prizes">🏆 +${g.goldChip}　🥈 +${g.silverChip}</span>
+      </div>
       <div class="ma-track">${trackHTML}</div>
     </div>${racerStrip}`;
 
@@ -4273,12 +4685,14 @@ function magical() {
     <h2 style="margin-top:16px">賽事動態</h2><div class="log">${g.log.map(esc).join('<br>')}</div>
     <button class="ghost" data-a="leave" style="width:100%;margin-top:16px">離開房間</button></div></div>` : '';
 
-  return `<div class="row" style="flex-wrap:nowrap"><b style="flex:1;min-width:0">🏃 瘋狂運動會 · ${s.code}</b>
-    <span class="fmeta">${g.stage === 'rollOff' ? '比骰先手' : g.stage === 'draft' ? `選秀 ${g.draft.round}/${g.draft.totalRounds}` : `第 ${g.race}/4 場`}</span>
+  return `<div class="ma-head">
+    <div class="ma-brand"><svg viewBox="0 0 60 48" aria-hidden="true"><path fill="white" d="M0 9h26L13 27l12 1-2 5H10l-2-5h4l5-5H6l-2-5h11l4-4H2Z"/><path fill="#ffdd32" stroke="#fffcab" stroke-width="2" d="M32 3h23L39 19h16L22 45l9-20H18Z"/></svg>
+      <strong>瘋狂<em>運動會</em></strong><small>${s.code} · ${g.stage === 'rollOff' ? '比骰先手' : g.stage === 'draft' ? `選秀 ${g.draft.round}/${g.draft.totalRounds}` : `第 ${g.race}/4 場`}</small></div>
+    <button class="ma-fast" data-a="maFast" aria-pressed="${maFast}" aria-label="快速模式，略過動畫" title="切換快速模式，略過擲骰與移動動畫">⏩ 快速</button>
     <button class="ghost ic" data-a="maDex" aria-label="選手圖鑑">📖</button>
     <span class="rxw"><button class="ghost ic" data-a="rxMenu" aria-label="送表情" aria-expanded="${rxOpen}">😀</button>${rxOpen ? `<div class="rxp">${EMOJI.map((e) => `<button data-a="react" data-v="${e}" aria-label="${e}">${e}</button>`).join('')}</div>` : ''}</span>
     <button class="ghost ic" data-a="sheet" aria-label="玩法與動態">📋</button></div>
-  ${ticker}${playersBar}${mainHTML}${trayHTML}${inspectUI}${dexUI}${sheetUI}`;
+  ${moveBar || ticker}${playersBar}${mainHTML}${trayHTML}${inspectUI}${dexUI}${sheetUI}`;
 }
 
 function magicalOverlay(g, s) {
@@ -4332,9 +4746,17 @@ function render() {
   document.body.classList.toggle('cats-mode', activeKind === 'cats');
   document.body.classList.toggle('manila-mode', activeKind === 'manila');
   document.body.classList.toggle('magical-mode', activeKind === 'magical');
+  document.body.classList.toggle('ma-fast-mode', activeKind === 'magical' && maFast);
   document.body.classList.toggle('ninja-mode', activeKind === 'ninja');
   document.title = snap ? `${GAMES[snap.kind].icon} ${GAMES[snap.kind].name}${snap.game ? '' : ` · 房號 ${snap.code}`}` : '線上桌遊大廳｜6 款派對與策略桌遊';
   $('#app').innerHTML = !sess ? lobby() : !snap ? '<p>連線中…</p>' : snap.game ? (snap.kind === 'fuji' ? fuji() : snap.kind === 'cats' ? cats() : snap.kind === 'manila' ? manila() : snap.kind === 'magical' ? magical() : snap.kind === 'ninja' ? ninja() : game()) : room();
+  if (activeKind === 'magical') {
+    // Keep the current racer visible in the horizontal score strips without scrolling the page.
+    for (const card of document.querySelectorAll('.ma-pl.turn,.ma-rchip.act')) {
+      const bar = card.parentElement;
+      if (bar.scrollWidth > bar.clientWidth) bar.scrollLeft = card.offsetLeft - bar.offsetLeft - (bar.clientWidth - card.offsetWidth) / 2;
+    }
+  }
   tick();
 }
 // 倒數只改文字，不重繪 DOM；最後 10 秒變紅
@@ -4626,7 +5048,19 @@ const A = {
   maCopycat: (v) => call('act', { action: { type: 'copycatPick', targetId: v } }),
   maInspect(v) { ma.inspect = v || null; render(); },
   maDex() { ma.dex = !ma.dex; sheet = false; render(); },
-  maSkipMove() { finishMaMoves(true); },
+  maFast() {
+    maFast = !maFast;
+    try { localStorage.setItem('maFast', maFast ? '1' : '0'); } catch {}
+    if (maFast) {
+      clearMaFX();
+      clearManilaActs();
+      closeManilaDice();
+      clearTimeout(maRoTimer);
+      if (snap.game.stage === 'rollOff') ma.roState = 'landed';
+    }
+    render();
+  },
+  maSkipMove() { closeManilaDice(); clearMaFX(); render(); },
   fseat(v) {
     const p = snap?.game?.players?.find((x) => x.id === v);
     if (!p) return;
