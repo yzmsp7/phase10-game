@@ -73,6 +73,8 @@ function addPlayer(room, name) {
 
 // Root 伏擊/反制/野戰醫院「一律問」：真人若秒回 = 沒牌，所以這幾種題目不論真假，答覆都等到 DECOY_MS 內同一組隨機時間點才處理（root.js 檔頭有說明）。
 // 其他種類的待決定、其他遊戲都不受影響。
+// 取捨（已知、刻意）：真的有牌可選的真人，超過 DECOY_MS 還沒答，就一直等到他答（或整局的回合倒數逾時，那條走一般代打）。不能在 4.5 秒到點時替他放棄，那等於默默剝奪他的選擇。
+// 代價：答得特別慢，只可能是「真的有牌」的人，所以「超過 DECOY_MS 還在想」會洩漏有牌；不超過的人，真假分不出來（test.js 有實測）。
 const maskable = (room) => {
   const g = room.game, head = g?.status === 'play' && K(room).eng.PENDING && g.pending?.[0];
   return !!head && typeof K(room).eng.PENDING[head.kind]?.empty === 'function' && head;
@@ -144,12 +146,16 @@ function watch(room) {
   if (g.status !== 'play') { room.dl = null; return; }
   const no = g.turnNo, cur = g.players[g.turn].id;
   const mk = maskable(room);
-  if (mk) { // 遮蔽題：到點才處理。真人答了就在 room.held 裡存著，到點一起執行；沒答就代打（放棄/auto）
+  if (mk && room.held?.no === no && room.held.expired && !room.held.action && !isBot(room, cur) && !K(room).eng.decoy(g)) { /* 已過隨機窗口、真人真的有選擇：往下走一般回合倒數 */ }
+  else if (mk) { // 遮蔽題：到點才處理。真人答了就在 room.held 裡存著，到點一起執行；沒答就代打（放棄/auto）
     room.dl = null;
     if (room.held?.no !== no) room.held = { no, at: Date.now() + maskDelay(room), action: null };
     room.botTimer = setTimeout(() => {
       if (room.game !== g || g.status !== 'play' || g.turnNo !== no) return;
-      const h = room.held; room.held = null;
+      const h = room.held;
+      // 到點：已經答了就執行；誘餌與電腦代答（誘餌只能放棄，沒有東西可剝奪）；真人面對「真的有牌可選」的題目不代答，繼續等他（見下面的取捨）
+      if (!h?.action && !(isBot(room, cur) || K(room).eng.decoy(g))) { room.held = { ...h, expired: true }; return watch(room); } // 交回一般回合倒數：逾時才代打，不會永遠卡住
+      room.held = null;
       try {
         if (h?.action) K(room).eng.act(g, cur, h.action); else K(room).eng.autoPlay(g, cur);
       } catch (e) { if (!e.user) console.error(e); try { K(room).eng.autoPlay(g, cur); } catch {} } // 答覆在等待期間失效：退回代打，不卡住
@@ -333,6 +339,8 @@ const actions = {
       const a = b.action ?? {};
       if (a.type !== mk.kind) G.err('現在要先回應待決定的事');
       if (room.held?.no === room.game.turnNo && room.held.action) G.err('你已經回答了，等一下');
+      if (room.held?.expired && room.held.no === room.game.turnNo) { K(room).eng.act(room.game, p.id, a); room.held = null; return; } // 窗口已過：直接處理
+      K(room).eng.act(structuredClone(room.game), p.id, a); // 在複本上試跑：亂填的牌、不能打的牌現在就丟使用者錯誤，原狀態不動。只有答的本人看得到這個錯誤
       room.held ??= { no: room.game.turnNo, at: Date.now() + maskDelay(room), action: null };
       room.held.action = a;
       return;

@@ -1549,7 +1549,7 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
       // 伏擊延遲：同一個局面，防守方「有伏擊牌」與「沒有」，答覆被處理的時間必須落在同一段隨機區間，攻擊方等待期間收到的快照要逐筆相同
       const duel = async (hasAmbush) => {
         const [a, b] = await mk(); await post('faction', { ...a, faction: 'marquise' }); await post('faction', { ...b, faction: 'eyrie' }); await post('start', a);
-        const seen = []; const tap = async (x, sink) => { const r = await fetch(`${base}/api/events?code=${x.code}&token=${x.token}`); const rd = r.body.getReader(), dec = new TextDecoder(); (async () => { let buf = ''; for (;;) { const { value, done } = await rd.read().catch(() => ({ done: true })); if (done) return; buf += dec.decode(value); let i; while ((i = buf.indexOf('\n\n')) >= 0) { const m = buf.slice(0, i); buf = buf.slice(i + 2); if (m.startsWith('data: ')) sink.push(JSON.parse(m.slice(6))); } } })(); };
+        const seen = []; const tap = async (x, sink) => { const r = await fetch(`${base}/api/events?code=${x.code}&token=${x.token}`); const rd = r.body.getReader(), dec = new TextDecoder(); (async () => { let buf = ''; for (;;) { const { value, done } = await rd.read().catch(() => ({ done: true })); if (done) return; buf += dec.decode(value); let i; while ((i = buf.indexOf('\n\n')) >= 0) { const m = buf.slice(0, i); buf = buf.slice(i + 2); if (m.startsWith('data: ')) sink.push({ ...JSON.parse(m.slice(6)), at: Date.now() }); } } })(); };
         await tap(a, seen); await tap(b, []); await new Promise((r) => setTimeout(r, 60));
         const room = server.rooms.get(a.code), g = room.game, M = g.players.find((x) => x.faction === 'marquise'), E = g.players.find((x) => x.faction === 'eyrie');
         g.pending = []; g.phase = 'daylight'; g.active = g.players.indexOf(M);
@@ -1565,13 +1565,34 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
         assert.equal(g.turnNo, no, '答覆被收下，但還沒處理（不能立刻看到結果）');
         assert.equal((await post('act', { code: a.code, token: owner.token, action: { type: 'ambush', card: null } })).status, 400, '同一題不能重複答');
         while (g.turnNo === no && Date.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 10));
-        const ms = Date.now() - t0;
-        const waiting = seen.slice(0, -1).map((s) => JSON.stringify({ p: s.game.pending, h: s.game.players.map((x) => x.handCount), l: s.game.log.slice(-2), d: s.game.discard })).map((s) => s.replace(/"who":"[0-9a-f]{8}"/g, '"who":"_"'));
+        const applied = Date.now(), ms = applied - t0; // 到點處理的時刻：它之前收到的才算「等待期間」
+        // 等待期間收到幾筆快照取決於 SSE 到達的時機（兩種情況的筆數分布實測相同），所以比「內容」：去重後的集合要相同；最後一筆是到點處理後的結果，不算等待期間
+        const waiting = [...new Set(seen.filter((s) => s.at < applied - 30).map((s) => JSON.stringify({ p: s.game.pending, h: s.game.players.map((x) => x.handCount), l: s.game.log.slice(-2), d: s.game.discard })).map((s) => s.replace(/"who":"[0-9a-f]{8}"/g, '"who":"_"')))];
         return { ms, waiting };
       };
       const real = await duel(true), decoy = await duel(false);
       for (const d of [real, decoy]) assert.ok(d.ms >= 200 && d.ms <= 1200, `答覆在隨機延遲區間內才處理（實際 ${d.ms}ms）`);
+      assert.ok(real.waiting.length > 0 && decoy.waiting.length > 0, '等待期間至少要收到一筆快照，不然比對是空的');
       assert.deepEqual(real.waiting, decoy.waiting, '等待期間攻擊方收到的快照，不因防守方有沒有伏擊牌而不同');
+      // 真的有牌可選的真人不能被默默剝奪：窗口過了才答仍然打得出伏擊；一直不答才由回合倒數代打（這裡把窗口縮到最短，不必等 60 秒）
+      const late = await (async () => {
+        const [a, b] = await mk(); await post('faction', { ...a, faction: 'marquise' }); await post('faction', { ...b, faction: 'eyrie' }); await post('start', a);
+        for (const x of [a, b]) fetch(`${base}/api/events?code=${x.code}&token=${x.token}`).then((r) => r.body.getReader().read());
+        await new Promise((r) => setTimeout(r, 60));
+        const room = server.rooms.get(a.code), g = room.game, M = g.players.find((x) => x.faction === 'marquise'), E = g.players.find((x) => x.faction === 'eyrie');
+        g.pending = []; g.phase = 'daylight'; g.active = g.players.indexOf(M);
+        for (const c of Object.keys(g.board)) g.board[c] = { warriors: {}, buildings: [], tokens: [] };
+        g.board[5].warriors[M.id] = 3; g.board[5].warriors[E.id] = 2; E.hand.length = 0;
+        const amb = g.deck.splice(g.deck.findIndex((c) => c.kind === 'ambush' && c.suit === 'bird'), 1)[0]; E.hand.push(amb);
+        RT.startBattle(g, M.id, 5, E.id); RT.settle(g); await post('react', { code: a.code, token: a.token, e: '😮' });
+        const no = g.turnNo, owner = room.players.find((x) => x.id === g.pending[0].who), tok = { code: a.code, token: owner.token };
+        await new Promise((r) => setTimeout(r, 700)); // 250–450ms 的窗口已過
+        assert.equal(g.turnNo, no); assert.equal(g.pending[0]?.kind, 'ambush', '窗口過了，有真選擇的人沒被默默放棄');
+        assert.equal((await post('act', { ...tok, action: { type: 'ambush', card: 99999 } })).status, 400, '窗口過後亂填的牌也被拒');
+        assert.equal((await post('act', { ...tok, action: { type: 'ambush', card: amb.id } })).status, 200);
+        assert.ok(g.discard.some((c) => c.id === amb.id), '窗口過後才答，伏擊照樣打出去');
+      })();
+      await late;
     } finally { RT.DECOY_MS[0] = saved[0]; RT.DECOY_MS[1] = saved[1]; }
   }
   { // 馬尼拉：人數 3–5、海盜踢人變體預設關且可切換、起始秘密股票不外洩
