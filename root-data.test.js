@@ -1,0 +1,166 @@
+'use strict';
+// root-data.js 的不變量與總數檢查。node root-data.test.js，沒框架。
+const assert = require('node:assert/strict');
+const R = require('./root-data');
+
+const count = (arr, key) => arr.reduce((m, x) => { const k = key(x); m[k] = (m[k] || 0) + 1; return m; }, {});
+const costKey = (c) => c.cost.join('+');
+
+// ---- 地圖不變量（獨立成函式，下面的反向測試會餵壞資料進來）----
+function checkMap(map, ruins) {
+  const cs = map.slice(1);
+  assert.equal(cs.length, 12, '12 個空地');
+  cs.forEach((c, i) => assert.equal(c.id, i + 1));
+  const edges = new Set();
+  for (const c of cs) {
+    for (const n of c.adj) {
+      assert.notEqual(n, c.id, `${c.id} 不該連自己`);
+      assert.ok(map[n].adj.includes(c.id), `鄰接不對稱 ${c.id}-${n}`);
+      edges.add(Math.min(c.id, n) + '-' + Math.max(c.id, n));
+    }
+    assert.equal(new Set(c.adj).size, c.adj.length, `${c.id} 鄰居重複`);
+  }
+  // 注意：任務書寫 18 條，但書上的鄰接表度數和是 38 → 19 條。以鄰接表為準（它是逐筆讀官方圖），回報時已標出此矛盾。
+  assert.equal(edges.size, 19, '無向邊數');
+  assert.equal(cs.reduce((a, c) => a + c.slots, 0), 22, '格位總數');
+  assert.deepEqual(count(cs, (c) => c.suit), { fox: 4, bunny: 4, mouse: 4 }, '花色各 4');
+  assert.deepEqual(cs.filter((c) => c.ruin).map((c) => c.id), ruins, '廢墟位置');
+  for (const c of cs.filter((x) => x.ruin)) assert.ok(c.slots >= 1, `廢墟 ${c.id} 要有格位`);
+}
+
+checkMap(R.MAP, [6, 10, 11, 12]);
+assert.equal(R.MAP[0], null);
+assert.deepEqual(R.MAP[11], { id: 11, suit: 'mouse', slots: 3, adj: [3, 6, 7, 12], ruin: true, river: true });
+assert.deepEqual(R.MAP[5], { id: 5, suit: 'bunny', slots: 2, adj: [1, 2], ruin: false, river: true });
+assert.deepEqual(R.RIVER, [5, 10, 11, 7, 4]);
+assert.deepEqual(R.MAP.slice(1).filter((c) => c.river).map((c) => c.id).sort((a, b) => a - b), [4, 5, 7, 10, 11]);
+assert.deepEqual(R.CORNERS, [1, 2, 3, 4]);
+assert.deepEqual(R.OPPOSITE, { 1: 3, 2: 4, 3: 1, 4: 2 });
+for (const c of R.CORNERS) assert.equal(R.OPPOSITE[R.OPPOSITE[c]], c, '對角是對稱的');
+assert.equal(R.openSlots(11), 2); // 3 格 - 廢墟
+assert.equal(R.openSlots(10), 1);
+assert.equal(R.openSlots(1), 1); // 無廢墟
+assert.equal(R.openSlots(5), 2);
+assert.equal(R.MAP.slice(1).reduce((a, c) => a + R.openSlots(c.id), 0), 22 - 4, '開局可蓋格位 = 22 - 4 廢墟');
+
+// 反向：壞資料一定要被抓到（證明 checkMap 會失敗）
+{
+  const bad = structuredClone(R.MAP);
+  bad[1].adj = bad[1].adj.filter((n) => n !== 5); // 拿掉單向 → 不對稱
+  assert.throws(() => checkMap(bad, [6, 10, 11, 12]), /鄰接不對稱/);
+  const bad2 = structuredClone(R.MAP);
+  bad2[3].slots = 2; // 格位總數變 23
+  assert.throws(() => checkMap(bad2, [6, 10, 11, 12]), /格位總數/);
+  const bad3 = structuredClone(R.MAP);
+  bad3[2].suit = 'fox'; // 花色比例壞掉
+  assert.throws(() => checkMap(bad3, [6, 10, 11, 12]), /花色各 4/);
+  assert.throws(() => checkMap(R.MAP, [6, 10, 11]), /廢墟位置/);
+}
+
+// ---- 牌組 ----
+const deck = R.buildDeck();
+assert.equal(deck.length, 50);
+assert.deepEqual(deck.map((c) => c.id), Array.from({ length: 50 }, (_, i) => i), 'id 唯一且連續');
+assert.deepEqual(R.buildDeck(), deck, '決定性，不洗牌');
+deck[0].cost.push('x'); deck[0].name = 'mutated';
+assert.notEqual(R.buildDeck()[0].name, 'mutated', '每次回傳新物件');
+const fresh = R.buildDeck();
+assert.deepEqual(count(fresh, (c) => c.suit), { fox: 13, bunny: 12, mouse: 12, bird: 13 });
+assert.deepEqual(count(fresh, (c) => c.kind), { item: 20, persistent: 22, oneshot: 3, ambush: 5 });
+assert.equal(fresh.filter((c) => c.kind !== 'ambush').length, 45, '可製作 45 張');
+for (const c of fresh.filter((x) => x.kind === 'ambush')) assert.deepEqual(c.cost, [], '伏擊不能製作');
+for (const c of fresh.filter((x) => x.kind !== 'ambush')) assert.ok(c.cost.length >= 1);
+
+const groups = count(fresh, costKey);
+assert.deepEqual(groups, {
+  mouse: 11, bunny: 4, fox: 5, 'mouse+mouse': 2, 'bunny+bunny': 9, 'fox+fox': 5,
+  'mouse+mouse+mouse': 3, 'bunny+bunny+bunny': 1, 'fox+fox+fox': 1, 'fox+bunny+mouse': 3,
+  'wild+wild+wild+wild': 1, '': 5,
+});
+
+// 道具供應 12 個；各費用組「道具供應 × VP」的最大總分
+assert.deepEqual(R.ITEM_SUPPLY, { tea: 2, bag: 2, boot: 2, hammer: 1, sword: 2, crossbow: 1, coins: 2 });
+assert.equal(Object.values(R.ITEM_SUPPLY).reduce((a, b) => a + b, 0), 12);
+assert.deepEqual(R.ITEM_VP, { tea: 2, bag: 1, boot: 1, hammer: 2, sword: 2, crossbow: 1, coins: 3 });
+const itemCards = fresh.filter((c) => c.kind === 'item');
+for (const c of itemCards) assert.equal(c.vp, R.ITEM_VP[c.item], `${c.name} vp`);
+const maxVp = {};
+for (const item of new Set(itemCards.map((c) => c.item))) {
+  const k = costKey(itemCards.find((c) => c.item === item)); // 同種道具的製作費都相同
+  assert.ok(itemCards.filter((c) => c.item === item).every((c) => costKey(c) === k), `${item} 費用一致`);
+  maxVp[k] = (maxVp[k] || 0) + R.ITEM_SUPPLY[item] * R.ITEM_VP[item];
+}
+assert.deepEqual(maxVp, { mouse: 6, bunny: 2, fox: 3, 'bunny+bunny': 6, 'fox+fox': 4 });
+
+// 任務書特別更正的幾張（容易記錯）
+const by = (name) => fresh.filter((c) => c.name === name);
+assert.deepEqual(by('Tax Collector').map((c) => c.suit), ['fox', 'fox', 'fox']);
+assert.deepEqual(by('Tax Collector')[0].cost, ['fox', 'bunny', 'mouse']);
+assert.deepEqual(by('Brutal Tactics').map((c) => c.suit), ['bird', 'bird']);
+assert.deepEqual(by('Stand and Deliver!').map((c) => c.suit), ['fox', 'fox']);
+assert.match(by('Royal Claim')[0].text, /^In Birdsong/);
+assert.deepEqual(by('Royal Claim')[0].cost, ['wild', 'wild', 'wild', 'wild']);
+assert.deepEqual(by('Root Tea').map((c) => c.suit), ['fox', 'bunny', 'mouse']);
+assert.deepEqual(by('Crossbow').map((c) => c.suit), ['mouse', 'bird']);
+assert.deepEqual(count(fresh.filter((c) => c.kind === 'ambush'), (c) => c.suit), { fox: 1, bunny: 1, mouse: 1, bird: 2 });
+for (const s of ['fox', 'bunny', 'mouse']) {
+  const [f] = fresh.filter((c) => c.kind === 'oneshot' && c.suit === s);
+  assert.deepEqual(f.cost, [s, s, s]);
+  assert.match(f.text, new RegExp(`${s} clearings`));
+}
+for (const c of fresh) assert.ok(c.kind === 'item' ? c.item && !c.text : c.text && !c.item, `${c.name} 欄位`);
+
+// ---- Marquise de Cat ----
+const M = R.MARQUISE;
+assert.deepEqual(M.supply, { warriors: 25, wood: 8, sawmill: 6, workshop: 6, recruiter: 6, keep: 1 });
+assert.deepEqual(M.costs, [0, 1, 2, 3, 3, 4]);
+assert.deepEqual(M.points.sawmill, [0, 1, 2, 3, 4, 5]);
+assert.deepEqual(M.points.workshop, [0, 2, 2, 3, 4, 5]);
+assert.deepEqual(M.points.recruiter, [0, 1, 2, 3, 3, 4]);
+for (const t of ['sawmill', 'workshop', 'recruiter']) assert.equal(M.points[t].length, M.supply[t], `${t} 軌道長度 = 供應量`);
+// Player Aid：招募所加抽在 spot #3 與 #5（1 起算）= index 2、4
+assert.deepEqual(M.drawSpaces.map((i) => i + 1), [3, 5]);
+// taken = 招募所已蓋到地圖上的數量；index k 在 taken >= k+1 時翻開
+assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(R.marquiseDraw), [1, 1, 1, 2, 2, 3, 3]);
+assert.equal(M.marquiseDraw, R.marquiseDraw);
+assert.throws(() => R.marquiseDraw(7), RangeError);
+assert.throws(() => R.marquiseDraw(-1), RangeError);
+assert.deepEqual(M.setup, { garrison: 1, skipOpposite: true, buildings: { sawmill: 1, workshop: 1, recruiter: 1 } });
+// 開局駐軍：12 個空地 - 1（keep 對角的角落）= 11 兵
+assert.equal(R.MAP.slice(1).length - 1, 11);
+assert.equal(M.actions, 3);
+assert.equal(M.birdBonus, 1);
+
+// ---- Eyrie Dynasties ----
+const E = R.EYRIE;
+assert.deepEqual(E.supply, { warriors: 20, roosts: 7 });
+assert.deepEqual(E.points, [0, 1, 2, 3, 4, 4, 5]);
+assert.equal(E.points.length, E.supply.roosts);
+assert.deepEqual(E.drawSpaces, [2, 5]);
+// n = 地圖上的棲木數；得分 = 最右空格 = points[n-1]
+assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(R.eyrieScore), [0, 0, 1, 2, 3, 4, 4, 5]);
+assert.equal(R.eyrieScore(5), 4, 'Player Aid：5 個棲木 = +4 分');
+assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(R.eyrieDraw), [1, 1, 1, 2, 2, 2, 3, 3]);
+assert.equal(E.eyrieScore, R.eyrieScore);
+assert.equal(E.eyrieDraw, R.eyrieDraw);
+assert.throws(() => R.eyrieScore(8), RangeError);
+assert.throws(() => R.eyrieDraw(-1), RangeError);
+assert.deepEqual(R.DECREE_ORDER, ['recruit', 'move', 'battle', 'build']);
+assert.equal(E.DECREE_ORDER, R.DECREE_ORDER);
+assert.deepEqual(Object.keys(R.LEADERS), ['builder', 'charismatic', 'commander', 'despot']);
+assert.deepEqual(Object.fromEntries(Object.entries(R.LEADERS).map(([k, v]) => [k, v.viziers])), {
+  builder: ['recruit', 'move'], charismatic: ['recruit', 'battle'], commander: ['move', 'battle'], despot: ['move', 'build'],
+});
+for (const l of Object.values(R.LEADERS)) {
+  assert.equal(new Set(l.viziers).size, 2, '兩張 vizier 在不同欄');
+  for (const col of l.viziers) assert.ok(R.DECREE_ORDER.includes(col));
+}
+assert.equal(E.disdainVp, 1);
+
+// ---- 其他常數 ----
+assert.equal(R.WIN_VP, 30);
+assert.equal(R.HAND_LIMIT, 5);
+assert.equal(R.START_HAND, 3);
+assert.equal(R.MAX_ROLL, 3);
+
+console.log('root-data.test.js: all passed');

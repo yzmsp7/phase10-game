@@ -1,0 +1,134 @@
+'use strict';
+// Root（Leder Games）靜態資料：Autumn 地圖、50 張牌組、Marquise de Cat 與 Eyrie Dynasties 陣營板。純資料 + 小工具，無 I/O、無亂數。
+// 數字來自官方圖與牌庫；沒給的東西一律不補（骰面分佈、道具牌 text 等）。
+
+// ---- 地圖（Autumn，12 個空地）----
+// [id, 花色, 格位數, 相鄰空地]。河流不是道路，只標哪些空地在河線上。
+const RAW = [
+  [1, 'fox', 1, [5, 9, 10]],
+  [2, 'mouse', 2, [5, 6, 10]],
+  [3, 'bunny', 1, [6, 7, 11]],
+  [4, 'bunny', 1, [8, 9, 12]],
+  [5, 'bunny', 2, [1, 2]],
+  [6, 'fox', 2, [2, 3, 11]],
+  [7, 'mouse', 2, [3, 8, 11, 12]],
+  [8, 'fox', 2, [4, 7]],
+  [9, 'mouse', 2, [1, 4, 12]],
+  [10, 'bunny', 2, [1, 2, 12]],
+  [11, 'mouse', 3, [3, 6, 7, 12]],
+  [12, 'fox', 2, [4, 7, 9, 10, 11]],
+];
+const RUINS = [6, 10, 11, 12]; // 廢墟各佔一個格位
+const RIVER = [5, 10, 11, 7, 4]; // 河線順序
+const CORNERS = [1, 2, 3, 4]; // 左上、右上、右下、左下
+const OPPOSITE = { 1: 3, 2: 4, 3: 1, 4: 2 };
+const MAP = [null, ...RAW.map(([id, suit, slots, adj]) => ({ id, suit, slots, adj, ruin: RUINS.includes(id), river: RIVER.includes(id) }))]; // MAP[id]，0 號不用
+const openSlots = (id) => MAP[id].slots - (MAP[id].ruin ? 1 : 0); // 開局可蓋的格位 = 格位 - 廢墟
+
+// ---- 牌組（50 張，已移除 dominance）----
+const ITEM_VP = { tea: 2, bag: 1, boot: 1, hammer: 2, sword: 2, crossbow: 1, coins: 3 };
+const ITEM_SUPPLY = { tea: 2, bag: 2, boot: 2, hammer: 1, sword: 2, crossbow: 1, coins: 2 }; // 共 12 個
+const F = 'fox', B = 'bunny', M = 'mouse';
+// [名稱, {花色: 張數}, 種類, 製作費, 道具種類或效果文字]
+const DEFS = [
+  ['Root Tea', { fox: 1, bunny: 1, mouse: 1 }, 'item', [M], 'tea'],
+  ['Travel Gear', { fox: 1, mouse: 1 }, 'item', [B], 'boot'],
+  ['A Visit to Friends', { bunny: 1 }, 'item', [B], 'boot'],
+  ['Woodland Runners', { bird: 1 }, 'item', [B], 'boot'],
+  ['Gently Used Knapsack', { fox: 1 }, 'item', [M], 'bag'],
+  ["Smuggler's Trail", { bunny: 1 }, 'item', [M], 'bag'],
+  ['Mouse-in-a-Sack', { mouse: 1 }, 'item', [M], 'bag'],
+  ['Birdy Bindle', { bird: 1 }, 'item', [M], 'bag'],
+  ['Anvil', { fox: 1 }, 'item', [F], 'hammer'],
+  ['Foxfolk Steel', { fox: 1 }, 'item', [F, F], 'sword'],
+  ['Sword', { mouse: 1 }, 'item', [F, F], 'sword'],
+  ['Arms Trader', { bird: 1 }, 'item', [F, F], 'sword'],
+  ['Crossbow', { mouse: 1, bird: 1 }, 'item', [F], 'crossbow'],
+  ['Protection Racket', { fox: 1 }, 'item', [B, B], 'coins'],
+  ['Bake Sale', { bunny: 1 }, 'item', [B, B], 'coins'],
+  ['Investments', { mouse: 1 }, 'item', [B, B], 'coins'],
+  ['Brutal Tactics', { bird: 2 }, 'persistent', [F, F], 'In battle as attacker, may deal an extra hit, but defender scores one point.'],
+  ['Tax Collector', { fox: 3 }, 'persistent', [F, B, M], 'Once in Daylight, you may remove a warrior of your faction from a clearing on the map to draw one card.'],
+  ['Cobbler', { bunny: 2 }, 'persistent', [B, B], 'At start of Evening, may take a move.'],
+  ['Command Warren', { bunny: 2 }, 'persistent', [B, B], 'At start of Daylight, may initiate a battle.'],
+  ['Better Burrow Bank', { bunny: 2 }, 'persistent', [B, B], 'At start of Birdsong, you may draw one card. If you do, choose an enemy to draw one card.'],
+  ['Stand and Deliver!', { fox: 2 }, 'persistent', [M, M, M], 'Once in Birdsong, you may take a random card from an enemy. If you do, they score one point.'],
+  ['Codebreakers', { mouse: 2 }, 'persistent', [M], 'Once in Daylight, may look at another player\'s hand.'],
+  ['Scouting Party', { mouse: 2 }, 'persistent', [M, M], 'As attacker in battle, you are not affected by ambush cards.'],
+  ['Armorers', { bird: 2 }, 'persistent', [F], 'In battle, may discard this to ignore all rolled hits taken.'],
+  ['Sappers', { bird: 2 }, 'persistent', [M], 'In battle as defender, may discard this to deal an extra hit.'],
+  ['Royal Claim', { bird: 1 }, 'persistent', ['wild', 'wild', 'wild', 'wild'], 'In Birdsong, may discard this to score one point per clearing you rule.'],
+  ['Favor of the Foxes', { fox: 1 }, 'oneshot', [F, F, F], 'Remove all enemy pieces in fox clearings, then discard.'],
+  ['Favor of the Rabbits', { bunny: 1 }, 'oneshot', [B, B, B], 'Remove all enemy pieces in bunny clearings, then discard.'],
+  ['Favor of the Mice', { mouse: 1 }, 'oneshot', [M, M, M], 'Remove all enemy pieces in mouse clearings, then discard.'],
+  ['Ambush', { fox: 1, bunny: 1, mouse: 1, bird: 2 }, 'ambush', [], 'At start of battle, defender may play to deal two immediate hits, then discard. Cancel if attacker plays matching ambush.'], // 不可製作
+];
+
+// 依表順序展開，id = 0..49；不洗牌（洗牌留給引擎）。每次回傳新物件，改它不會污染資料表
+function buildDeck() {
+  return DEFS.flatMap(([name, suits, kind, cost, extra]) =>
+    Object.entries(suits).flatMap(([suit, copies]) =>
+      Array.from({ length: copies }, () => ({
+        name, suit, kind, cost: [...cost],
+        ...(kind === 'item' ? { item: extra, vp: ITEM_VP[extra] } : { text: extra }),
+      })))).map((c, id) => ({ id, ...c }));
+}
+
+// ---- 共用常數 ----
+const WIN_VP = 30;
+const HAND_LIMIT = 5;
+const START_HAND = 3;
+const MAX_ROLL = 3; // ponytail: 骰面機率未驗證，先用 0..3 均勻（引擎擲骰 = randomInt(0, 4)）
+
+const upTo = (n, max) => { if (!Number.isInteger(n) || n < 0 || n > max) throw new RangeError(`${n} 超出 0..${max}`); return n; };
+// 加抽圖示在第 k 格（index），那格被拿走（uncovered）後才生效：taken >= k+1
+const bonus = (spaces, taken) => 1 + spaces.filter((k) => taken >= k + 1).length;
+
+// ---- Marquise de Cat ----
+// 建築軌道各 6 格（index 0 從左），蓋最左邊剩下的一棟。costs = 花費木頭，三種建築共用；points = 蓋下時得分（被翻開那格的值）。
+// 招募所（recruiter）的加抽在 index 2、4（Player Aid：spot #3 and #5）。
+const MARQUISE = {
+  supply: { warriors: 25, wood: 8, sawmill: 6, workshop: 6, recruiter: 6, keep: 1 },
+  costs: [0, 1, 2, 3, 3, 4],
+  points: { sawmill: [0, 1, 2, 3, 4, 5], workshop: [0, 2, 2, 3, 4, 5], recruiter: [0, 1, 2, 3, 3, 4] },
+  drawSpaces: [2, 4],
+  // 開局設定（之後的里程碑才實作）：keep 放任一角落；除了 keep 對角那個角落，每個空地駐 1 兵（11 兵）；鋸木廠、工坊、招募所各 1 放在 keep 或相鄰空地
+  setup: { garrison: 1, skipOpposite: true, buildings: { sawmill: 1, workshop: 1, recruiter: 1 } },
+  actions: 3, // 白天基本行動數
+  birdBonus: 1, // 每花一張鳥牌 +1 行動
+};
+// 傍晚抽牌 = 1 + 已翻開的加抽格；taken = 已蓋到地圖上的招募所數（0..6）
+const marquiseDraw = (taken) => bonus(MARQUISE.drawSpaces, upTo(taken, 6));
+MARQUISE.marquiseDraw = marquiseDraw;
+
+// ---- Eyrie Dynasties ----
+// 棲木軌道 7 格；開局 1 棲木在地圖上、6 在軌道。地圖上有 n 個棲木 = 空格 index 0..n-1，傍晚得分 = 最右空格的值 = points[n-1]（n=0 得 0）。
+// 加抽在 index 2、5，空了才生效。Player Aid：5 個棲木 = +4。
+const DECREE_ORDER = ['recruit', 'move', 'battle', 'build']; // 由左到右依序執行
+// viziers = 該領袖的兩張 Loyal Vizier（鳥牌）放在哪兩欄
+const LEADERS = {
+  builder: { name: 'Builder', viziers: ['recruit', 'move'], text: 'Ignores Disdain for Trade when crafting.' },
+  charismatic: { name: 'Charismatic', viziers: ['recruit', 'battle'], text: 'Recruit places two warriors.' },
+  commander: { name: 'Commander', viziers: ['move', 'battle'], text: 'As attacker, deal an extra hit.' },
+  despot: { name: 'Despot', viziers: ['move', 'build'], text: 'Score 1 VP if you remove at least one enemy building or token in battle.' },
+};
+const EYRIE = {
+  supply: { warriors: 20, roosts: 7 },
+  points: [0, 1, 2, 3, 4, 4, 5],
+  drawSpaces: [2, 5],
+  disdainVp: 1, // Disdain for Trade：製作道具固定得 1 分（Builder 例外，照牌面）
+  turmoilLossPerBird: 1, // Turmoil：命令表上每張鳥牌（含 vizier）扣 1 分，清空命令表（vizier 留下）、換領袖、白天結束
+  // Lords of the Forest：戰士+建築數並列最多就算統治；空地不統治
+  DECREE_ORDER, LEADERS,
+};
+const eyrieScore = (n) => (upTo(n, 7) ? EYRIE.points[n - 1] : 0);
+const eyrieDraw = (n) => bonus(EYRIE.drawSpaces, upTo(n, 7));
+EYRIE.eyrieScore = eyrieScore;
+EYRIE.eyrieDraw = eyrieDraw;
+
+module.exports = {
+  MAP, CORNERS, OPPOSITE, RIVER, openSlots,
+  ITEM_SUPPLY, ITEM_VP, buildDeck,
+  MARQUISE, marquiseDraw, EYRIE, eyrieScore, eyrieDraw, DECREE_ORDER, LEADERS,
+  WIN_VP, HAND_LIMIT, START_HAND, MAX_ROLL,
+};
