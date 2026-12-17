@@ -6,6 +6,9 @@ const R = require('./root-data');
 const count = (arr, key) => arr.reduce((m, x) => { const k = key(x); m[k] = (m[k] || 0) + 1; return m; }, {});
 const costKey = (c) => c.cost.join('+');
 
+// 官方編號示意圖的 18 條道路（逐條讀圖，並用圖同構檢查驗證過）。注意 7-11 之間只有河流、不是道路，曾被誤寫成道路。
+const OFFICIAL_EDGES = ['1-5','1-9','1-10','2-5','2-6','2-10','3-6','3-7','3-11','4-8','4-9','4-12','6-11','7-8','7-12','9-12','10-12','11-12'].sort();
+
 // ---- 地圖不變量（獨立成函式，下面的反向測試會餵壞資料進來）----
 function checkMap(map, ruins) {
   const cs = map.slice(1);
@@ -20,8 +23,8 @@ function checkMap(map, ruins) {
     }
     assert.equal(new Set(c.adj).size, c.adj.length, `${c.id} 鄰居重複`);
   }
-  // 注意：任務書寫 18 條，但書上的鄰接表度數和是 38 → 19 條。以鄰接表為準（它是逐筆讀官方圖），回報時已標出此矛盾。
-  assert.equal(edges.size, 19, '無向邊數');
+  assert.equal(edges.size, 18, '無向邊數');
+  assert.deepEqual([...edges].sort(), OFFICIAL_EDGES, '道路要跟官方示意圖逐條一致');
   assert.equal(cs.reduce((a, c) => a + c.slots, 0), 22, '格位總數');
   assert.deepEqual(count(cs, (c) => c.suit), { fox: 4, bunny: 4, mouse: 4 }, '花色各 4');
   assert.deepEqual(cs.filter((c) => c.ruin).map((c) => c.id), ruins, '廢墟位置');
@@ -30,7 +33,7 @@ function checkMap(map, ruins) {
 
 checkMap(R.MAP, [6, 10, 11, 12]);
 assert.equal(R.MAP[0], null);
-assert.deepEqual(R.MAP[11], { id: 11, suit: 'mouse', slots: 3, adj: [3, 6, 7, 12], ruin: true, river: true });
+assert.deepEqual(R.MAP[11], { id: 11, suit: 'mouse', slots: 3, adj: [3, 6, 12], ruin: true, river: true });
 assert.deepEqual(R.MAP[5], { id: 5, suit: 'bunny', slots: 2, adj: [1, 2], ruin: false, river: true });
 assert.deepEqual(R.RIVER, [5, 10, 11, 7, 4]);
 assert.deepEqual(R.MAP.slice(1).filter((c) => c.river).map((c) => c.id).sort((a, b) => a - b), [4, 5, 7, 10, 11]);
@@ -55,6 +58,9 @@ assert.equal(R.MAP.slice(1).reduce((a, c) => a + R.openSlots(c.id), 0), 22 - 4, 
   bad3[2].suit = 'fox'; // 花色比例壞掉
   assert.throws(() => checkMap(bad3, [6, 10, 11, 12]), /花色各 4/);
   assert.throws(() => checkMap(R.MAP, [6, 10, 11]), /廢墟位置/);
+  const bad4 = structuredClone(R.MAP); // 把河流誤當道路（7-11）要被抓到
+  bad4[7].adj.push(11); bad4[11].adj.push(7);
+  assert.throws(() => checkMap(bad4, [6, 10, 11, 12]), /無向邊數/);
 }
 
 // ---- 牌組 ----
