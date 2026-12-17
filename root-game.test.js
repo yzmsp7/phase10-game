@@ -601,7 +601,7 @@ function stubBody() {
 }
 test('plug-in: unit 4c replaces the Eyrie stub through T.turn / T.act / T.idle with no edit to the skeleton or the Marquise module, and a whole turn plays on', () => {
   const real = R; R = loadFresh({}); // 全新的一份引擎（登記不會漏到別的測試），而且裝的是真的 EYRIE_STUB
-  const T = R.T, stub = T.turns.eyrie, log = []; let resolved = 0;
+  const T = R.T, stub = T.turns.eyrie, log = []; let resolved = 0, autoOn = false;
   try {
     T.turn('eyrie', { // 一個迷你的「詔令」：鳥鳴加牌 → 白天按 decree-go 逐張決議 → 傍晚抽 2 張
       ts: () => ({ decree: [] }),
@@ -610,6 +610,7 @@ test('plug-in: unit 4c replaces the Eyrie stub through T.turn / T.act / T.idle w
         daylight(g) { log.push('daylight'); g.ts.step = 'decree'; },
         evening(g, p) { log.push('evening'); R.draw(g, p.id, 2); },
       },
+      auto(g) { if (!autoOn || g.ts.step !== 'decree-add') return false; g.ts.decree.push(0); g.ts.step = 'free'; return true; }, // 超時代打的派系掛鉤：替玩家補上必做的詔令
       drive(g, p) {
         if (g.ts.step === 'resolving') { R.ask(g, p.id, 'decree-resolve'); g.ts.step = 'resolved'; return true; }
         if (g.ts.step === 'resolved') { T.endPhase(g); return true; }
@@ -633,6 +634,7 @@ test('plug-in: unit 4c replaces the Eyrie stub through T.turn / T.act / T.idle w
     end(g); assert.equal(g.active, 0); assert.equal(g.ts.step, 'decree-add', '下一個 Eyrie 回合重建 ts');
     const hand = pl(g, 'E').hand.length; R.autoPlay(g, 'E'); assert.equal(g.phase, 'daylight', 'end-phase 被拒絕時，autoPlay 硬推進下一階段，計時器推得動'); assert.equal(pl(g, 'E').hand.length, hand);
     act(g, 'E', { type: 'decree-go' }); R.autoPlay(g, 'E'); assert.equal(g.pending.length, 0); assert.equal(g.active, 1);
+    end(g); autoOn = true; R.autoPlay(g, 'E'); assert.deepEqual(g.ts.decree, [0], 'auto 掛鉤替他做了必做的步驟'); assert.equal(g.phase, 'daylight');
     assert.equal(T.turns.eyrie === stub, false); assert.ok(T.turns.marquise, '侯爵夫人的登記沒被動到');
     T.turn('eyrie', stub); // 4c 的契約：登記一行，換回去也一行
     const back = blank(fresh({ order: ['eyrie', 'marquise'] })); start(back); assert.equal(back.ts.step, 'play', '換回原本的登記');
