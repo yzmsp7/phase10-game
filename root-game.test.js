@@ -67,6 +67,8 @@ const snap = (g) => JSON.stringify(g);
 const refuse = (g, pid, a, re) => { const before = snap(g); userErr(() => R.act(g, pid, a), re); assert.equal(snap(g), before, `被拒絕的動作不能動到狀態 ${JSON.stringify(a)}`); };
 const ts = (g) => g.ts;
 const end = (g, pid = 'M') => act(g, pid, { type: 'end-phase' });
+// 核心「一律問」：沒牌可打的伏擊 / 反制 / 野戰醫院仍會問一次（誘餌）。把排在最前面的誘餌全部放棄，回傳放棄掉的種類（跟 root.test.js 同一個做法）
+const clearDecoys = (g) => { const out = []; while (g.pending.length && R.decoy(g)) { out.push(g.pending[0].kind); R.autoPlay(g, g.pending[0].who); } return out; };
 
 // ======== 骨架：回合順序與 turn / turnNo（1.5）========
 test('1.5 turn rotation: seat 0 starts, turns alternate, g.turn is the decider seat index, turnNo rises with every new turn (both seat orders)', () => {
@@ -406,6 +408,7 @@ test('Command Warren: at the start of Daylight the owner may start a battle for 
   assert.equal(g.phase, 'daylight'); assert.deepEqual(kinds(g), ['command-warren']); assert.deepEqual(R.view(g, 'M').pending.clearings, [8]); assert.equal(R.view(g, 'E').pending.clearings, undefined);
   refuse(g, 'M', { type: 'command-warren', clearing: 9 }, /沒有戰士/);
   act(g, 'M', { type: 'command-warren', clearing: 8 });
+  assert.deepEqual(kinds(g), ['ambush']); assert.ok(R.decoy(g), 'E 沒有伏擊牌：仍然要問，但只能放棄（誘餌）'); assert.deepEqual(clearDecoys(g), ['ambush']);
   assert.equal(g.battle, null); assert.equal(w(g, 8, 'E'), 1, '攻擊方擲 1 → E 少 1 個'); assert.equal(w(g, 8, 'M'), 3, '防守方擲 0'); assert.equal(g.ts.actionsLeft, 3, '不花行動'); assert.equal(g.ts.step, 'craft', '之後還能製作');
   g = setup(); start(g); act(g, 'M', { type: 'command-warren', clearing: null }); assert.equal(w(g, 8, 'E'), 2); assert.equal(g.ts.actionsLeft, 3);
   g = setup(); start(g); R.autoPlay(g, 'M'); assert.deepEqual(g.pending, []); assert.equal(w(g, 8, 'E'), 2);
@@ -457,7 +460,7 @@ test('Tax Collector: once in Daylight remove one of your own warriors from the m
   assert.equal(w(g, 8, 'M'), 1); assert.equal(pl(g, 'M').hand.length, 2); assert.deepEqual(kinds(g), ['field-hospital'], '自己移除也是移除'); assert.deepEqual(R.view(g, 'M').pending.cards, [anvil.id], '8 號是狐狸空地：只有狐狸牌（老鼠牌不行）');
   act(g, 'M', { type: 'field-hospital', card: anvil.id }); assert.equal(w(g, 1, 'M'), 1); assert.equal(pl(g, 'M').hand.length, 1); assert.equal(g.ts.actionsLeft, 3, '免費，不花行動');
   refuse(g, 'M', { type: 'tax-collector', clearing: 8 }, /已經用過/);
-  g = setup(); onTop(g, 'Root Tea', 'mouse'); act(g, 'M', { type: 'tax-collector', clearing: 8 }); assert.deepEqual(g.pending, [], '沒有可花的牌：不問'); assert.equal(pl(g, 'M').hand.length, 1);
+  g = setup(); onTop(g, 'Root Tea', 'mouse'); act(g, 'M', { type: 'tax-collector', clearing: 8 }); assert.deepEqual(kinds(g), ['field-hospital'], '沒有可花的牌：仍然要問（不然「有沒有被問」就洩漏手牌）'); assert.ok(R.decoy(g)); assert.deepEqual(R.view(g, 'M').pending.cards, []); assert.deepEqual(clearDecoys(g), ['field-hospital']); assert.equal(w(g, 1, 'M'), 0, '放棄誘餌：沒有戰士被放回'); assert.equal(pl(g, 'M').hand.length, 1);
   g = setup(); onTop(g, 'Anvil'); act(g, 'M', { type: 'tax-collector', clearing: 8 }); assert.deepEqual(kinds(g), ['field-hospital'], '剛抽到的牌也可以拿來付野戰醫院（抽牌在移除之後，6.2.3 沒限制花哪張）');
   g = setup(); give(g, 'M', 'Anvil'); onTop(g, 'Root Tea', 'mouse'); act(g, 'M', { type: 'tax-collector', clearing: 8 }); act(g, 'M', { type: 'field-hospital', card: null }); assert.equal(w(g, 1, 'M'), 0);
   g = setup(); g.board[1].tokens = []; give(g, 'M', 'Anvil'); onTop(g, 'Foxfolk Steel'); act(g, 'M', { type: 'tax-collector', clearing: 8 }); assert.deepEqual(g.pending, [], '要塞已移除：不問');
@@ -701,7 +704,7 @@ function randomAction(g, p) { // 看盤面造一個「多半合法」的動作�
 function randomReply(g) { // 只用 view 給的選項回覆
   const head = g.pending[0], v = R.view(g, head.who).pending, p = pl(g, head.who);
   switch (head.kind) {
-    case 'ambush': case 'foil': case 'field-hospital': return { type: head.kind, card: rnd(2) ? pick(v.cards) : null };
+    case 'ambush': case 'foil': case 'field-hospital': return { type: head.kind, card: v.cards.length && rnd(2) ? pick(v.cards) : null }; // 誘餌題的 cards 是空的，只能放棄
     case 'battle-effects': return { type: head.kind, use: sample(v.options, rnd(v.options.length + 1)) };
     case 'hits': return { type: 'hits', pieces: sample(v.options, v.n) };
     case 'discard': return { type: 'discard', cards: sample(p.hand.map((c) => c.id), v.n) };
