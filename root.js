@@ -2,7 +2,7 @@
 // Root（Leder Games）規則引擎核心（純邏輯，無 I/O）：棋盤、統治、移動、戰鬥狀態機、製作、牌堆、view。介面同 ninja.js（create / act / leave / autoPlay / view）。
 // 侯爵夫人貓 vs 林地王朝，秋季地圖，2 人。回合流程（侯爵夫人的鳥鳴/白天/傍晚、林地王朝的詔令/動亂）不在這裡，之後的單元用下面的掛鉤接上來，不必改本檔：
 //   ACT[type] = (g, p, a) => {}                      自由動作。只有 g.active 的玩家、且沒有待決定時才會被叫到；要扣行動數就在這裡呼叫 move / startBattle / craft
-//   PENDING[kind] = { respond, auto, view, stale? }  待決定。玩家的回覆動作 type 就是 kind；respond 要先驗證再改狀態（丟錯 = 沒動），act 會在 respond 成功後把它從佇列移除；stale 回傳 true = 排到它時已無意義，settle 直接丟掉
+//   PENDING[kind] = { respond, auto, view, stale?, empty? }  待決定。玩家的回覆動作 type 就是 kind；respond 要先驗證再改狀態（丟錯 = 沒動），act 會在 respond 成功後把它從佇列移除；stale 回傳 true = 排到它時已無意義，settle 直接丟掉（只能看公開資訊）；empty(g, pend, p) 回傳 true = 本人沒有任何合法的非放棄回覆（誘餌，見下）
 //   DRIVERS.push((g) => bool)                        pending 清空時輪詢；推進了就回傳 true。核心的戰鬥 driver 排第一，所以戰鬥中不會跑到階段流程
 //   FACTIONS[f].init(g, p) / .start(g, p)            建立玩家時 / 開局設定全部完成時
 //   PRIVATE.push('欄位')                             view 不給別人看的玩家欄位（預設只有 hand）
@@ -13,7 +13,11 @@
 //     R.PRIVATE.push('supporters');
 // 約定：g.turn 是座位 index（server.js 用 g.players[g.turn].id）；g.active 是回合玩家的座位 index；pending[0] 是唯一能被回答的決定；棋子供應量由 board 現算，不存。
 // ponytail: 製作點用「空地 + 序號」計次，被打掉後同空地重蓋的新建築仍算「已用過」（正版是新棋子可再啟動）。要精確就給每棟建築 id。
-// ponytail: 暗中資訊：防守方有可打的伏擊牌、侯爵夫人有可用的野戰醫院牌時才會產生 pending，旁人看得到「正在決定」。要完全隱藏就得每場戰鬥都問、靠計時器假裝，先不做。
+// 暗中資訊（1.2.1 手牌只有張數是公開的）：伏擊、反制、野戰醫院「每次都問」，要不要問只看公開資訊（攻擊方有沒有 Scouting Party、有沒有真的打出伏擊、要塞還在不在、有沒有侯爵夫人戰士被移除），不看手牌。
+//   沒有可打的牌時，這題是「誘餌」：pending 的公開部分仍只有 { who, kind }（含 inBattle），empty: true 只出現在本人那份 view。放棄不寫 log、不動任何狀態，所以旁人在 view / log / 棄牌堆 / seq / turnNo 上分不出誘餌和真問題。
+//   給 server 計時用的 API：decoy(g) = 目前的第一個待決定是誘餌；DECOY_MS = [最短, 最長] 毫秒（預設 900..4500，貼近真人思考時間，可改）。
+//   server 遇到 decoy(g) 不要立刻代答，也不要讓真人秒按放棄：等 DECOY_MS 之間的隨機延遲再呼叫 autoPlay(g, pid)，auto 對誘餌的回覆就是放棄。核心不含計時器、Date、I/O，延遲由 server 抽。
+//   之後的單元新增「是否出現取決於手牌」的 PENDING 時，也要每次都問、用 stale 只看公開資訊、用 empty 標誘餌，不然會重新洩漏。
 const { randomInt } = require('node:crypto');
 const { err, shuffle } = require('./game');
 const { MAP, CORNERS, OPPOSITE, openSlots, buildDeck, ITEM_SUPPLY, MARQUISE, EYRIE, LEADERS, WIN_VP, HAND_LIMIT, START_HAND, MAX_ROLL } = require('./root-data');
@@ -202,22 +206,21 @@ function dealHits(g, b, take, next) {
   b.choice = {}; b.next = next;
   b.step = Object.keys(b.take).length ? 'choose' : next;
 }
-// 6.2.3：任何情況移除侯爵夫人戰士都能花一張同花色牌送回要塞。要塞沒了或沒有可花的牌，這題在 settle 就被 stale 丟掉
+// 6.2.3：任何情況移除侯爵夫人戰士都能花一張同花色牌送回要塞。每次都問（沒有可花的牌就是誘餌）；只有要塞沒了（公開）才在 settle 被 stale 丟掉
 function hospital(g, c, n) {
   const m = g.players.find((p) => p.faction === 'marquise' && p.in);
   if (m && n > 0) ask(g, m.id, 'field-hospital', { clearing: c, n });
 }
 
 const STEP = {
-  ambush(g, b) { // 4.3.1：Scouting Party 讓攻擊方不受伏擊影響
+  ambush(g, b) { // 4.3.1：Scouting Party（持續效果，公開）讓攻擊方不受伏擊影響；其餘每場都問，不看防守方手牌
     b.step = 'roll';
-    if (has(byId(g, b.attacker), 'Scouting Party') || !ambushCards(g, b.defender, b.clearing).length) return;
+    if (has(byId(g, b.attacker), 'Scouting Party')) return;
     ask(g, b.defender, 'ambush'); b.step = 'ambushed';
   },
-  ambushed(g, b) {
+  ambushed(g, b) { // 伏擊有沒有打出是公開的（棄牌堆、view.battle.ambush），打出了就一定問攻擊方，不看他手牌
     if (b.ambush == null) b.step = 'roll';
-    else if (ambushCards(g, b.attacker, b.clearing).length) { ask(g, b.attacker, 'foil'); b.step = 'foiled'; }
-    else b.step = 'strike';
+    else { ask(g, b.attacker, 'foil'); b.step = 'foiled'; }
   },
   foiled(g, b) { b.step = b.foil != null ? 'roll' : 'strike'; },
   strike(g, b) { dealHits(g, b, { [b.attacker]: 2 }, 'struck'); log(g, `${byId(g, b.defender).name} 的伏擊造成 2 個命中`); },
@@ -372,6 +375,7 @@ const PENDING = {
     },
   },
   ambush: {
+    empty: (g, pend, p) => !ambushCards(g, p.id, g.battle.clearing).length,
     view: (g, pend, p) => ({ cards: ambushCards(g, p.id, g.battle.clearing).map((x) => x.id) }),
     auto: () => ({ type: 'ambush', card: null }),
     respond(g, pend, p, a) {
@@ -382,6 +386,7 @@ const PENDING = {
     },
   },
   foil: {
+    empty: (g, pend, p) => !ambushCards(g, p.id, g.battle.clearing).length,
     view: (g, pend, p) => ({ cards: ambushCards(g, p.id, g.battle.clearing).map((x) => x.id) }),
     auto: () => ({ type: 'foil', card: null }),
     respond(g, pend, p, a) {
@@ -411,7 +416,8 @@ const PENDING = {
     },
   },
   'field-hospital': {
-    stale: (g, pend) => !keepClearing(g) || !hospitalCards(byId(g, pend.who), pend.clearing).length,
+    stale: (g) => !keepClearing(g), // 只看公開資訊：要塞還在不在
+    empty: (g, pend, p) => !hospitalCards(p, pend.clearing).length,
     view: (g, pend, p) => ({ clearing: pend.clearing, n: pend.n, cards: hospitalCards(p, pend.clearing).map((x) => x.id) }),
     auto: () => ({ type: 'field-hospital', card: null }),
     respond(g, pend, p, a) {
@@ -517,6 +523,13 @@ function leave(g, pid) {
   return left();
 }
 
+// 目前的第一個待決定是誘餌（本人沒有任何合法的非放棄回覆）。server 用它決定要不要延遲代答，見檔頭
+const DECOY_MS = [900, 4500];
+function decoy(g) {
+  const head = g.status === 'play' && g.pending[0];
+  return !!head && !!PENDING[head.kind].empty?.(g, head, byId(g, head.who));
+}
+
 // 超時代打：只回答目前的待決定（放棄伏擊/反制/醫院/效果，其餘選第一個合法選項）。階段層級的預設（結束回合）是回合單元的事；沒有待決定就什麼都不做
 function autoPlay(g, pid) {
   const head = g.pending[0];
@@ -529,6 +542,7 @@ function autoPlay(g, pid) {
 const pub = (p) => ({ ...Object.fromEntries(Object.entries(p).filter(([k]) => !PRIVATE.includes(k))), handCount: p.hand.length });
 function view(g, pid) {
   const me = byId(g, pid), head = g.pending[0], b = g.battle;
+  const own = head?.who === pid ? { ...PENDING[head.kind].view?.(g, head, me), ...(decoy(g) ? { empty: true } : {}) } : {}; // empty 只有本人看得到
   return {
     status: g.status, winners: g.winners, phase: g.phase, me: pid,
     active: g.players[g.active].id, turn: g.players[g.turn].id,
@@ -537,13 +551,13 @@ function view(g, pid) {
     board: g.board, ruins: CLEARINGS.filter((c) => MAP[c].ruin),
     supply: Object.fromEntries(g.players.map((p) => [p.id, Object.fromEntries(Object.keys(FACTIONS[p.faction].total).map((t) => [t, supply(g, p.id, t)]))])),
     itemSupply: g.itemSupply, deck: g.deck.length, discard: g.discard, log: g.log.slice(-30),
-    pending: head ? { who: head.who, kind: head.kind, ...(head.who === pid ? PENDING[head.kind].view?.(g, head, me) : {}) } : null,
+    pending: head ? { who: head.who, kind: head.kind, ...own } : null,
     battle: b && { clearing: b.clearing, attacker: b.attacker, defender: b.defender, ambush: b.ambush, foil: b.foil, roll: b.roll },
   };
 }
 
 module.exports = {
-  create, act, leave, autoPlay, view, settle,
+  create, act, leave, autoPlay, view, settle, decoy, DECOY_MS,
   ruler, canMove, move, canPlace, place, supply, keepClearing,
   startBattle, craft, resetCrafting, draw, discardDownTo, score, ask,
   ACT, PENDING, DRIVERS, FACTIONS, PRIVATE,
