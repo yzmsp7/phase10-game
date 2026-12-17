@@ -146,6 +146,8 @@ assert.deepEqual(E.drawSpaces, [2, 5]);
 // n = 地圖上的棲木數；得分 = 最右空格 = points[n-1]
 assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(R.eyrieScore), [0, 0, 1, 2, 3, 4, 4, 5]);
 assert.equal(R.eyrieScore(5), 4, 'Player Aid：5 個棲木 = +4 分');
+assert.equal(R.eyrieScore(6), 4, '派系板 Setup (B)：軌道最左格開局是空的 → 6 個棲木在地圖上 = +4');
+assert.equal(R.eyrieScore(7), 5, '派系板：7 個棲木 = 最右空格 = +5');
 assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(R.eyrieDraw), [1, 1, 1, 2, 2, 2, 3, 3]);
 assert.equal(E.eyrieScore, R.eyrieScore);
 assert.equal(E.eyrieDraw, R.eyrieDraw);

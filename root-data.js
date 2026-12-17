@@ -78,7 +78,7 @@ function buildDeck() {
 const WIN_VP = 30;
 const HAND_LIMIT = 5;
 const START_HAND = 3;
-const MAX_ROLL = 3; // ponytail: 骰面機率未驗證，先用 0..3 均勻（引擎擲骰 = randomInt(0, 4)）
+const MAX_ROLL = 3; // ponytail: 使用者說骰子是「12 面、值 0~3」，照每個值 3 面推定 = 均勻 0..3（引擎擲骰 = randomInt(0, 4)）；面值若不均勻就改這裡
 
 const upTo = (n, max) => { if (!Number.isInteger(n) || n < 0 || n > max) throw new RangeError(`${n} 超出 0..${max}`); return n; };
 // 加抽圖示在第 k 格（index），那格被拿走（uncovered）後才生效：taken >= k+1
@@ -104,6 +104,7 @@ MARQUISE.marquiseDraw = marquiseDraw;
 // ---- Eyrie Dynasties ----
 // 棲木軌道 7 格；開局 1 棲木在地圖上、6 在軌道。地圖上有 n 個棲木 = 空格 index 0..n-1，傍晚得分 = 最右空格的值 = points[n-1]（n=0 得 0）。
 // 加抽在 index 2、5，空了才生效。Player Aid：5 個棲木 = +4。
+// 偏移已用派系板 Setup (B) 確認：「Fill your Roosts track with roosts except for the leftmost space」→ 開局最左格（+0）空著，擺棲木從最左拿，所以 n 個在地圖上時最右空格 = index n-1（6 個 +4、7 個 +5）。
 const DECREE_ORDER = ['recruit', 'move', 'battle', 'build']; // 由左到右依序執行
 // viziers = 該領袖的兩張 Loyal Vizier（鳥牌）放在哪兩欄
 const LEADERS = {
