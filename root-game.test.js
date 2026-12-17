@@ -8,10 +8,9 @@ const { randomInt } = require('node:crypto');
 const D = require('./root-data');
 const { shuffle } = require('./game');
 
-// 骨架測試用自己的 Eyrie 回合（跟 EYRIE_STUB 同樣的行為，寫在這裡）：4c 換掉真的 Eyrie 後，這個檔案只需要刪掉 'stub:' 那一個測試
+// 骨架測試用自己的 Eyrie 回合（只有傍晚 7.6，沒有命令表）：骨架與侯爵夫人的測試不必受真的 Eyrie（root-eyrie.js，測試在 root-eyrie.test.js）影響
 const testEyrie = (R) => ({ enter: { evening(g, p) { const n = R.T.onMap(g, p.id, 'roost'); R.score(g, p.id, D.eyrieScore(n), 'test'); R.draw(g, p.id, D.eyrieDraw(n)); } } });
-const REGISTERED = new Map(); // 每份 root-game 副本登記的真 Eyrie 回合（'stub:' 測試與突變檢查要用）
-const useTestEyrie = (M) => { REGISTERED.set(M, M.T.turns.eyrie); M.T.turn('eyrie', testEyrie(M)); return M; };
+const useTestEyrie = (M) => { M.T.turn('eyrie', testEyrie(M)); return M; };
 let R = useTestEyrie(require('./root-game')); // 突變檢查時會暫時換成被改壞的副本
 const CL = Array.from({ length: 12 }, (_, i) => i + 1);
 const MAPADJ = Object.fromEntries(CL.map((c) => [c, D.MAP[c].adj]));
@@ -365,13 +364,13 @@ test('4.1 / 6.5 craft: any number of cards before the first action, each worksho
   refuse(g, 'M', { type: 'craft', card: c.id, clearings: [5] }, /製作要在行動之前/);
   assert.equal(pl(g, 'M').items.length, 2);
 });
-test('4.1 / 6.5 craft: a refused action does not end the craft step, and neither does spending a bird; Eyrie stub has no crafting', () => {
+test('4.1 / 6.5 craft: a refused action does not end the craft step, and neither does spending a bird; the test Eyrie turn (no decree step) cannot craft', () => {
   const g = day((x) => { B(x, 2, 'M', 'workshop'); give(x, 'M', 'Root Tea', 'mouse'); give(x, 'M', 'Birdy Bindle'); });
   refuse(g, 'M', { type: 'march', from: 7, to: 3, n: 1 }, /沒有這麼多戰士/); assert.equal(g.ts.step, 'craft');
   act(g, 'M', { type: 'spend-bird', card: pl(g, 'M').hand[1].id }); assert.equal(g.ts.step, 'craft');
   act(g, 'M', { type: 'craft', card: pl(g, 'M').hand[0].id, clearings: [2] }); assert.equal(pl(g, 'M').items.length, 1);
   const e = blank(fresh({ order: ['eyrie', 'marquise'] })); B(e, 7, 'E', 'roost'); start(e); const t = give(e, 'E', 'Root Tea', 'mouse');
-  refuse(e, 'E', { type: 'craft', card: t.id, clearings: [7] }, /你的陣營不能做這個動作/);
+  refuse(e, 'E', { type: 'craft', card: t.id, clearings: [7] }, /製作要在執行命令之前/); // 真的 Eyrie（root-eyrie.js）登記了 craft，測試用的 Eyrie 回合沒有 decree-craft 步驟，所以訊息是步驟錯誤而不是陣營錯誤
 });
 
 // ======== 6.6 傍晚 ========
@@ -586,24 +585,9 @@ test('1.5 leave: the active player quitting does not throw or loop; the game sta
   const g = day(); assert.equal(R.leave(g, 'M'), 1); R.settle(g); assert.ok(R.view(g, 'E')); R.autoPlay(g, 'M'); R.autoPlay(g, 'E');
 });
 
-// ======== Eyrie stub（4c 會刪掉這一段）與 plug-in 契約 ========
-test('stub: eyrie turn is a placeholder until 4c', () => { // 4c：整個刪掉這個測試（與 root-game.js 的 EYRIE_STUB 區塊）
-  R.T.turn('eyrie', REGISTERED.get(R));
-  try { stubBody(); } finally { R.T.turn('eyrie', testEyrie(R)); }
-});
-function stubBody() {
-  const g = blank(fresh({ order: ['eyrie', 'marquise'] })); B(g, 2, 'E', 'roost'); B(g, 5, 'E', 'roost'); B(g, 9, 'E', 'roost'); W(g, 2, 'E', 3); start(g); // 3 個棲木：+2 分、抽 2 張
-  assert.equal(g.phase, 'daylight'); assert.equal(g.ts.step, 'play'); assert.equal(g.ts.actionsLeft, undefined, 'stub 沒有派系欄位');
-  for (const a of [{ type: 'march', from: 2, to: 5, n: 1 }, { type: 'recruit' }, { type: 'battle', clearing: 2 }, { type: 'build', building: 'roost', clearing: 6 }, { type: 'craft', card: 0, clearings: [] }, { type: 'spend-bird', card: 0 }, { type: 'overwork', card: 0, clearing: 2 }]) refuse(g, 'E', a, /不能做這個動作/);
-  perm(g, 'E', 'Stand and Deliver!'); // 共用持續效果在 stub 的白天仍可用的（Codebreakers）
-  perm(g, 'E', 'Codebreakers'); give(g, 'M', 'Anvil'); act(g, 'E', { type: 'codebreakers' }); assert.equal(R.view(g, 'E').peek.cards.length, 1);
-  end(g, 'E');
-  assert.equal(pl(g, 'E').vp, D.eyrieScore(3)); assert.equal(pl(g, 'E').hand.length, D.eyrieDraw(3)); assert.equal(g.active, 1); assert.equal(g.ts.actionsLeft, 3);
-  for (let n = 0; n <= 7; n++) { const h = blank(fresh({ order: ['eyrie', 'marquise'] })); for (let i = 0; i < n; i++) B(h, CL[i], 'E', 'roost'); start(h); end(h, 'E'); assert.equal(pl(h, 'E').vp, D.eyrieScore(n), `${n} 個棲木的得分`); assert.equal(pl(h, 'E').hand.length, Math.min(5, D.eyrieDraw(n)), `${n} 個棲木的抽牌（上限 5）`); }
-  const d = blank(fresh({ order: ['eyrie', 'marquise'] })); R.draw(d, 'E', 5); start(d); end(d, 'E'); assert.deepEqual(kinds(d), ['discard'], 'stub 的傍晚也要棄到 5 張'); R.autoPlay(d, 'E'); assert.equal(d.active, 1);
-}
-test('plug-in: unit 4c replaces the Eyrie stub through T.turn / T.act / T.idle with no edit to the skeleton or the Marquise module, and a whole turn plays on', () => {
-  const real = R; R = loadFresh({}); // 全新的一份引擎（登記不會漏到別的測試），而且裝的是真的 EYRIE_STUB
+// ======== plug-in 契約 ========
+test('plug-in: a faction turn replaces another through T.turn / T.act / T.idle with no edit to the skeleton or the Marquise module, and a whole turn plays on', () => {
+  const real = R; R = loadFresh({}); // 全新的一份引擎（登記不會漏到別的測試），而且裝的是真的 Eyrie 回合
   const T = R.T, stub = T.turns.eyrie, log = []; let resolved = 0, autoOn = false;
   try {
     T.turn('eyrie', { // 一個迷你的「詔令」：鳥鳴加牌 → 白天按 decree-go 逐張決議 → 傍晚抽 2 張
@@ -639,8 +623,8 @@ test('plug-in: unit 4c replaces the Eyrie stub through T.turn / T.act / T.idle w
     act(g, 'E', { type: 'decree-go' }); R.autoPlay(g, 'E'); assert.equal(g.pending.length, 0); assert.equal(g.active, 1);
     end(g); autoOn = true; R.autoPlay(g, 'E'); assert.deepEqual(g.ts.decree, [0], 'auto 掛鉤替他做了必做的步驟'); assert.equal(g.phase, 'daylight');
     assert.equal(T.turns.eyrie === stub, false); assert.ok(T.turns.marquise, '侯爵夫人的登記沒被動到');
-    T.turn('eyrie', stub); // 4c 的契約：登記一行，換回去也一行
-    const back = blank(fresh({ order: ['eyrie', 'marquise'] })); start(back); assert.equal(back.ts.step, 'play', '換回原本的登記');
+    T.turn('eyrie', stub); // 契約：登記一行，換回去也一行
+    const back = blank(fresh({ order: ['eyrie', 'marquise'] })); start(back); assert.equal(back.ts.step, 'decree-add', '換回原本的登記（真的 Eyrie：鳥鳴先加命令）');
   } finally { R = real; }
 });
 
@@ -802,7 +786,6 @@ const MUTANTS = [
   ['root-game.js', '    h.fn(g, p, a);\n    g.turnNo++;', '    h.fn(g, p, a);', /^1\.5 every successful free action bumps turnNo/, 'free actions do not restart the timer'],
   ['root-game.js', "if (!phases.includes(g.phase)) err(", 'if (false) err(', /^1\.5 wrong phase and wrong player/, 'phase gate removed'],
   ['root-game.js', "delete g.players[g.active].peek;", '', /^Codebreakers/, 'peek survives the end of the turn'],
-  ['root-game.js', "R.score(g, p.id, D.eyrieScore(n), '棲木（7.6.1）');", '', /^stub: eyrie turn/, 'Eyrie stub does not score roosts'],
 ];
 test('mutation: deliberately broken copies of root-game.js / root-marquise.js make the matching tests fail', () => {
   const real = R; let caught = 0;

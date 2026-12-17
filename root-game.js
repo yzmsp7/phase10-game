@@ -1,7 +1,7 @@
 'use strict';
 // Root 可玩的引擎入口：回合骨架 + 共用持續效果 + 派系回合的登記處。server 之後 require('./root-game')。
 // 它把一切裝進 root.js 的 module 物件（掛鉤 + 包過的 view / autoPlay）並原樣匯出，所以 create / act / leave / autoPlay / view 的介面不變。
-// 侯爵夫人的回合在 root-marquise.js；林地王朝的回合是 4c，檔案底部的 EYRIE_STUB 暫代。
+// 侯爵夫人的回合在 root-marquise.js，林地王朝的在 root-eyrie.js。
 //
 // ---- 回合狀態 ----
 // g.phase = 'birdsong' | 'daylight' | 'evening'；g.active = 回合玩家的座位 index（2 人，每個傍晚後換人，換人時 turnNo 一定遞增）。
@@ -16,7 +16,7 @@
 //   evening:  cobbler → enter → discard → end   全自動，只停在待決定：Cobbler、派系 enter.evening 排的、棄牌到 5 張；end 換下一位
 // 骨架保留的 step 名：bank enter free warren play cobbler discard end。派系自己的 step 用別的名字，由它的 drive 推進。
 //
-// ---- 派系接口（同一個 faction 登記兩次 = 後者覆蓋前者；4c 換掉 stub 就靠這個）----
+// ---- 派系接口（同一個 faction 登記兩次 = 後者覆蓋前者）----
 //   T.turn(faction, {
 //     ts?: (g, p) => ({...})                     回合開始時併進 g.ts 的派系欄位
 //     enter?: { birdsong?, daylight?, evening? }(g, p)   進入該階段（共用的開頭效果之後）時呼叫一次，可以 R.ask 待決定。evening 只做派系自己的（抽牌／得分），棄牌由骨架接著做
@@ -26,10 +26,10 @@
 //   T.act(name, { phase, steps?, faction? }, (g, p, a) => {})   登記自由動作。phase 可為陣列；steps = 允許的 g.ts.step；faction 省略 = 兩派共用，同名動作各派可各登記一個
 //   T.endPhase(g)　T.begin(g, seat)　T.enter(g, phase)　T.idle = 能 end-phase 的 step 集合　T.turns = 登記表
 //   小工具：T.CL T.byId T.enemy T.has T.log T.onMap(g, pid, type) T.clearing(c)（玩家送來的空地編號先過它，不是整數或不存在就丟使用者錯誤）
-// 例（4c 的 root-eyrie.js；root-game.js 只改檔尾那行 T.turn('eyrie', EYRIE_STUB)，EYRIE_STUB 區塊之後可順手刪掉）：
+// 例（一個迷你派系；真的範本看 root-marquise.js / root-eyrie.js。跨回合保留的狀態放玩家物件 p.xxx，不要放 g.ts，g.ts 每回合重建）：
 //   exports.install = (R, T) => {
 //     T.turn('eyrie', {
-//       ts: () => ({ decree: [] }),
+//       ts: () => ({ done: [] }),
 //       enter: { birdsong: (g, p) => { g.ts.step = 'decree-add'; }, daylight: (g, p) => { g.ts.step = 'decree'; }, evening: (g, p) => { /* 7.6.1 得分、7.6.2 抽牌 */ } },
 //       drive: (g, p) => { if (g.ts.step !== 'decree') return false; /* 逐張 R.ask(g, p.id, 'decree-resolve') */ T.endPhase(g); return true; },
 //     });
@@ -218,18 +218,7 @@ R.autoPlay = (g, pid) => {
 
 // ---- 派系回合 ----
 require('./root-marquise').install(R, T);
-
-// 4c 會整個換掉：只有真的規則 7.6（傍晚得棲木分、抽牌）。沒有詔令、不能製作；白天只能用共用持續效果與 end-phase。
-const EYRIE_STUB = {
-  enter: {
-    evening(g, p) {
-      const n = T.onMap(g, p.id, 'roost');
-      R.score(g, p.id, D.eyrieScore(n), '棲木（7.6.1）');
-      R.draw(g, p.id, D.eyrieDraw(n)); // 7.6.2；棄牌骨架會接著做
-    },
-  },
-};
-T.turn('eyrie', EYRIE_STUB); // 4c 只改這一行：require('./root-eyrie').install(R, T);
+require('./root-eyrie').install(R, T);
 
 R.T = T;
 module.exports = R;
