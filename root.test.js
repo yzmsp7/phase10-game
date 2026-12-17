@@ -666,6 +666,7 @@ const randomReply = (g) => { // 只用 view 給的合法選項回覆，順便走
   }
 };
 let CUR = null; // 目前這局，失敗時印出來
+let QUIET = false; // 突變檢查時測試本來就會失敗，不印診斷
 const seen = {}; // 覆蓋率：每種待決定、成功的製作、各種結果各出現幾次
 const hit = (k) => { seen[k] = (seen[k] || 0) + 1; };
 function fuzzGame() {
@@ -709,6 +710,211 @@ test('fuzz: 300 random games keep every invariant after every step (cards, piece
   if (process.env.ROOT_FUZZ_STATS) console.log('fuzz 覆蓋', over, '局結束', JSON.stringify(seen));
 });
 
+// ======== 暗中資訊：旁人分不出「真的在決定」和「誘餌」（1.2.1）========
+// 兩個世界的公開狀態一模一樣，只有 owner 的手牌內容不同（張數相同）。owner 一律放棄（一半用 act、一半用 autoPlay），觀察者照同一份腳本行動；
+// 每一步之後，觀察者能拿到的一切（自己的 view、旁觀者 view、完整 log、棄牌堆、戰鬥、待決定、turnNo / seq / turn / sig）都必須逐字相同。view.deck 本來就只是張數，不需要另外正規化。
+const observable = (g, obs) => ({
+  view: R.view(g, obs), spectator: R.view(g, 'nobody'), log: g.log, discard: g.discard.map((c) => c.id), battle: g.battle, pending: g.pending,
+  counters: { turnNo: g.turnNo, seq: g.seq, turn: g.turn, sig: g.sig, status: g.status, winners: g.winners }, board: g.board,
+  players: g.players.map((p) => ({ vp: p.vp, hand: p.hand.length, persistent: p.persistent.map((c) => c.id), items: p.items })),
+});
+function firstDiff(a, b, p = '$') {
+  if (Object.is(a, b)) return null;
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const d = firstDiff(a[k], b[k], `${p}.${k}`); if (d) return d; }
+    return null;
+  }
+  return `${p}：A=${JSON.stringify(a)}，B=${JSON.stringify(b)}`;
+}
+const fits = (card, suit) => card.suit === suit || card.suit === 'bird';
+const rotate = (a, k) => (a.length ? [...a.slice(k % a.length), ...a.slice(0, k % a.length)] : a);
+// 觀察者的腳本：能打伏擊/反制/醫院就打（play），效果全用、被打時選前面的。cov 回傳每種「owner 被問」的情況（kind:A真假/B真假），讓呼叫端確認真的走過「A 是真問題、B 是誘餌」
+function indistinguishable(gA, gB, observer, owner, { start, ownerAuto = () => false, observerReply = (head, v) => (['ambush', 'foil', 'field-hospital'].includes(head.kind) ? { type: head.kind, card: v.cards[0] ?? null } : head.kind === 'battle-effects' ? { type: head.kind, use: v.options } : { type: 'hits', pieces: v.options.slice(0, v.n) }), label = '' }) {
+  const cov = {};
+  const cmp = (what) => {
+    const a = observable(gA, observer), b = observable(gB, observer);
+    if (JSON.stringify(a) === JSON.stringify(b)) return;
+    throw new Error(`${label}：${what}之後，${observer} 看得出兩個世界不同\n  第一個差異 ${firstDiff(a, b) ?? '（只有鍵的順序不同）'}\n  待決定 A ${JSON.stringify(gA.pending)} / B ${JSON.stringify(gB.pending)}\n  log 尾端 A ${JSON.stringify(gA.log.slice(-3))} / B ${JSON.stringify(gB.log.slice(-3))}`);
+  };
+  start(gA); start(gB); cmp('開戰');
+  for (let i = 0; gA.status === 'play' && gA.pending.length; i++) {
+    assert.ok(i < 60, `${label}：戰鬥沒收斂`);
+    const head = gA.pending[0], v = R.view(gA, head.who).pending;
+    assert.deepEqual([gB.pending[0].who, gB.pending[0].kind], [head.who, head.kind], `${label}：兩邊的第一個待決定不同`);
+    if (head.who === owner) {
+      const dA = R.decoy(gA), dB = R.decoy(gB);
+      assert.equal(R.view(gA, owner).pending.empty === true, dA, 'empty 要和 decoy() 一致'); assert.equal(R.view(gB, owner).pending.empty === true, dB, 'empty 要和 decoy() 一致');
+      cov[`${head.kind}:${dA ? 'decoy' : 'real'}/${dB ? 'decoy' : 'real'}`] = (cov[`${head.kind}:${dA ? 'decoy' : 'real'}/${dB ? 'decoy' : 'real'}`] || 0) + 1;
+      for (const g of [gA, gB]) {
+        if (ownerAuto(i)) R.autoPlay(g, owner);
+        else if (head.kind === 'battle-effects') R.act(g, owner, { type: head.kind, use: [] });
+        else if (head.kind === 'hits') R.act(g, owner, { type: 'hits', pieces: R.view(g, owner).pending.options.slice(0, head.n) });
+        else if (['ambush', 'foil', 'field-hospital'].includes(head.kind)) R.act(g, owner, { type: head.kind, card: null });
+        else throw new Error(`${label}：owner 被問了沒預期的 ${head.kind}`);
+      }
+    } else {
+      const reply = observerReply(head, v, i);
+      R.act(gA, observer, reply); R.act(gB, observer, reply);
+    }
+    cmp(`第 ${i + 1} 步（${head.who === owner ? 'owner' : '觀察者'}回答 ${head.kind}）`);
+  }
+  return cov;
+}
+
+// ---- 手排好的場景 ----
+// 8 號空地是狐狸。伏擊牌 id：45 狐狸、46 兔子、47 老鼠、48 與 49 鳥。其他：2、4、9 是老鼠道具牌（打不出去），11 Anvil 是狐狸牌（醫院可用），5、8、1 是兔子牌
+const HAND = { amb: [48, 2, 4], ambMouse: [47, 2, 4], ambFox: [45, 2, 4], ambBird2: [49, 2, 4], none: [2, 4, 9], card: [11, 2, 4] };
+const handIds = (g, pid) => pl(g, pid).hand.map((c) => c.id).sort((a, b) => a - b);
+function setHand(g, pid, ids) {
+  const p = pl(g, pid); g.deck.push(...p.hand.splice(0)); g.deck.sort((a, b) => a.id - b.id);
+  for (const id of ids) { const i = g.deck.findIndex((c) => c.id === id); assert.ok(i >= 0, `牌堆沒有 ${id}`); p.hand.push(...g.deck.splice(i, 1)); }
+}
+// o: { order, attacker, owner, A, B（owner 的兩手牌）, obs（觀察者的手牌，兩邊相同）, aw, dw, keep, scouting, dice }
+function duel(o, ownerHand) {
+  const obs = o.owner === 'M' ? 'E' : 'M', def = o.attacker === 'M' ? 'E' : 'M';
+  const g = blank(fresh({ order: o.order ?? ['marquise', 'eyrie'] }));
+  if (o.keep !== false) T(g, 1, 'M', 'keep');
+  brawl(g, o.aw ?? 3, o.dw ?? 2, o.attacker, def); dice(g, ...(o.dice ?? [0, 0]));
+  if (o.scouting) perm(g, o.attacker, 'Scouting Party');
+  setHand(g, o.owner, ownerHand); setHand(g, obs, o.obs ?? [5, 8, 1]);
+  return g;
+}
+function runDuel(o, label) { // 兩種放棄方式各跑一次（act / autoPlay），回傳兩次的 cov 加總；順便確認兩個世界真的只差 owner 的手牌
+  const obs = o.owner === 'M' ? 'E' : 'M', def = o.attacker === 'M' ? 'E' : 'M', total = {};
+  for (const auto of [false, true]) {
+    const gA = duel(o, o.A), gB = duel(o, o.B);
+    assert.notDeepEqual(handIds(gA, o.owner), handIds(gB, o.owner), '兩個世界的 owner 手牌要不同'); assert.equal(gA.players.find((p) => p.id === o.owner).hand.length, gB.players.find((p) => p.id === o.owner).hand.length);
+    assert.equal(JSON.stringify(observable(gA, obs)), JSON.stringify(observable(gB, obs)), '開戰前兩邊的公開狀態要一樣');
+    const cov = indistinguishable(gA, gB, obs, o.owner, { start: (g) => R.startBattle(g, o.attacker, 8, def), ownerAuto: () => auto, label: `${label}（${auto ? 'autoPlay' : 'act'} 放棄）` });
+    for (const [k, n] of Object.entries(cov)) total[k] = (total[k] || 0) + n;
+    if (o.after) o.after(gA, gB);
+  }
+  return total;
+}
+const ORDERS = [['marquise', 'eyrie'], ['eyrie', 'marquise']];
+const has2 = (cov, k) => assert.ok(cov[k] > 0, `沒有走到 ${k}：${JSON.stringify(cov)}`);
+
+test('indistinguishable: ambush asked either way, defender with a playable ambush vs without (both factions, both seat orders, also a non-matching ambush)', () => {
+  for (const order of ORDERS) for (const [attacker, owner] of [['M', 'E'], ['E', 'M']]) for (const B of [HAND.none, HAND.ambMouse]) {
+    const cov = runDuel({ order, attacker, owner, A: HAND.amb, B }, `ambush ${owner} 防守 order=${order[0]} B=${B[0]}`);
+    has2(cov, 'ambush:real/decoy');
+  }
+});
+test('indistinguishable: foil asked whenever an ambush was played, attacker with a matching ambush vs without', () => {
+  for (const order of ORDERS) {
+    let cov = runDuel({ order, attacker: 'M', owner: 'M', A: HAND.ambFox, B: HAND.none, obs: [48, 5, 8] }, `foil M 攻擊 order=${order[0]}`); has2(cov, 'foil:real/decoy'); has2(cov, 'field-hospital:real/decoy');
+    cov = runDuel({ order, attacker: 'E', owner: 'E', A: HAND.ambBird2, B: HAND.none, obs: [45, 5, 8] }, `foil E 攻擊 order=${order[0]}`); has2(cov, 'foil:real/decoy');
+    cov = runDuel({ order, attacker: 'E', owner: 'E', A: HAND.ambBird2, B: HAND.ambMouse, obs: [45, 5, 8] }, `foil E 攻擊，B 有打不出的伏擊 order=${order[0]}`); has2(cov, 'foil:real/decoy');
+  }
+});
+test('indistinguishable: field hospital asked while the keep stands, Marquise with a matching card vs without; skipped identically when the keep is gone', () => {
+  for (const order of ORDERS) {
+    let cov = runDuel({ order, attacker: 'E', owner: 'M', A: HAND.card, B: HAND.none, dice: [3, 0] }, `hospital M 防守 order=${order[0]}`); has2(cov, 'field-hospital:real/decoy'); has2(cov, 'ambush:decoy/decoy');
+    cov = runDuel({ order, attacker: 'E', owner: 'M', A: [48, 11, 4], B: HAND.none, dice: [3, 0] }, `hospital + 伏擊 order=${order[0]}`); has2(cov, 'field-hospital:real/decoy'); has2(cov, 'ambush:real/decoy');
+    cov = runDuel({ order, attacker: 'E', owner: 'M', A: HAND.card, B: HAND.none, dice: [3, 0], keep: false }, `沒有要塞 order=${order[0]}`);
+    assert.ok(!Object.keys(cov).some((k) => k.startsWith('field-hospital')), `要塞沒了（公開）就不問醫院：${JSON.stringify(cov)}`);
+  }
+});
+test('indistinguishable: an ambush that wipes the attacker ends the battle identically in both worlds', () => {
+  for (const order of ORDERS) for (const [attacker, A, obs] of [['M', HAND.ambFox, [48, 5, 8]], ['E', HAND.ambBird2, [45, 5, 8]]]) {
+    const cov = runDuel({ order, attacker, owner: attacker, A, B: HAND.none, aw: 2, dw: 2, obs, dice: [3, 3], after: (gA, gB) => { assert.equal(gA.battle, null); assert.equal(gB.battle, null); assert.equal(w(gA, 8, attacker), 0); assert.equal(w(gB, 8, attacker), 0); assert.deepEqual(gA.forceDice, [3, 3], '沒有擲骰'); } }, `伏擊團滅 ${attacker} order=${order[0]}`);
+    has2(cov, 'foil:real/decoy');
+  }
+});
+test('indistinguishable: Scouting Party (public) skips the ambush question identically whether or not the defender holds an ambush', () => {
+  for (const order of ORDERS) for (const [attacker, owner] of [['M', 'E'], ['E', 'M']]) {
+    const cov = runDuel({ order, attacker, owner, A: HAND.amb, B: HAND.none, scouting: true, after: (gA) => { assert.equal(gA.battle, null); assert.deepEqual(gA.pending, []); } }, `Scouting Party ${attacker} 攻擊 order=${order[0]}`);
+    assert.deepEqual(cov, {}, '攻擊方有 Scouting Party：一個決定都不問');
+  }
+});
+// ---- 300 局隨機腳本 ----
+function rehand(base, pid, mode) { // base 的複本，pid 的手牌換成同張數的另一手（從牌堆抽、和舊手牌不重疊；舊牌放回牌堆）。heavy = 盡量抽伏擊牌、free = 不抽伏擊牌
+  const g = JSON.parse(JSON.stringify(base)), p = pl(g, pid), k = p.hand.length, old = p.hand.splice(0), amb = (c) => c.kind === 'ambush';
+  const pool = shuffle([...g.deck]), pref = mode === 'heavy' ? [...pool.filter(amb), ...pool.filter((c) => !amb(c))] : mode === 'free' ? pool.filter((c) => !amb(c)) : pool;
+  p.hand = pref.slice(0, k); const out = new Set(p.hand.map((c) => c.id));
+  g.deck = [...g.deck.filter((c) => !out.has(c.id)), ...old];
+  return g;
+}
+function randomPair() {
+  const g = fresh({ keep: pick(D.CORNERS), leader: pick(Object.keys(D.LEADERS)), order: rnd(2) ? ORDERS[0] : ORDERS[1] }); randomWorld(g);
+  const att = pick(g.players), def = g.players.find((p) => p !== att), spots = CL.filter((c) => w(g, c, att.id) && (w(g, c, def.id) || bt(g, c, def.id).length));
+  if (!spots.length) return null;
+  const c = pick(spots), owner = pick(g.players).id, observer = g.players.find((p) => p.id !== owner).id;
+  if (observer === def.id && rnd(2)) { const i = g.deck.findIndex((x) => x.kind === 'ambush' && (x.suit === 'bird' || x.suit === D.MAP[c].suit)); if (i >= 0) pl(g, observer).hand.push(...g.deck.splice(i, 1)); } // 觀察者當防守方時常有能打的伏擊，才會走到反制
+  g.forceDice = [rnd(4), rnd(4)];
+  if (pl(g, owner).faction === 'marquise' && rnd(3) && !R.keepClearing(g)) T(g, pick(D.CORNERS), 'M', 'keep'); // 醫院要看要塞在不在，讓要塞常常在
+  const [mA, mB] = pick([['heavy', 'free'], ['free', 'heavy'], ['random', 'random'], ['heavy', 'random'], ['random', 'free'], ['heavy', 'heavy']]);
+  const A = rehand(g, owner, mA), B = rehand(g, owner, mB);
+  if (pl(g, owner).faction === 'marquise' && rnd(2)) { // 一邊有可用的醫院牌（和戰鬥空地同花色，或鳥牌）、另一邊整手都不是
+    const fit = (x) => x.kind !== 'ambush' && fits(x, D.MAP[c].suit), swap = (h, want) => { const p = pl(h, owner); for (let i = 0; i < p.hand.length; i++) { if (fit(p.hand[i]) === want) continue; const j = h.deck.findIndex((x) => fit(x) === want); if (j >= 0) { [p.hand[i], h.deck[j]] = [h.deck[j], p.hand[i]]; } } };
+    const [x, y] = rnd(2) ? [A, B] : [B, A]; swap(x, true); swap(y, false);
+  }
+  return { A, B, owner, observer, attacker: att.id, defender: def.id, c, tape: Array.from({ length: 12 }, () => rnd(64)) };
+}
+test('indistinguishable: 300 random scripted battles, a random hand vs a different random hand of the same size, owner always declines, every step compared', () => {
+  const cov = {}; let n = 0;
+  for (let tries = 0; n < 300; tries++) {
+    assert.ok(tries < 3000, '隨機世界幾乎都沒有可打的戰鬥');
+    const x = randomPair(); if (!x) continue;
+    n++;
+    const snap = JSON.stringify(x.A);
+    try {
+      const one = indistinguishable(x.A, x.B, x.observer, x.owner, {
+        start: (g) => R.startBattle(g, x.attacker, x.c, x.defender), ownerAuto: (i) => x.tape[i % 12] & 1,
+        observerReply: (head, v, i) => {
+          const t = x.tape[i % 12];
+          if (['ambush', 'foil', 'field-hospital'].includes(head.kind)) return { type: head.kind, card: t % 4 && v.cards.length ? v.cards[t % v.cards.length] : null };
+          if (head.kind === 'battle-effects') return { type: head.kind, use: v.options.filter((_, j) => (t >> j) & 1) };
+          return { type: 'hits', pieces: rotate(v.options, t).slice(0, v.n) };
+        },
+        label: `隨機第 ${n} 局`,
+      });
+      for (const [k, m] of Object.entries(one)) cov[k] = (cov[k] || 0) + m;
+    } catch (e) { if (!QUIET) console.error('洩漏的隨機世界 A（開戰前）：', snap, `\n  owner=${x.owner} attacker=${x.attacker} 空地=${x.c} 擲骰=${JSON.stringify(x.A.forceDice)}\n  owner 手牌 A=${handIds(x.A, x.owner)} B=${handIds(x.B, x.owner)}`); throw e; }
+  }
+  const mixed = (kind) => Object.entries(cov).filter(([k]) => k.startsWith(`${kind}:`) && /real\/decoy|decoy\/real/.test(k)).reduce((s, [, m]) => s + m, 0);
+  for (const kind of ['ambush', 'foil', 'field-hospital']) assert.ok(mixed(kind) >= 5, `隨機測試沒有足夠覆蓋「一邊真一邊誘餌」的 ${kind}（${mixed(kind)}）：${JSON.stringify(cov)}`);
+  if (process.env.ROOT_FUZZ_STATS) console.log('indistinguishable 覆蓋', JSON.stringify(cov));
+});
+
+// ---- owner 自己：真的問題照舊可以打，誘餌只能放棄 ----
+test('1.2 decoy: the owner of a real decision sees no empty flag and can play it; a decoy is decline-only (playing is the usual user error) for ambush, foil and field hospital', () => {
+  // ambush：真的
+  let g = duel({ attacker: 'M', owner: 'E' }, HAND.amb); R.startBattle(g, 'M', 8, 'E');
+  assert.equal(R.decoy(g), false); assert.deepEqual(R.view(g, 'E').pending, { who: 'E', kind: 'ambush', cards: [48] }); assert.ok(!('empty' in R.view(g, 'E').pending));
+  R.act(g, 'E', { type: 'ambush', card: 48 }); assert.deepEqual(kinds(g), ['foil']); assert.equal(R.decoy(g), true, 'M 沒有反制牌：誘餌'); assert.deepEqual(clearDecoys(g), ['foil', 'field-hospital'], '伏擊打掉貓的戰士、要塞還在：醫院也要問（誘餌）');
+  assert.equal(g.battle, null); assert.ok(g.discard.some((c) => c.id === 48)); assert.equal(w(g, 8, 'M'), 1, '伏擊 2 命中');
+  // ambush：誘餌，手上有牌但打不出（老鼠伏擊 + 老鼠牌）
+  g = duel({ attacker: 'M', owner: 'E' }, HAND.ambMouse); R.startBattle(g, 'M', 8, 'E');
+  assert.equal(R.decoy(g), true); assert.deepEqual(R.view(g, 'E').pending, { who: 'E', kind: 'ambush', cards: [], empty: true }); assert.deepEqual(R.view(g, 'M').pending, { who: 'E', kind: 'ambush' });
+  for (const id of [47, 2, 9999]) { userErr(() => R.act(g, 'E', { type: 'ambush', card: id }), /這張牌現在不能打出/); assert.equal(g.pending.length, 1); assert.equal(g.log.length, 1, '失敗不留痕跡'); }
+  R.act(g, 'E', { type: 'ambush', card: null }); assert.equal(g.battle, null); assert.equal(g.log.some((l) => /放棄|伏擊/.test(l)), false, '放棄不寫 log'); assert.deepEqual(handIds(g, 'E'), [2, 4, 47]);
+  // foil：真的 / 誘餌
+  g = duel({ attacker: 'M', owner: 'M', obs: [48, 5, 8] }, HAND.ambFox); R.startBattle(g, 'M', 8, 'E'); R.act(g, 'E', { type: 'ambush', card: 48 });
+  assert.deepEqual(kinds(g), ['foil']); assert.equal(R.decoy(g), false); assert.deepEqual(R.view(g, 'M').pending, { who: 'M', kind: 'foil', cards: [45] }); R.act(g, 'M', { type: 'foil', card: 45 });
+  assert.equal(w(g, 8, 'M'), 3, '反制成功'); assert.deepEqual(g.discard.map((c) => c.id).sort((a, b) => a - b), [45, 48]);
+  g = duel({ attacker: 'M', owner: 'M', obs: [48, 5, 8] }, HAND.none); R.startBattle(g, 'M', 8, 'E'); R.act(g, 'E', { type: 'ambush', card: 48 });
+  assert.deepEqual(kinds(g), ['foil'], '沒有反制牌也要問'); assert.equal(R.decoy(g), true); assert.deepEqual(R.view(g, 'M').pending, { who: 'M', kind: 'foil', cards: [], empty: true }); assert.deepEqual(R.view(g, 'E').pending, { who: 'M', kind: 'foil' });
+  userErr(() => R.act(g, 'M', { type: 'foil', card: 2 }), /這張牌現在不能打出/); R.act(g, 'M', { type: 'foil', card: null }); assert.equal(w(g, 8, 'M'), 1, '放棄反制：吃 2 命中');
+  // field-hospital：真的 / 誘餌
+  g = duel({ attacker: 'E', owner: 'M', dice: [3, 0] }, HAND.card); R.startBattle(g, 'E', 8, 'M'); R.autoPlay(g, 'M');
+  assert.deepEqual(kinds(g), ['field-hospital']); assert.equal(R.decoy(g), false); assert.deepEqual(R.view(g, 'M').pending, { who: 'M', kind: 'field-hospital', clearing: 8, n: 2, cards: [11] }); R.act(g, 'M', { type: 'field-hospital', card: 11 }); assert.equal(w(g, 1, 'M'), 2);
+  g = duel({ attacker: 'E', owner: 'M', dice: [3, 0] }, HAND.none); R.startBattle(g, 'E', 8, 'M'); R.autoPlay(g, 'M');
+  assert.deepEqual(kinds(g), ['field-hospital']); assert.equal(R.decoy(g), true); userErr(() => R.act(g, 'M', { type: 'field-hospital', card: 2 }), /這張牌現在不能打出/); assert.equal(g.pending.length, 1);
+});
+test('1.2 decoy API: decoy(g) is true only for an empty head decision; autoPlay declines it exactly like act; DECOY_MS is a sane [min, max]', () => {
+  assert.ok(Array.isArray(R.DECOY_MS) && R.DECOY_MS.length === 2 && Number.isInteger(R.DECOY_MS[0]) && Number.isInteger(R.DECOY_MS[1]) && R.DECOY_MS[0] > 0 && R.DECOY_MS[0] < R.DECOY_MS[1] && R.DECOY_MS[1] <= 10000, `DECOY_MS ${R.DECOY_MS}`);
+  const g0 = blank(fresh()); assert.equal(R.decoy(g0), false, '沒有待決定');
+  const mk = () => { const g = duel({ attacker: 'M', owner: 'E' }, HAND.none); R.startBattle(g, 'M', 8, 'E'); return g; };
+  const a = mk(), b = mk(); assert.equal(R.decoy(a), true);
+  R.autoPlay(a, 'E'); R.act(b, 'E', { type: 'ambush', card: null });
+  assert.deepEqual(a.battle, b.battle); assert.deepEqual(a.log, b.log); assert.deepEqual([a.turnNo, a.seq, a.turn], [b.turnNo, b.seq, b.turn]); assert.equal(R.decoy(a), false);
+  const m = duel({ attacker: 'M', owner: 'E' }, HAND.amb); R.startBattle(m, 'M', 8, 'E'); R.autoPlay(m, 'M'); assert.equal(m.pending.length, 1, '不是他的決定：autoPlay 不動作'); assert.equal(R.decoy(m), false, '有牌可打 = 不是誘餌');
+  const e = blank(fresh()); brawl(e, 3, 3); perm(e, 'M', 'Brutal Tactics'); dice(e, 0, 0); R.startBattle(e, 'M', 8, 'E'); clearDecoys(e);
+  assert.deepEqual(kinds(e), ['battle-effects']); assert.equal(R.decoy(e), false, 'battle-effects 看公開資訊，不是誘餌'); assert.ok(!('empty' in R.view(e, 'M').pending));
+  const h = blank(fresh()); brawl(h, 3, 3); R.draw(h, 'M', 7); R.discardDownTo(h, 'M', 5); R.settle(h); assert.deepEqual(kinds(h), ['discard']); assert.equal(R.decoy(h), false); assert.ok(!('empty' in R.view(h, 'M').pending));
+});
+
 // ======== 突變檢查：故意弄壞規則，對應的測試必須失敗 ========
 const SRC = fs.readFileSync(path.join(__dirname, 'root.js'), 'utf8');
 function mutate(from, to) {
@@ -741,6 +947,36 @@ test('mutation: deliberately broken copies of the engine make the matching tests
       assert.ok(failed.length > 0, `突變「${what}」沒有被任何測試抓到`);
     }
   } finally { R = real; }
+});
+
+// 暗中資訊洩漏的突變：把原本的洩漏一個個放回去，指名的 indistinguishable 測試與 300 局隨機測試都必須失敗
+const LEAKS = [
+  ["if (has(byId(g, b.attacker), 'Scouting Party')) return;", "if (has(byId(g, b.attacker), 'Scouting Party') || !ambushCards(g, b.defender, b.clearing).length) return;", /^indistinguishable: ambush/, '防守方沒有可打的伏擊就不問'],
+  ["else { ask(g, b.attacker, 'foil'); b.step = 'foiled'; }", "else if (ambushCards(g, b.attacker, b.clearing).length) { ask(g, b.attacker, 'foil'); b.step = 'foiled'; } else b.step = 'strike';", /^indistinguishable: foil/, '攻擊方沒有反制牌就不問'],
+  ['stale: (g) => !keepClearing(g),', 'stale: (g, pend) => !keepClearing(g) || !hospitalCards(byId(g, pend.who), pend.clearing).length,', /^indistinguishable: field hospital/, '侯爵夫人沒有可用的牌就不問醫院'],
+  ['pending: head ? { who: head.who, kind: head.kind, ...own } : null,', 'pending: head ? { who: head.who, kind: head.kind, ...(decoy(g) ? { empty: true } : {}), ...own } : null,', /^indistinguishable: (ambush|foil|field hospital)/, 'empty 放進公開的那一半'],
+  ['if (!card) return; // 放棄不寫 log', "if (!card) { if (ambushCards(g, p.id, b.clearing).length) log(g, `${p.name} 放棄伏擊`); return; } // 放棄不寫 log", /^indistinguishable: ambush/, '真的放棄才寫 log（誘餌不寫）'],
+  ["if (has(byId(g, b.attacker), 'Scouting Party')) return;", "if (has(byId(g, b.attacker), 'Scouting Party') || !byId(g, b.defender).hand.some((x) => x.kind === 'ambush')) return;", /^indistinguishable: ambush/, '防守方手上完全沒有伏擊牌（任何花色）才不問'],
+];
+test('mutation: each original hidden-information leak, put back, fails a named indistinguishable test AND the 300-battle property test', () => {
+  const real = R;
+  QUIET = true;
+  try {
+    for (const [from, to, re, what] of LEAKS) {
+      assert.deepEqual(runSome(/^indistinguishable/), [], '未突變時 indistinguishable 全部要通過');
+      R = mutate(from, to);
+      const failed = runSome(/^indistinguishable|^1\.2 decoy/);
+      R = real;
+      assert.ok(failed.some((n) => re.test(n)), `突變「${what}」沒有被 ${re} 抓到；失敗的：${JSON.stringify(failed)}`);
+      assert.ok(failed.some((n) => /^indistinguishable: 300 random/.test(n)), `突變「${what}」沒有被 300 局隨機測試抓到；失敗的：${JSON.stringify(failed)}`);
+      if (process.env.ROOT_FUZZ_STATS) console.log(`突變「${what}」被抓到：`, failed.map((n) => n.slice(0, 60)));
+    }
+  } finally { R = real; QUIET = false; }
+});
+test('the core stays pure: no timers, clock or I/O (only crypto dice, ./game and ./root-data are required)', () => {
+  const code = SRC.split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+  assert.ok(!/\b(setTimeout|setInterval|setImmediate|Date|performance|process|fs|console)\b/.test(code), '核心不能碰計時器、時鐘、I/O');
+  assert.deepEqual([...code.matchAll(/require\('([^']+)'\)/g)].map((m) => m[1]).sort(), ['./game', './root-data', 'node:crypto']);
 });
 
 // ---- 執行 ----
