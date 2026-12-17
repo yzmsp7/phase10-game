@@ -776,6 +776,7 @@ function duel(o, ownerHand) {
   if (o.keep !== false) T(g, 1, 'M', 'keep');
   brawl(g, o.aw ?? 3, o.dw ?? 2, o.attacker, def); dice(g, ...(o.dice ?? [0, 0]));
   if (o.scouting) perm(g, o.attacker, 'Scouting Party');
+  o.setup?.(g);
   setHand(g, o.owner, ownerHand); setHand(g, obs, o.obs ?? [5, 8, 1]);
   return g;
 }
@@ -815,10 +816,26 @@ test('indistinguishable: field hospital asked while the keep stands, Marquise wi
     assert.ok(!Object.keys(cov).some((k) => k.startsWith('field-hospital')), `要塞沒了（公開）就不問醫院：${JSON.stringify(cov)}`);
   }
 });
+test('indistinguishable: field hospital queued by Favor of the Foxes (outside battle, two clearings): Marquise with matching cards vs without, queue length and order identical', () => {
+  for (const order of ORDERS) {
+    const mk = (hand) => { const g = blank(fresh({ order })); for (const c of [6, 8, 12]) B(g, c, 'E', 'roost'); T(g, 3, 'M', 'keep'); W(g, 6, 'M', 1); W(g, 8, 'M', 2); setHand(g, 'M', hand); setHand(g, 'E', [5, 8, 1]); give(g, 'E', 'Favor of the Foxes'); return g; };
+    const fav = (g) => pl(g, 'E').hand.find((c) => c.name === 'Favor of the Foxes').id, gA = mk([11, 12, 4]), gB = mk([2, 4, 9]);
+    assert.equal(gA.players.find((p) => p.id === 'M').hand.length, gB.players.find((p) => p.id === 'M').hand.length);
+    const cov = indistinguishable(gA, gB, 'E', 'M', { start: (g) => { R.craft(g, 'E', fav(g), [6, 8, 12]); R.settle(g); assert.deepEqual(kinds(g), ['field-hospital', 'field-hospital']); }, label: `Favor 醫院 order=${order[0]}` });
+    assert.deepEqual(cov, { 'field-hospital:real/decoy': 2 }, '兩題都問，A 有牌（真）、B 沒牌（誘餌）');
+  }
+});
 test('indistinguishable: an ambush that wipes the attacker ends the battle identically in both worlds', () => {
   for (const order of ORDERS) for (const [attacker, A, obs] of [['M', HAND.ambFox, [48, 5, 8]], ['E', HAND.ambBird2, [45, 5, 8]]]) {
     const cov = runDuel({ order, attacker, owner: attacker, A, B: HAND.none, aw: 2, dw: 2, obs, dice: [3, 3], after: (gA, gB) => { assert.equal(gA.battle, null); assert.equal(gB.battle, null); assert.equal(w(gA, 8, attacker), 0); assert.equal(w(gB, 8, attacker), 0); assert.deepEqual(gA.forceDice, [3, 3], '沒有擲骰'); } }, `伏擊團滅 ${attacker} order=${order[0]}`);
     has2(cov, 'foil:real/decoy');
+  }
+});
+test('indistinguishable: battle-effects and hits depend only on public state, so they are asked identically whatever the hands are (no decoy flag either)', () => {
+  for (const order of ORDERS) {
+    const cov = runDuel({ order, attacker: 'E', owner: 'M', A: HAND.card, B: HAND.none, aw: 2, dw: 1, dice: [3, 0], setup: (g) => { B(g, 8, 'M', 'sawmill'); T(g, 8, 'M', 'wood'); perm(g, 'M', 'Armorers'); } }, `public kinds order=${order[0]}`);
+    assert.ok(cov['battle-effects:real/real'] > 0 && cov['hits:real/real'] > 0, `沒有走到 battle-effects 與 hits：${JSON.stringify(cov)}`);
+    assert.ok(!Object.keys(cov).some((k) => /^(battle-effects|hits):.*decoy/.test(k)), '公開資訊決定的問題不會是誘餌');
   }
 });
 test('indistinguishable: Scouting Party (public) skips the ambush question identically whether or not the defender holds an ambush', () => {
