@@ -9,7 +9,8 @@
 // 例：R.ACT.march = (g, p, a) => R.move(g, p.id, a.from, a.to, a.n);
 //     R.PENDING['decree-resolve'] = { respond(g, pend, p, a) { /* 驗證 */ }, auto: (g, pend, p) => ({ type: 'decree-resolve', ... }), view: (g, pend, p) => ({ options: [...] }) };
 //     R.DRIVERS.push((g) => { if (g.phase !== 'birdsong' || g.step) return false; /* 自動做鳥鳴 */ g.phase = 'daylight'; return true; });
-//     R.FACTIONS.eyrie.init = (g, p) => { p.decree = []; };   R.PRIVATE.push('supporters');
+//     const init = R.FACTIONS.eyrie.init; R.FACTIONS.eyrie.init = (g, p) => { init(g, p); p.decree = []; };   // init 已經用來設 leader，包起來不要蓋掉
+//     R.PRIVATE.push('supporters');
 // 約定：g.turn 是座位 index（server.js 用 g.players[g.turn].id）；g.active 是回合玩家的座位 index；pending[0] 是唯一能被回答的決定；棋子供應量由 board 現算，不存。
 // ponytail: 製作點用「空地 + 序號」計次，被打掉後同空地重蓋的新建築仍算「已用過」（正版是新棋子可再啟動）。要精確就給每棟建築 id。
 // ponytail: 暗中資訊：防守方有可打的伏擊牌、侯爵夫人有可用的野戰醫院牌時才會產生 pending，旁人看得到「正在決定」。要完全隱藏就得每場戰鬥都問、靠計時器假裝，先不做。
