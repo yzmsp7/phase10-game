@@ -16,7 +16,8 @@
 // 暗中資訊（1.2.1 手牌只有張數是公開的）：伏擊、反制、野戰醫院「每次都問」，要不要問只看公開資訊（攻擊方有沒有 Scouting Party、有沒有真的打出伏擊、要塞還在不在、有沒有侯爵夫人戰士被移除），不看手牌。
 //   沒有可打的牌時，這題是「誘餌」：pending 的公開部分仍只有 { who, kind }（含 inBattle），empty: true 只出現在本人那份 view。放棄不寫 log、不動任何狀態，所以旁人在 view / log / 棄牌堆 / seq / turnNo 上分不出誘餌和真問題。
 //   給 server 計時用的 API：decoy(g) = 目前的第一個待決定是誘餌；DECOY_MS = [最短, 最長] 毫秒（預設 900..4500，貼近真人思考時間，可改）。
-//   server 遇到 decoy(g) 不要立刻代答，也不要讓真人秒按放棄：等 DECOY_MS 之間的隨機延遲再呼叫 autoPlay(g, pid)，auto 對誘餌的回覆就是放棄。核心不含計時器、Date、I/O，延遲由 server 抽。
+//   server 遇到 decoy(g)：等 DECOY_MS 之間的隨機延遲再呼叫 autoPlay(g, pid)，auto 對誘餌的回覆就是放棄。真人也一樣：真人秒按放棄就洩漏了「他手上沒牌」，所以 PENDING[kind].empty 有定義的種類（可能是誘餌的種類），不論這次是真是假，owner 的任何回覆都要等到同一個隨機時間點才處理。
+//   核心不含計時器、Date、I/O，延遲由 server 抽。decoy(g) 的結果不能放進給別人的廣播（只有本人那份 view 有 empty）。
 //   之後的單元新增「是否出現取決於手牌」的 PENDING 時，也要每次都問、用 stale 只看公開資訊、用 empty 標誘餌，不然會重新洩漏。
 const { randomInt } = require('node:crypto');
 const { err, shuffle } = require('./game');
