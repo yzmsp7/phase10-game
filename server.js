@@ -11,9 +11,10 @@ const C = require('./cats');
 const M = require('./manila');
 const MA = require('./magical');
 const NJ = require('./ninja');
+const RT = require('./root-game');
 
 const TURN_SEC = 60; // 每回合預設秒數；建房時可改（10–600），手機切去 LINE 回訊息再回來要來得及，所以下限不能太短
-const KINDS = { phase10: { eng: G, min: 2, max: 6 }, fuji: { eng: F, min: 3, max: 8 }, cats: { eng: C, min: 3, max: 6 }, manila: { eng: M, min: 3, max: 5 }, magical: { eng: MA, min: 2, max: 6 }, ninja: { eng: NJ, min: 4, max: 11 } }; // 遊戲種類：規則引擎（同一組介面 create/act/leave/autoPlay/view）與人數；新增遊戲在這裡加一行
+const KINDS = { phase10: { eng: G, min: 2, max: 6 }, fuji: { eng: F, min: 3, max: 8 }, cats: { eng: C, min: 3, max: 6 }, manila: { eng: M, min: 3, max: 5 }, magical: { eng: MA, min: 2, max: 6 }, ninja: { eng: NJ, min: 4, max: 11 }, root: { eng: RT, min: 2, max: 2 } }; // 遊戲種類：規則引擎（同一組介面 create/act/leave/autoPlay/view）與人數；新增遊戲在這裡加一行
 const K = (room) => KINDS[room.kind];
 const EMOJI = ['😮', '😡', '😂', '👏', '😭', '😎', '🙏', '😴']; // 白名單；index.html 有同一份，改的時候兩邊一起改
 const RULES = ['catchUp', 'first', 'rv', 'sh', 'xn', 'xc']; // 建房時可開的特殊規則（見 game.js），全部預設關 = 標準 Phase 10；index.html 有同一份鍵名，test.js 會比對
@@ -70,6 +71,14 @@ function addPlayer(room, name) {
   return p;
 }
 
+// Root 伏擊/反制/野戰醫院「一律問」：真人若秒回 = 沒牌，所以這幾種題目不論真假，答覆都等到 DECOY_MS 內同一組隨機時間點才處理（root.js 檔頭有說明）。
+// 其他種類的待決定、其他遊戲都不受影響。
+const maskable = (room) => {
+  const g = room.game, head = g?.status === 'play' && K(room).eng.PENDING && g.pending?.[0];
+  return !!head && typeof K(room).eng.PENDING[head.kind]?.empty === 'function' && head;
+};
+const maskDelay = (room) => { const [lo, hi] = K(room).eng.DECOY_MS; return lo + randomInt(hi - lo + 1); };
+
 const online = (room, id) => room.players.some((p) => p.id === id && p.bot) || (room.clients.get(id)?.size ?? 0) > 0;
 const isBot = (room, id) => room.players.some((p) => p.id === id && p.bot);
 
@@ -77,7 +86,7 @@ function snapshot(room, pid) {
   return {
     code: room.code, kind: room.kind, pub: !!room.pub, min: K(room).min, max: K(room).max, me: pid, host: room.host, settings: room.settings,
     turnLeft: room.dl && Math.max(0, room.dl.at - Date.now()), // 剩餘毫秒（不傳絕對時間，免得被手機時鐘誤差影響）
-    players: room.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, online: online(room, p.id) })),
+    players: room.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, online: online(room, p.id), ...(room.kind === 'root' ? { faction: p.faction ?? null } : {}) })),
     rx: room.rx, // 最近 5 筆表情；seq 遞增，前端只播自己沒看過的
     game: room.game ? K(room).eng.view(room.game, pid) : null,
   };
@@ -134,6 +143,21 @@ function watch(room) {
 
   if (g.status !== 'play') { room.dl = null; return; }
   const no = g.turnNo, cur = g.players[g.turn].id;
+  const mk = maskable(room);
+  if (mk) { // 遮蔽題：到點才處理。真人答了就在 room.held 裡存著，到點一起執行；沒答就代打（放棄/auto）
+    room.dl = null;
+    if (room.held?.no !== no) room.held = { no, at: Date.now() + maskDelay(room), action: null };
+    room.botTimer = setTimeout(() => {
+      if (room.game !== g || g.status !== 'play' || g.turnNo !== no) return;
+      const h = room.held; room.held = null;
+      try {
+        if (h?.action) K(room).eng.act(g, cur, h.action); else K(room).eng.autoPlay(g, cur);
+      } catch (e) { if (!e.user) console.error(e); try { K(room).eng.autoPlay(g, cur); } catch {} } // 答覆在等待期間失效：退回代打，不卡住
+      broadcast(room);
+    }, Math.max(0, room.held.at - Date.now()));
+    room.botTimer.unref();
+    return;
+  }
   // 轉折卡可連抽。保留翻牌和閱讀時間，避免電腦的下一次擲骰蓋掉卡片。
   const twistMs = room.kind === 'magical' ? g.twistAnimMs || 0 : 0;
 
@@ -288,14 +312,31 @@ const actions = {
     const a = room.players;
     for (let i = a.length - 1; i > 0; i--) { const j = randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
   },
+  faction(room, p, b) { // Root：等待室每人選派系，null = 隨機；兩人不能選同一個
+    if (room.kind !== 'root') G.err('這個遊戲沒有派系可選');
+    if (room.game) G.err('遊戲進行中不能換派系');
+    const f = b.faction ?? null;
+    if (f !== null && !Object.hasOwn(RT.FACTIONS, f)) G.err('未知的派系');
+    if (f !== null && room.players.some((x) => x !== p && x.faction === f)) G.err('這個派系已經有人選了');
+    p.faction = f;
+  },
   start(room, p) {
     if (room.host !== p.id) G.err('只有房主可以開始');
     if (room.game) G.err('遊戲已經開始');
     if (room.players.length < K(room).min) G.err(`至少要 ${K(room).min} 人才能開始`);
-    room.game = K(room).eng.create(room.players, room.settings);
+    room.game = K(room).eng.create(room.players, room.settings); // Root 的 create 會讀 players[i].faction（沒選 = 隨機）
   },
   act(room, p, b) {
     if (!room.game) G.err('遊戲還沒開始');
+    const mk = maskable(room);
+    if (mk && mk.who === p.id) { // 遮蔽題：先檢查是不是在回答這一題，再存起來等計時器；不立刻改狀態，也不立刻廣播
+      const a = b.action ?? {};
+      if (a.type !== mk.kind) G.err('現在要先回應待決定的事');
+      if (room.held?.no === room.game.turnNo && room.held.action) G.err('你已經回答了，等一下');
+      room.held ??= { no: room.game.turnNo, at: Date.now() + maskDelay(room), action: null };
+      room.held.action = a;
+      return;
+    }
     K(room).eng.act(room.game, p.id, b.action ?? {});
   },
   react(room, p, b) { // 表情：不是遊戲規則，只是暫時事件，不進 game、不存檔
