@@ -174,6 +174,7 @@ T.act('royal-claim', { phase: 'birdsong' }, (g, p) => { // 丟棄它，每統治
 });
 T.act('tax-collector', { phase: 'daylight' }, (g, p, a) => { // 從地圖上移除自己的 1 個戰士，抽 1 張
   need(p, 'Tax Collector'); first(g, 'taxCollector');
+  if (!D.MAP[a.clearing]) err('空地不存在');
   if (!wAt(g, a.clearing, p.id)) err('那個空地沒有你的戰士');
   const w = g.board[a.clearing].warriors;
   if (!--w[p.id]) delete w[p.id];
@@ -215,6 +216,8 @@ R.autoPlay = (g, pid) => {
 };
 
 // ---- 派系回合 ----
+require('./root-marquise').install(R, T);
+
 // 4c 會整個換掉：只有真的規則 7.6（傍晚得棲木分、抽牌）。沒有詔令、不能製作；白天只能用共用持續效果與 end-phase。
 const EYRIE_STUB = {
   enter: {
