@@ -24,7 +24,8 @@
 //     auto?: (g, p) => bool                      超時代打：沒有待決定又輪到他時先問這個，做了事就回傳 true；沒回傳 true 就用 end-phase，被拒絕就強制進下一階段（保證計時器推得動）
 //   })
 //   T.act(name, { phase, steps?, faction? }, (g, p, a) => {})   登記自由動作。phase 可為陣列；steps = 允許的 g.ts.step；faction 省略 = 兩派共用，同名動作各派可各登記一個
-//   T.endPhase(g)　T.begin(g, seat)　T.enter(g, phase)　T.idle = 能 end-phase 的 step 集合　T.turns = 登記表　T.CL T.byId T.enemy T.has T.log T.onMap = 小工具
+//   T.endPhase(g)　T.begin(g, seat)　T.enter(g, phase)　T.idle = 能 end-phase 的 step 集合　T.turns = 登記表
+//   小工具：T.CL T.byId T.enemy T.has T.log T.onMap(g, pid, type) T.clearing(c)（玩家送來的空地編號先過它，不是整數或不存在就丟使用者錯誤）
 // 例（4c 的 root-eyrie.js；root-game.js 只改檔尾那行 T.turn('eyrie', EYRIE_STUB)，EYRIE_STUB 區塊之後可順手刪掉）：
 //   exports.install = (R, T) => {
 //     T.turn('eyrie', {
@@ -53,10 +54,11 @@ const has = (p, name) => p.persistent.some((c) => c.name === name);
 const log = (g, m) => { g.log.push(m); if (g.log.length > 50) g.log.shift(); };
 const onMap = (g, pid, type) => R.FACTIONS[byId(g, pid).faction].total[type] - R.supply(g, pid, type);
 const wAt = (g, c, pid) => g.board[c].warriors[pid] || 0;
+const clearing = (c) => (Number.isInteger(c) && D.MAP[c] ? c : err('空地不存在')); // 玩家送來的空地編號一律先過這關：MAP['length'] 也是真值，核心的 !MAP[c] 擋不住
 
 // ---- 登記處 ----
 const TURNS = {}, HANDLERS = {};
-const T = { CL, byId, enemy, has, log, onMap, turns: TURNS, idle: new Set(['free', 'play', 'craft', 'actions']) }; // idle = 「在等玩家」的 step，只有這些 step 能 end-phase；派系自己的等人 step 要加進來
+const T = { CL, byId, enemy, has, log, onMap, clearing, turns: TURNS, idle: new Set(['free', 'play', 'craft', 'actions']) }; // idle = 「在等玩家」的 step，只有這些 step 能 end-phase；派系自己的等人 step 要加進來
 T.turn = (faction, def) => { TURNS[faction] = def; };
 T.act = (name, { phase, steps, faction = '*' }, fn) => {
   (HANDLERS[name] ??= {})[faction] = { phase, steps, fn };
@@ -140,13 +142,13 @@ R.PENDING['command-warren'] = { // Command Warren：白天開始時免費發動�
   auto: () => ({ type: 'command-warren', clearing: null }),
   respond(g, pend, p, a) {
     if (a.clearing == null) return;
-    R.startBattle(g, p.id, a.clearing, a.target ?? enemy(g, p.id).id); // 此時這題還在佇列頭，startBattle 裡的 settle 不會推進；act 把它移掉後才開打
+    R.startBattle(g, p.id, clearing(a.clearing), a.target ?? enemy(g, p.id).id); // 此時這題還在佇列頭，startBattle 裡的 settle 不會推進；act 把它移掉後才開打
   },
 };
 R.PENDING.cobbler = { // Cobbler：傍晚開始時免費移動一次
   view: (g, pend, p) => ({ moves: moves(g, p) }),
   auto: () => ({ type: 'cobbler', from: null }),
-  respond(g, pend, p, a) { if (a.from != null) R.move(g, p.id, a.from, a.to, a.n); },
+  respond(g, pend, p, a) { if (a.from != null) R.move(g, p.id, clearing(a.from), clearing(a.to), a.n); },
 };
 
 // ---- 共用的自由動作（每回合一次的旗標在 g.ts.once）----
@@ -174,8 +176,7 @@ T.act('royal-claim', { phase: 'birdsong' }, (g, p) => { // 丟棄它，每統治
 });
 T.act('tax-collector', { phase: 'daylight' }, (g, p, a) => { // 從地圖上移除自己的 1 個戰士，抽 1 張
   need(p, 'Tax Collector'); first(g, 'taxCollector');
-  if (!D.MAP[a.clearing]) err('空地不存在');
-  if (!wAt(g, a.clearing, p.id)) err('那個空地沒有你的戰士');
+  if (!wAt(g, clearing(a.clearing), p.id)) err('那個空地沒有你的戰士');
   const w = g.board[a.clearing].warriors;
   if (!--w[p.id]) delete w[p.id];
   g.ts.once.taxCollector = true;

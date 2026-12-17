@@ -8,7 +8,11 @@ const { randomInt } = require('node:crypto');
 const D = require('./root-data');
 const { shuffle } = require('./game');
 
-let R = require('./root-game'); // 突變檢查時會暫時換成被改壞的副本
+// 骨架測試用自己的 Eyrie 回合（跟 EYRIE_STUB 同樣的行為，寫在這裡）：4c 換掉真的 Eyrie 後，這個檔案只需要刪掉 'stub:' 那一個測試
+const testEyrie = (R) => ({ enter: { evening(g, p) { const n = R.T.onMap(g, p.id, 'roost'); R.score(g, p.id, D.eyrieScore(n), 'test'); R.draw(g, p.id, D.eyrieDraw(n)); } } });
+const REGISTERED = new Map(); // 每份 root-game 副本登記的真 Eyrie 回合（'stub:' 測試與突變檢查要用）
+const useTestEyrie = (M) => { REGISTERED.set(M, M.T.turns.eyrie); M.T.turn('eyrie', testEyrie(M)); return M; };
+let R = useTestEyrie(require('./root-game')); // 突變檢查時會暫時換成被改壞的副本
 const CL = Array.from({ length: 12 }, (_, i) => i + 1);
 const MAPADJ = Object.fromEntries(CL.map((c) => [c, D.MAP[c].adj]));
 
@@ -516,7 +520,7 @@ test('scripted: setup via autoPlay, then a full Marquise turn (wood, craft, buil
   act(g, 'M', { type: 'setup-keep', clearing: 1 }); R.autoPlay(g, 'M'); act(g, 'E', { type: 'setup-leader', leader: 'builder' });
   assert.deepEqual([bt(g, 1, 'M', 'sawmill'), bt(g, 5, 'M', 'workshop'), bt(g, 5, 'M', 'recruiter')], [1, 1, 1], 'autoPlay 的起始建築：鋸木廠在要塞 1，工坊與招募所在 5');
   assert.equal(g.phase, 'daylight'); assert.equal(wood(g, 1), 1, '鳥鳴自動放 1 個木頭'); assert.equal(g.active, 0); assert.equal(pl(g, 'M').hand.length, 3);
-  const m = pl(g, 'M'); g.deck.push(...m.hand.splice(0)); const visit = give(g, 'M', 'A Visit to Friends'); // 手牌換成確定的一張：兔子花色的道具，5 號是兔子空地
+  const m = pl(g, 'M'), e0 = pl(g, 'E'); g.deck.push(...m.hand.splice(0), ...e0.hand.splice(0)); g.deck.sort((x, y) => x.id - y.id); const visit = give(g, 'M', 'A Visit to Friends'); // 手牌換成確定的一張：兔子花色的道具，5 號是兔子空地
   act(g, 'M', { type: 'craft', card: visit.id, clearings: [5] });
   assert.deepEqual(m.items, ['boot']); assert.equal(m.vp, 1); assert.equal(m.hand.length, 0); assert.equal(g.ts.actionsLeft, 3);
   act(g, 'M', { type: 'build', building: 'sawmill', clearing: 9, wood: { 1: 1 } }); // 第 2 棟鋸木廠：花費 1，從相鄰且統治的 1 號拿；得 1 分；9 號有 M 的 1 個戰士
@@ -531,6 +535,285 @@ test('scripted: setup via autoPlay, then a full Marquise turn (wood, craft, buil
   end(g, 'E');
   assert.equal(g.active, 0); assert.equal(e.hand.length, eHand + 1); assert.equal(e.vp, 0); assert.equal(m.vp, 2);
   assert.equal(g.phase, 'daylight'); assert.deepEqual([wood(g, 1), wood(g, 9)], [1, 1], '第二回合鳥鳴：兩間鋸木廠各放 1 個'); assert.equal(g.ts.actionsLeft, 3); assert.equal(g.ts.step, 'craft');
+});
+
+// ======== 邊界：玩家送來的垃圾資料 ========
+test('boundary: junk clearing ids, cards and payloads are user errors that change nothing (never a TypeError)', () => {
+  const g = day((x) => { W(x, 7, 'M', 3); B(x, 8, 'M', 'sawmill'); B(x, 2, 'M', 'workshop'); perm(x, 'M', 'Tax Collector'); give(x, 'M', 'Anvil'); });
+  const junk = ['length', '8', 1.5, null, undefined, 0, 13, -1, {}, [8]];
+  for (const c of junk) {
+    for (const a of [{ type: 'battle', clearing: c }, { type: 'march', from: c, to: 3, n: 1 }, { type: 'march', from: 7, to: c, n: 1 }, { type: 'build', building: 'sawmill', clearing: c, wood: {} }, { type: 'overwork', card: pl(g, 'M').hand[0].id, clearing: c }, { type: 'tax-collector', clearing: c }, { type: 'craft', card: pl(g, 'M').hand[0].id, clearings: [c] }]) refuse(g, 'M', a, /./);
+  }
+  for (const a of [{ type: 'march', from: 7, to: 3, n: 'x' }, { type: 'march', from: 7, to: 3 }, { type: 'build', clearing: 8 }, { type: 'build', building: 'sawmill', clearing: 8, wood: null }, { type: 'craft', card: 'x', clearings: 'y' }, { type: 'overwork' }, { type: 'spend-bird' }, { type: '__proto__' }, { type: 'constructor' }, {}, null]) refuse(g, 'M', a, /./);
+  assert.equal(g.ts.actionsLeft, 3);
+  const h = blank(fresh()); perm(h, 'M', 'Cobbler'); W(h, 8, 'M', 2); start(h); end(h);
+  for (const c of junk.filter((x) => x != null)) refuse(h, 'M', { type: 'cobbler', from: c, to: 4, n: 1 }, /./); // from: null / undefined 是放棄
+});
+
+// ======== 骨架：autoPlay、turnNo、leave ========
+test('1.5 every successful free action bumps turnNo (the server timer restarts per action); a refused one does not', () => {
+  const g = day((x) => { W(x, 7, 'M', 3); });
+  const a = g.turnNo; refuse(g, 'M', { type: 'march', from: 7, to: 11, n: 1 }, /相鄰/); assert.equal(g.turnNo, a);
+  act(g, 'M', { type: 'march', from: 7, to: 3, n: 1 }); assert.ok(g.turnNo > a);
+  const b = g.turnNo; act(g, 'M', { type: 'march', from: 3, to: 6, n: 1 }); assert.ok(g.turnNo > b);
+});
+test('autoPlay: answers its own pending, otherwise ends the active player\'s phase; other players, finished games and foreign pendings are no-ops; it never throws', () => {
+  let g = day((x) => { W(x, 7, 'M', 3); });
+  const before = snap(g); R.autoPlay(g, 'E'); assert.equal(snap(g), before, '不是他的回合：什麼都不做');
+  R.autoPlay(g, 'M'); assert.equal(g.active, 1); assert.equal(g.phase, 'daylight', '白天直接結束，傍晚自己跑完');
+  g = blank(fresh()); perm(g, 'M', 'Royal Claim'); W(g, 5, 'M', 1); start(g); assert.equal(g.phase, 'birdsong'); R.autoPlay(g, 'M'); assert.equal(g.phase, 'daylight'); assert.equal(pl(g, 'M').vp, 0, '不領 Royal Claim（放棄選用效果）');
+  g = blank(fresh()); W(g, 8, 'M', 2); W(g, 8, 'E', 1); give(g, 'E', 'Ambush', 'fox'); start(g); act(g, 'M', { type: 'battle', clearing: 8 });
+  const mid = snap(g); R.autoPlay(g, 'M'); assert.equal(snap(g), mid, '待決定是 E 的：M 的 autoPlay 不動'); R.autoPlay(g, 'E'); assert.equal(g.battle, null);
+  R.autoPlay(g, 'nobody'); g.status = 'over'; R.autoPlay(g, 'M'); R.autoPlay(g, 'E');
+  g = R.create([PS.marquise, PS.eyrie]); const s0 = snap(g); R.autoPlay(g, 'E'); assert.equal(snap(g), s0, '開局設定中輪不到他');
+});
+test('autoPlay alone can run a whole game from create() forward: setup, then turn after turn for both seats, without an exception', () => {
+  for (const order of [['marquise', 'eyrie'], ['eyrie', 'marquise']]) {
+    const g = R.create(order.map((f) => PS[f])); let turns = 0, ts0 = null;
+    for (let i = 0; i < 400 && g.status === 'play'; i++) {
+      R.autoPlay(g, g.players[g.turn].id);
+      if (g.ts && g.ts !== ts0) { ts0 = g.ts; turns++; }
+      assert.ok(g.players[g.turn]);
+    }
+    assert.ok(turns > 100, `autoPlay 只走了 ${turns} 個回合`); assert.equal(g.status, 'play');
+    assert.ok(g.players.every((p) => p.hand.length <= 5 + 3), '手牌上限有在運作');
+  }
+});
+test('1.5 leave: the active player quitting does not throw or loop; the game stays readable', () => {
+  const g = day(); assert.equal(R.leave(g, 'M'), 1); R.settle(g); assert.ok(R.view(g, 'E')); R.autoPlay(g, 'M'); R.autoPlay(g, 'E');
+});
+
+// ======== Eyrie stub（4c 會刪掉這一段）與 plug-in 契約 ========
+test('stub: eyrie turn is a placeholder until 4c', () => { // 4c：整個刪掉這個測試（與 root-game.js 的 EYRIE_STUB 區塊）
+  R.T.turn('eyrie', REGISTERED.get(R));
+  try { stubBody(); } finally { R.T.turn('eyrie', testEyrie(R)); }
+});
+function stubBody() {
+  const g = blank(fresh({ order: ['eyrie', 'marquise'] })); B(g, 2, 'E', 'roost'); B(g, 5, 'E', 'roost'); B(g, 9, 'E', 'roost'); W(g, 2, 'E', 3); start(g); // 3 個棲木：+2 分、抽 2 張
+  assert.equal(g.phase, 'daylight'); assert.equal(g.ts.step, 'play'); assert.equal(g.ts.actionsLeft, undefined, 'stub 沒有派系欄位');
+  for (const a of [{ type: 'march', from: 2, to: 5, n: 1 }, { type: 'recruit' }, { type: 'battle', clearing: 2 }, { type: 'build', building: 'roost', clearing: 6 }, { type: 'craft', card: 0, clearings: [] }, { type: 'spend-bird', card: 0 }, { type: 'overwork', card: 0, clearing: 2 }]) refuse(g, 'E', a, /不能做這個動作/);
+  perm(g, 'E', 'Stand and Deliver!'); // 共用持續效果在 stub 的白天仍可用的（Codebreakers）
+  perm(g, 'E', 'Codebreakers'); give(g, 'M', 'Anvil'); act(g, 'E', { type: 'codebreakers' }); assert.equal(R.view(g, 'E').peek.cards.length, 1);
+  end(g, 'E');
+  assert.equal(pl(g, 'E').vp, D.eyrieScore(3)); assert.equal(pl(g, 'E').hand.length, D.eyrieDraw(3)); assert.equal(g.active, 1); assert.equal(g.ts.actionsLeft, 3);
+  for (let n = 0; n <= 7; n++) { const h = blank(fresh({ order: ['eyrie', 'marquise'] })); for (let i = 0; i < n; i++) B(h, CL[i], 'E', 'roost'); start(h); end(h, 'E'); assert.equal(pl(h, 'E').vp, D.eyrieScore(n), `${n} 個棲木的得分`); assert.equal(pl(h, 'E').hand.length, Math.min(5, D.eyrieDraw(n)), `${n} 個棲木的抽牌（上限 5）`); }
+  const d = blank(fresh({ order: ['eyrie', 'marquise'] })); R.draw(d, 'E', 5); start(d); end(d, 'E'); assert.deepEqual(kinds(d), ['discard'], 'stub 的傍晚也要棄到 5 張'); R.autoPlay(d, 'E'); assert.equal(d.active, 1);
+}
+test('plug-in: unit 4c replaces the Eyrie stub through T.turn / T.act / T.idle with no edit to the skeleton or the Marquise module, and a whole turn plays on', () => {
+  const real = R; R = loadFresh({}); // 全新的一份引擎（登記不會漏到別的測試），而且裝的是真的 EYRIE_STUB
+  const T = R.T, stub = T.turns.eyrie, log = []; let resolved = 0;
+  try {
+    T.turn('eyrie', { // 一個迷你的「詔令」：鳥鳴加牌 → 白天按 decree-go 逐張決議 → 傍晚抽 2 張
+      ts: () => ({ decree: [] }),
+      enter: {
+        birdsong(g) { log.push('birdsong'); g.ts.step = 'decree-add'; },
+        daylight(g) { log.push('daylight'); g.ts.step = 'decree'; },
+        evening(g, p) { log.push('evening'); R.draw(g, p.id, 2); },
+      },
+      drive(g, p) {
+        if (g.ts.step === 'resolving') { R.ask(g, p.id, 'decree-resolve'); g.ts.step = 'resolved'; return true; }
+        if (g.ts.step === 'resolved') { T.endPhase(g); return true; }
+        return false;
+      },
+    });
+    T.idle.add('decree');
+    T.act('decree-add', { phase: 'birdsong', steps: ['decree-add'], faction: 'eyrie' }, (g, p, a) => { g.ts.decree.push(a.card); g.ts.step = 'free'; });
+    T.act('decree-go', { phase: 'daylight', steps: ['decree'], faction: 'eyrie' }, (g) => { g.ts.step = 'resolving'; });
+    T.act('craft', { phase: 'daylight', steps: ['decree'], faction: 'eyrie' }, (g, p, a) => R.craft(g, p.id, a.card, a.clearings)); // 同名動作：侯爵夫人的 craft 照舊，Eyrie 用自己登記的
+    R.PENDING['decree-resolve'] = { respond() { resolved++; }, auto: () => ({ type: 'decree-resolve' }) };
+    const g = blank(fresh({ order: ['eyrie', 'marquise'] })); log.length = 0; start(g); // fresh() 已經用新登記開過第一個回合，記錄清掉重來
+    assert.equal(g.phase, 'birdsong'); assert.equal(g.ts.step, 'decree-add'); assert.deepEqual(g.ts.decree, []);
+    refuse(g, 'E', { type: 'end-phase' }, /不能結束這個階段/); refuse(g, 'E', { type: 'decree-go' }, /現在不是白天|現在不能這樣做/); refuse(g, 'M', { type: 'decree-add', card: 1 }, /還沒輪到/);
+    act(g, 'E', { type: 'decree-add', card: 7 }); assert.deepEqual(g.ts.decree, [7]); assert.equal(g.phase, 'daylight', '骨架的 free 步驟：沒有選用效果就進白天');
+    assert.equal(g.ts.step, 'decree'); refuse(g, 'E', { type: 'decree-add', card: 7 }, /現在不是鳥鳴/);
+    B(g, 7, 'E', 'roost'); const tea = give(g, 'E', 'Root Tea', 'mouse'); act(g, 'E', { type: 'craft', card: tea.id, clearings: [7] }); assert.deepEqual(pl(g, 'E').items, ['tea'], '同名的 craft 登記給 Eyrie（7 號是老鼠）');
+    act(g, 'E', { type: 'decree-go' }); assert.deepEqual(kinds(g), ['decree-resolve']); assert.equal(g.turn, 0); act(g, 'E', { type: 'decree-resolve' });
+    assert.equal(resolved, 1); assert.equal(g.active, 1, '傍晚自己跑完，換侯爵夫人');
+    assert.equal(pl(g, 'E').hand.length, 2); assert.deepEqual(log, ['birdsong', 'daylight', 'evening']); assert.equal(g.ts.actionsLeft, 3, '換成侯爵夫人的回合');
+    end(g); assert.equal(g.active, 0); assert.equal(g.ts.step, 'decree-add', '下一個 Eyrie 回合重建 ts');
+    const hand = pl(g, 'E').hand.length; R.autoPlay(g, 'E'); assert.equal(g.phase, 'daylight', 'end-phase 被拒絕時，autoPlay 硬推進下一階段，計時器推得動'); assert.equal(pl(g, 'E').hand.length, hand);
+    act(g, 'E', { type: 'decree-go' }); R.autoPlay(g, 'E'); assert.equal(g.pending.length, 0); assert.equal(g.active, 1);
+    assert.equal(T.turns.eyrie === stub, false); assert.ok(T.turns.marquise, '侯爵夫人的登記沒被動到');
+    T.turn('eyrie', stub); // 4c 的契約：登記一行，換回去也一行
+    const back = blank(fresh({ order: ['eyrie', 'marquise'] })); start(back); assert.equal(back.ts.step, 'play', '換回原本的登記');
+  } finally { R = real; }
+});
+
+// ======== 隨機模擬 ========
+const rnd = (n) => randomInt(n);
+const pick = (a) => a[rnd(a.length)];
+const sample = (a, k) => shuffle([...a]).slice(0, k);
+function invariants(g) {
+  const cards = [...g.deck, ...g.discard, ...g.players.flatMap((p) => [...p.hand, ...p.persistent])].map((c) => c.id).sort((a, b) => a - b);
+  assert.deepEqual(cards, Array.from({ length: 50 }, (_, i) => i), '每張牌恰在一處');
+  const tot = {};
+  for (const c of CL) {
+    const cell = g.board[c];
+    for (const [pid, n] of Object.entries(cell.warriors)) { assert.ok(Number.isInteger(n) && n > 0, `空地 ${c} ${pid} 戰士 ${n}`); tot[pid + ':warrior'] = (tot[pid + ':warrior'] || 0) + n; }
+    assert.ok(cell.buildings.length <= D.openSlots(c), `空地 ${c} 建築 ${cell.buildings.length} > 格位 ${D.openSlots(c)}`);
+    for (const x of [...cell.buildings, ...cell.tokens]) tot[x.pid + ':' + x.type] = (tot[x.pid + ':' + x.type] || 0) + 1;
+  }
+  for (const p of g.players) {
+    const total = { marquise: { warrior: 25, sawmill: 6, workshop: 6, recruiter: 6, wood: 8, keep: 1 }, eyrie: { warrior: 20, roost: 7 } }[p.faction];
+    for (const [k, n] of Object.entries(tot)) if (k.startsWith(p.id + ':')) assert.ok(n <= (total[k.slice(p.id.length + 1)] ?? 0), `${k} 超過供應 ${n}`);
+    assert.ok(Number.isInteger(p.vp) && p.vp >= 0, `vp ${p.vp}`);
+    assert.equal(new Set(p.persistent.map((c) => c.name)).size, p.persistent.length, '持續效果不重複');
+    if (p.peek) assert.equal(g.players[g.active], p, 'peek 只存在回合玩家身上');
+  }
+  const items = Object.fromEntries(Object.keys(D.ITEM_SUPPLY).map((k) => [k, g.itemSupply[k] + g.players.flatMap((p) => p.items).filter((x) => x === k).length]));
+  assert.deepEqual(items, D.ITEM_SUPPLY, '道具供應 + 已製作 = 12');
+  assert.ok(Number.isInteger(g.turn) && g.turn >= 0 && g.turn < g.players.length, `turn ${g.turn}`);
+  if (g.status === 'play') {
+    assert.equal(g.turn, g.pending.length ? g.players.findIndex((p) => p.id === g.pending[0].who) : g.active);
+    assert.ok(g.ts, 'g.ts 在遊戲進行中一定存在'); assert.ok(['birdsong', 'daylight', 'evening'].includes(g.phase), `phase ${g.phase}`); assert.equal(g.ts.seat, g.active);
+    if (g.players[g.active].faction === 'marquise') { assert.ok(g.ts.actionsLeft >= 0, `actionsLeft ${g.ts.actionsLeft}`); assert.ok(g.ts.marchLeft === 0 || g.ts.marchLeft === 1); }
+  }
+  if (g.battle) assert.ok(g.pending.length, '戰鬥進行中一定有人在等決定');
+  if (g.status === 'over') assert.deepEqual([g.pending.length, g.battle], [0, null]);
+  assert.ok(g.log.length <= 50);
+}
+const seen = {}; // 覆蓋率
+const hit = (k) => { seen[k] = (seen[k] || 0) + 1; };
+const myW = (g, p) => CL.filter((c) => w(g, c, p.id));
+function randomAction(g, p) { // 看盤面造一個「多半合法」的動作；不合法的由 act 丟使用者錯誤
+  const m = p.faction === 'marquise', hand = p.hand, card = hand.length ? pick(hand) : { id: -1, cost: [] };
+  const ws = myW(g, p), at = (type) => CL.filter((c) => g.board[c].buildings.some((b) => b.pid === p.id && b.type === type));
+  const kind = pick(['march', 'march', 'battle', 'recruit', 'build', 'build', 'build', 'overwork', 'craft', 'craft', 'bird', 'tax-collector', 'codebreakers', 'stand-and-deliver', 'royal-claim', 'end-phase', 'end-phase']);
+  switch (kind) {
+    case 'march': { const from = ws.length ? pick(ws) : pick(CL); return { type: 'march', from, to: pick(MAPADJ[from]), n: 1 + rnd(Math.max(1, w(g, from, p.id))) }; }
+    case 'battle': return { type: 'battle', clearing: ws.length ? pick(ws) : pick(CL) };
+    case 'recruit': return { type: 'recruit' };
+    case 'build': {
+      const building = pick(['sawmill', 'workshop', 'recruiter']), ruled = CL.filter((c) => R.ruler(g, c) === p.id), clearing = ruled.length && rnd(8) ? pick(ruled) : pick(CL);
+      const cost = D.MARQUISE.costs[Math.min(5, CL.reduce((n, c) => n + g.board[c].buildings.filter((b) => b.pid === p.id && b.type === building).length, 0))], wood = {};
+      for (const c of shuffle([clearing, ...CL])) { const have = g.board[c].tokens.filter((t) => t.pid === p.id && t.type === 'wood').length, need = cost - Object.values(wood).reduce((a, b) => a + b, 0); if (need > 0 && have) wood[c] = Math.min(have, need); }
+      return { type: 'build', building, clearing, wood };
+    }
+    case 'overwork': { const sm = at('sawmill'); return { type: 'overwork', card: card.id, clearing: sm.length ? pick(sm) : pick(CL) }; }
+    case 'craft': { const wk = at(m ? 'workshop' : 'roost'); return { type: 'craft', card: card.id, clearings: card.cost.map((s) => { const ok = wk.filter((c) => s === 'wild' || D.MAP[c].suit === s); return ok.length ? pick(ok) : pick(CL); }) }; }
+    case 'bird': return { type: 'spend-bird', card: (hand.find((c) => c.suit === 'bird') ?? card).id };
+    case 'tax-collector': return { type: 'tax-collector', clearing: ws.length ? pick(ws) : pick(CL) };
+    default: return { type: kind };
+  }
+}
+function randomReply(g) { // 只用 view 給的選項回覆
+  const head = g.pending[0], v = R.view(g, head.who).pending, p = pl(g, head.who);
+  switch (head.kind) {
+    case 'ambush': case 'foil': case 'field-hospital': return { type: head.kind, card: rnd(2) ? pick(v.cards) : null };
+    case 'battle-effects': return { type: head.kind, use: sample(v.options, rnd(v.options.length + 1)) };
+    case 'hits': return { type: 'hits', pieces: sample(v.options, v.n) };
+    case 'discard': return { type: 'discard', cards: sample(p.hand.map((c) => c.id), v.n) };
+    case 'place-wood': return { type: head.kind, clearings: sample(v.clearings, v.n) };
+    case 'burrow-bank': return { type: head.kind, use: rnd(2) === 0 };
+    case 'command-warren': return { type: head.kind, clearing: v.clearings.length && rnd(3) ? pick(v.clearings) : null };
+    case 'cobbler': { if (!v.moves.length || !rnd(3)) return { type: head.kind, from: null }; const m = pick(v.moves); return { type: head.kind, from: m.from, to: m.to, n: 1 + rnd(m.max) }; }
+    default: throw new Error(`沒處理 ${head.kind}`);
+  }
+}
+const GIFTS = ['Better Burrow Bank', 'Command Warren', 'Cobbler', 'Stand and Deliver!', 'Royal Claim', 'Tax Collector', 'Codebreakers', 'Scouting Party', 'Armorers', 'Sappers', 'Brutal Tactics'];
+let CUR = null; // 目前這局，失敗時印出來
+function fuzzGame() {
+  const g = fresh({ keep: pick(D.CORNERS), leader: pick(Object.keys(D.LEADERS)), order: rnd(2) ? ['marquise', 'eyrie'] : ['eyrie', 'marquise'] });
+  CUR = g;
+  for (const p of g.players) for (const name of sample(GIFTS, rnd(4))) { const i = g.deck.findIndex((c) => c.name === name); if (i >= 0 && !p.persistent.some((c) => c.name === name)) p.persistent.push(...g.deck.splice(i, 1)); } // 讓各種持續效果都有機會被用到
+  if (rnd(3) === 0) for (let i = 3 + rnd(4); i > 0; i--) { const c = pick(CL); if (R.canPlace(g, 'M', c, 'wood')) R.place(g, 'M', c, 'wood'); } // 木頭不夠放的情況
+  if (rnd(3) === 0) pl(g, 'M').vp = 20 + rnd(9); // 讓一部分的局真的打到 30 分
+  R.settle(g); invariants(g);
+  let turns = 0, ts0 = null;
+  for (let step = 0; g.status === 'play' && turns <= 120; step++) {
+    assert.ok(step < 6000, '模擬沒有收斂');
+    if (g.ts !== ts0) { ts0 = g.ts; turns++; if (turns > 120) break; }
+    const head = g.pending[0], who = head ? head.who : g.players[g.active].id, p = pl(g, who);
+    if (head) {
+      hit('pending:' + head.kind);
+      if (rnd(6) === 0) { R.autoPlay(g, who); hit('autoPlay'); } else { const a = randomReply(g); R.act(g, who, a); }
+    } else if (rnd(25) === 0) { R.autoPlay(g, who); hit('autoPlay'); } else {
+      const a = randomAction(g, p), before = rnd(3) === 0 ? snap(g) : null;
+      try { R.act(g, who, a); hit(a.type); } catch (e) { if (!e.user) throw e; hit('refused'); if (before) assert.equal(snap(g), before, `被拒絕的動作動到狀態 ${JSON.stringify(a)}`); }
+    }
+    invariants(g);
+    if (g.battle) hit('battle');
+    for (const q of g.players) if (q.peek) { // 隱私：對手的 view 不能有 peek
+      const ov = R.view(g, g.players.find((x) => x !== q).id); assert.ok(!('peek' in ov) && !JSON.stringify(ov).includes('"peek"'), 'peek 洩漏給對手'); hit('peek');
+    }
+    if (step % 7 === 0) for (const q of g.players) { const v = R.view(g, q.id); JSON.stringify(v); assert.ok(v.players.every((x) => !('hand' in x) && !('peek' in x)), 'players 公開欄位含手牌或 peek'); }
+  }
+  return g;
+}
+test('fuzz: 200 random two-player games keep every invariant after every step (cards, pieces, slots, items, turn, ts, wood, privacy)', () => {
+  let over = 0, t0 = Date.now();
+  for (let i = 0; i < 200; i++) {
+    try { if (fuzzGame().status === 'over') over++; } catch (e) { console.error('FUZZ 失敗的狀態：', JSON.stringify(CUR)); throw e; }
+  }
+  assert.ok(over > 0, '模擬中至少有一局打到 30 分結束');
+  for (const k of ['march', 'build', 'recruit', 'craft', 'battle', 'overwork', 'spend-bird', 'tax-collector', 'codebreakers', 'stand-and-deliver', 'royal-claim', 'end-phase', 'refused', 'autoPlay', 'peek', 'pending:field-hospital', 'pending:discard', 'pending:place-wood', 'pending:burrow-bank', 'pending:command-warren', 'pending:cobbler', 'pending:ambush']) assert.ok(seen[k] > 0, `模擬沒有覆蓋 ${k}：${JSON.stringify(seen)}`);
+  // 核心的 hits / foil 是罕見路徑（要防守方戰士不夠、剩下的棋子又有不同種類），root.test.js 的核心模擬刻意覆蓋；這裡只計數、不要求，免得隨機抽中才過
+  if (process.env.ROOT_FUZZ_STATS) console.log('fuzz 覆蓋', over, '局結束', Date.now() - t0, 'ms', JSON.stringify(seen));
+});
+
+// ======== 突變檢查：故意弄壞 root-marquise.js / root-game.js，對應的測試必須失敗 ========
+// 每個突變都載入一份全新的 root.js + 被改過的檔案，不會污染正在跑的那一份
+function loadFresh(patches) {
+  const cache = {};
+  const load = (file, deps) => {
+    let src = fs.readFileSync(path.join(__dirname, file), 'utf8');
+    for (const [from, to] of patches[file] ?? []) { assert.equal(src.split(from).length - 1, 1, `突變來源要剛好出現一次：${from}`); src = src.replace(from, to); }
+    const f = path.join(__dirname, file.replace('.js', '.mutant.js')), m = new Module(f, module);
+    m.filename = f; m.paths = Module._nodeModulePaths(__dirname);
+    const req = m.require.bind(m);
+    m.require = (id) => deps[id] ?? (id === './root-marquise' ? (cache.marquise ??= load('root-marquise.js', deps)) : req(id));
+    m._compile(src, f);
+    return m.exports;
+  };
+  const root = load('root.js', {});
+  return load('root-game.js', { './root': root });
+}
+const Module = require('node:module');
+const MUTANTS = [
+  ['root-marquise.js', 'M.costs[onMap], a.wood', 'M.costs[onMap + 1], a.wood', /^6\.5\.4 build: cost = costs|^6\.5\.4 build: the cost is in the right column/, 'build reads the wrong cost column'],
+  ['root-marquise.js', 'M.points[type][onMap]', 'M.points[type][onMap - 1]', /^6\.5\.4 build: cost = costs/, 'build scores from the wrong VP column'],
+  ['root-marquise.js', "const n = Math.min(at.length, R.supply(g, p.id, 'warrior'));", 'const n = at.length;', /^6\.5\.3 \/ 2\.5 recruit is limited/, 'recruit ignores the warrior supply'],
+  ['root-marquise.js', 'if (g.ts.recruited) err(', 'if (false) err(', /^6\.5\.3 recruit: one warrior/, 'recruit can be taken twice a turn'],
+  ['root-marquise.js', 'if (!comp.has(x)) err(', 'if (false) err(', /^6\.5\.4 II build: wood may come/, 'wood from clearings that are not connected through ruled ones'],
+  ['root-marquise.js', 'g.ts.actionsLeft += M.birdBonus;', 'g.ts.actionsLeft += 0;', /^6\.5 bird cards/, 'bird extra action ignored'],
+  ['root-marquise.js', "if (g.ts.step !== 'craft') err('製作要在行動之前');", '', /^4\.1 \/ 6\.5 craft: any number/, 'craft allowed after actions'],
+  ['root-marquise.js', "D.marquiseDraw(T.onMap(g, p.id, 'recruiter'))", '1', /^6\.6 evening draw/, 'evening draw without the recruiter bonus'],
+  ['root-marquise.js', 'g.ts.actionsLeft--; g.ts.marchLeft = 0;', 'g.ts.actionsLeft--;', /^6\.5\.2 march: taking any other action forfeits/, 'march second move not forfeited'],
+  ['root-marquise.js', "if (R.ruler(g, c) !== p.id) err('你必須統治這個空地才能建造');", '', /^6\.5\.4 I-II build: you must rule/, 'build without ruling the clearing'],
+  ['root-marquise.js', 'if (!fits(card, MAP[c].suit)) err(', 'if (false) err(', /^6\.5\.5 overwork/, 'overwork accepts any card suit'],
+  ['root-marquise.js', 'for (let i = 0; i < n; i++) tokens.splice(', 'for (let i = 0; i < 0; i++) tokens.splice(', /^6\.5\.4 wood is real tokens|^6\.5\.4 build: cost = costs/, 'build does not remove the paid wood'],
+  ['root-marquise.js', 'if (g.ts.actionsLeft < 1) err(', 'if (false) err(', /^6\.5 three actions/, 'actions are not limited'],
+  ['root-marquise.js', 'if (mills.length <= room) for', 'if (true) for', /^6\.4 birdsong: wood supply is 8/, 'wood ignores the supply cap'],
+  ['root-game.js', 'once: {}, ...TURNS', 'once: g.ts?.once ?? {}, ...TURNS', /^1\.5 g\.ts is rebuilt/, 'once-flags are not reset between turns'],
+  ['root-game.js', "if (has(p, 'Cobbler') && moves(g, p).length) R.ask(g, p.id, 'cobbler');", '', /^Cobbler/, 'Cobbler skipped'],
+  ['root-game.js', "R.PRIVATE.push('peek');", '', /^Codebreakers/, 'peek is a public player field'],
+  ['root-game.js', 'if (me?.peek) v.peek = structuredClone(me.peek);', 'const o = g.players.find((q) => q.peek); if (o) v.peek = structuredClone(o.peek);', /^Codebreakers/, 'peek leaks to the opponent in view()'],
+  ['root-game.js', "R.score(g, e.id, 1, 'Stand and Deliver!');", '', /^Stand and Deliver!/, 'Stand and Deliver! gives the enemy no point'],
+  ['root-game.js', 'R.draw(g, p.id, 1); R.draw(g, enemy(g, p.id).id, 1);', 'R.draw(g, p.id, 1);', /^Better Burrow Bank/, 'Better Burrow Bank: the enemy does not draw'],
+  ['root-game.js', "if (p.faction === 'marquise') R.ask(g, p.id, 'field-hospital'", "if (false) R.ask(g, p.id, 'field-hospital'", /^Tax Collector/, 'Tax Collector never triggers Field Hospitals'],
+  ['root-game.js', 'CL.filter((c) => R.ruler(g, c) === p.id).length', 'CL.filter((c) => R.ruler(g, c) === p.id).length * 2', /^Royal Claim/, 'Royal Claim scores double'],
+  ['root-game.js', 'g.ts.step = \'end\'; R.discardDownTo(g, p.id, D.HAND_LIMIT);', "g.ts.step = 'end';", /^6\.6 evening: more than 5/, 'hand limit not enforced'],
+  ['root-game.js', 'if (freeLeft(g, p)) return false; T.endPhase(g); return true;', 'return false;', /^1\.5 birdsong runs straight/, 'birdsong never auto-advances'],
+  ['root-game.js', '    h.fn(g, p, a);\n    g.turnNo++;', '    h.fn(g, p, a);', /^1\.5 every successful free action bumps turnNo/, 'free actions do not restart the timer'],
+  ['root-game.js', "if (!phases.includes(g.phase)) err(", 'if (false) err(', /^1\.5 wrong phase and wrong player/, 'phase gate removed'],
+  ['root-game.js', "delete g.players[g.active].peek;", '', /^Codebreakers/, 'peek survives the end of the turn'],
+  ['root-game.js', "R.score(g, p.id, D.eyrieScore(n), '棲木（7.6.1）');", '', /^stub: eyrie turn/, 'Eyrie stub does not score roosts'],
+];
+test('mutation: deliberately broken copies of root-game.js / root-marquise.js make the matching tests fail', () => {
+  const real = R; let caught = 0;
+  try {
+    for (const [file, from, to, re, what] of MUTANTS) {
+      assert.deepEqual(runSome(re), [], `未突變時 ${what} 的測試必須通過`);
+      assert.ok(tests.some(([n]) => re.test(n)), `沒有測試命中 ${re}`);
+      R = useTestEyrie(loadFresh({ [file]: [[from, to]] }));
+      const failed = runSome(re);
+      R = real;
+      assert.ok(failed.length > 0, `突變「${what}」沒有被任何測試抓到`);
+      caught++;
+    }
+  } finally { R = real; }
+  assert.equal(caught, MUTANTS.length);
+  if (process.env.ROOT_FUZZ_STATS) console.log(`突變 ${MUTANTS.length} 個，抓到 ${caught} 個`);
 });
 
 // ---- 執行 ----

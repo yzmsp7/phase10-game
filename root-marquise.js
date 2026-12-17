@@ -9,7 +9,6 @@ const { MAP, MARQUISE: M } = D;
 const TYPES = ['sawmill', 'workshop', 'recruiter'];
 const NAME = { sawmill: '鋸木廠', workshop: '工坊', recruiter: '招募所' };
 const fits = (card, suit) => card.suit === suit || card.suit === 'bird'; // 2.1.1 鳥牌是萬用花色（伏擊牌也算花色，2.1.5）
-const cl = (c) => (Number.isInteger(c) && MAP[c] ? c : err('空地不存在'));
 
 function install(R, T) {
   const { CL } = T;
@@ -69,12 +68,13 @@ function install(R, T) {
   });
 
   // ---- 6.5.1 戰鬥 ----
-  T.act('battle', day, (g, p, a) => spend(g, () => R.startBattle(g, p.id, a.clearing, a.target ?? T.enemy(g, p.id).id)));
+  T.act('battle', day, (g, p, a) => spend(g, () => R.startBattle(g, p.id, T.clearing(a.clearing), a.target ?? T.enemy(g, p.id).id)));
 
   // ---- 6.5.2 行軍：最多兩次移動。第一次扣 1 個行動並留下一次免費的；做別的行動或結束白天就作廢 ----
   T.act('march', day, (g, p, a) => {
-    if (g.ts.marchLeft > 0) { R.move(g, p.id, a.from, a.to, a.n); g.ts.marchLeft = 0; return; }
-    spend(g, () => R.move(g, p.id, a.from, a.to, a.n));
+    const from = T.clearing(a.from), to = T.clearing(a.to);
+    if (g.ts.marchLeft > 0) { R.move(g, p.id, from, to, a.n); g.ts.marchLeft = 0; return; }
+    spend(g, () => R.move(g, p.id, from, to, a.n));
     g.ts.marchLeft = 1;
   });
 
@@ -111,7 +111,7 @@ function install(R, T) {
     return use;
   }
   T.act('build', day, (g, p, a) => spend(g, () => {
-    const type = a.building, c = cl(a.clearing); // 欄位叫 building：act 的 a.type 已經是動作名稱
+    const type = a.building, c = T.clearing(a.clearing); // 欄位叫 building：act 的 a.type 已經是動作名稱
     if (!TYPES.includes(type)) err('請選擇鋸木廠、工坊或招募所');
     const onMap = T.onMap(g, p.id, type);
     if (onMap >= M.supply[type]) err(`${NAME[type]}已經全部蓋在地圖上了`);
@@ -128,7 +128,7 @@ function install(R, T) {
 
   // ---- 6.5.5 加班：花一張同花色的牌，在那裡的鋸木廠放 1 個木頭 ----
   T.act('overwork', day, (g, p, a) => spend(g, () => {
-    const c = cl(a.clearing), card = inHand(p, a.card);
+    const c = T.clearing(a.clearing), card = inHand(p, a.card);
     if (!fits(card, MAP[c].suit)) err('要花一張和這個空地同花色的牌（鳥牌通用）');
     if (!count(g, p.id, c, 'sawmill')) err('這個空地沒有你的鋸木廠');
     if (!R.canPlace(g, p.id, c, 'wood')) err('供應區沒有木頭了');
