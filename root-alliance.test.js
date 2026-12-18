@@ -137,6 +137,10 @@ test('8.4.2 II.a Martial Law: one more matching supporter if ANOTHER player has 
   g = spreadWith((x) => W(x, 8, 'A', 6), 1); act(g, 'A', { type: 'spread', clearing: 8 }); assert.equal(A(g).supporters.length, 0, '自己的戰士不算');
   g = birdsong((x) => { sym(x, 1, 5, 2); W(x, 6, 'M', 3); sup(x, 'fox', 'fox', 'fox'); }); act(g, 'A', { type: 'spread', clearing: 6 }); assert.equal(A(g).supporters.length, 0, '第 4 個標記原價 2 張，戒嚴 +1 = 3 張，全花掉'); assert.equal(A(g).vp, 1);
 });
+test('2.1.5 an ambush card on the supporters stack is spent for its suit like any other card (a bird ambush matches any suit)', () => {
+  const g = birdsong((x) => { sym(x, 8); A(x).supporters.push(take(x, (c) => c.kind === 'ambush' && c.suit === 'bird'), take(x, (c) => c.kind === 'ambush' && c.suit === 'fox')); });
+  act(g, 'A', { type: 'revolt', clearing: 8 }); assert.equal(A(g).supporters.length, 0); assert.deepEqual(bases(g), [8]);
+});
 test('8.2.3 supporters are spent for their suit; a bird counts for any suit (2.1.1); a card of another suit never does; explicit card ids are validated; plain suit cards are spent before birds', () => {
   let g = birdsong((x) => { sym(x, 1); sup(x, 'mouse', 'mouse'); }); refuse(g, 'A', { type: 'spread', clearing: 5 }, /支持者不夠/);
   g = birdsong((x) => { sym(x, 1); sup(x, 'bird', 'bunny'); }); act(g, 'A', { type: 'spread', clearing: 5 }); assert.deepEqual(supSuits(g), ['bird'], '同花色先花，鳥牌留著');
@@ -355,7 +359,9 @@ test('8.2.6 outrage on REMOVING a sympathy token in battle: the player who remov
   assert.deepEqual(asked(g), { who: 'M', kind: 'outrage', clearing: 8 }); assert.equal(pl(g, 'M').vp, 1); assert.deepEqual(tokens(g), []); act(g, 'M', { type: 'outrage', card: pl(g, 'M').hand[0].id }); assert.equal(A(g).supporters.length, 1);
   g = blank(fresh()); sym(g, 8); W(g, 8, 'A', 3); W(g, 8, 'M', 3); dice(g, 3, 3); R.startBattle(g, 'M', 8, 'A'); clearDecoys(g); assert.deepEqual(kinds(g), [], '只死戰士：沒有憤怒');
   g = blank(fresh()); base(g, 8); W(g, 8, 'M', 3); dice(g, 0, 0); R.startBattle(g, 'M', 8, 'A'); clearDecoys(g); assert.deepEqual(kinds(g), [], '拆基地不是憤怒（只有同情標記與進入同情空地）');
-  g = blank(fresh()); sym(g, 8); W(g, 8, 'A', 1); W(g, 8, 'E', 3); dice(g, 0, 0); R.startBattle(g, 'A', 8, 'E'); clearDecoys(g); assert.deepEqual(kinds(g), [], '聯盟自己攻擊：不會移除自己的標記');
+  g = blank(fresh()); sym(g, 8); W(g, 8, 'A', 1); W(g, 8, 'E', 3); give(g, 'E', 'fox'); dice(g, 3, 3); R.startBattle(g, 'A', 8, 'E'); clearDecoys(g); // 擲 3、3：防守方（低骰 3）也打得出 3 個命中，先移除聯盟的戰士，再移除同情標記
+  assert.deepEqual(asked(g), { who: 'E', kind: 'outrage', clearing: 8 }, '聯盟當攻擊方：防守方的反擊打掉了同情標記，被問的是動手的防守方'); assert.deepEqual(tokens(g), []); assert.equal(pl(g, 'E').vp, 1);
+  g = blank(fresh()); sym(g, 8); W(g, 8, 'A', 1); W(g, 8, 'E', 3); dice(g, 0, 0); R.startBattle(g, 'A', 8, 'E'); clearDecoys(g); assert.deepEqual(kinds(g), [], '沒有人被打掉任何東西：沒有憤怒');
 });
 test('8.2.6 outrage never triggers on the Alliance\'s OWN moves (nor for a move into a clearing without a token, nor a placement, nor a move OUT of one), and not for the Alliance player itself on its own recruit', () => {
   let g = blank(fresh()); sym(g, 8); W(g, 7, 'A', 3); R.move(g, 'A', 7, 8, 2); assert.deepEqual(kinds(g), [], '聯盟自己移進自己的同情空地');
@@ -411,6 +417,19 @@ const SCRIPTS = {
   move: { start: (g) => { start(g, 1); act(g, 'M', { type: 'march', from: 7, to: 8, n: 1 }); } },
   battle: { setup: (g) => { W(g, 8, 'M', 3); W(g, 7, 'M', 0); delete g.board[7].warriors.M; dice(g, 0, 0); }, start: (g) => { start(g, 1); act(g, 'M', { type: 'battle', clearing: 8, target: 'A' }); clearDecoysOf(g, 'M'); } },
 };
+test('1.2.1 / 8.2.6 indistinguishable AFTER the answer too: two different single matching cards, or picking card 1 vs card 2 of two, look identical to the third player and a spectator (log, discard, deck size, counters); only the Alliance sees which card it got', () => {
+  const stripA = (o) => { const c = structuredClone(o); delete c.view.supporters; delete c.spectator.supporters; return c; };
+  const make = (names) => { const g = blank(fresh(['A', 'M', 'E'])); sym(g, 8); W(g, 7, 'M', 3); for (const n of names) named(g, 'M', n); give(g, 'E', 'mouse', 'mouse'); give(g, 'A', 'bunny', 'fox'); return g; };
+  const play = (g, pick) => { start(g, 1); act(g, 'M', { type: 'march', from: 7, to: 8, n: 1 }); const c = R.view(g, 'M').pending.cards; act(g, 'M', { type: 'outrage', card: c.length > 1 ? c[pick] : c[0] }); return g; };
+  const one = play(make(['Anvil', 'Smuggler\'s Trail', 'Mouse-in-a-Sack']), 0), one2 = play(make(['Foxfolk Steel', 'Smuggler\'s Trail', 'Mouse-in-a-Sack']), 0);
+  const ids = (g) => R.view(g, 'M').pending, two0 = make(['Anvil', 'Gently Used Knapsack', 'Mouse-in-a-Sack']);
+  const a = play(two0, 0), b = play(make(['Anvil', 'Gently Used Knapsack', 'Mouse-in-a-Sack']), 1);
+  for (const [x, y, what] of [[one, one2, '兩張不同的單張相符牌'], [a, b, '兩張相符牌選第一張或第二張']]) {
+    for (const obs of ['E', 'nobody']) { const d = firstDiff(observable(x, obs), observable(y, obs)); assert.equal(d, null, `${what}：${obs} 看得出不同 ${d}`); }
+    assert.notDeepEqual(R.view(x, 'A').supporters.map((c) => c.id), R.view(y, 'A').supporters.map((c) => c.id), `${what}：聯盟自己看得到收到哪一張`);
+    assert.equal(firstDiff(stripA(observable(x, 'A')), stripA(observable(y, 'A'))), null, `${what}：聯盟除了那張牌以外也看不出不同`);
+  }
+});
 test('1.2.1 / 8.2.6 indistinguishable: an outraged player with 0, 1, 2 matching cards or only a bird gets the SAME question (kind, queue, view, log, discard, counters) for the Alliance, the third player and a spectator, on move-in and on token removal', () => {
   const worlds = ['none', 'one', 'many', 'bird'];
   for (const [sname, script] of Object.entries(SCRIPTS)) {
