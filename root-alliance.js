@@ -1,6 +1,6 @@
 'use strict';
 // 林地聯盟的回合（規則書 8.2 到 8.6）。install(R, T)：R = root.js 的 module 物件，T = root-game.js 回合骨架的工具與登記處。
-// 狀態：p.supporters（支持者堆，8.2.3，私有）、p.officers（軍官箱裡的戰士數，公開）、p.shown（最近一次被憤怒展示的手牌，私有）。基地、同情標記、戰士都在地圖上（board）；
+// 狀態：p.supporters（支持者堆，8.2.3，私有）、p.officers（軍官箱裡的戰士數，公開）、p.shown（最近幾次被憤怒展示給他的手牌，私有）。基地、同情標記、戰士都在地圖上（board）；
 //   基地箱 = 還沒蓋到地圖上的花色（基地花色 = 它所在空地的花色）；軍官不在地圖也不在供應區（root.js 的 FACTIONS.alliance.held 把它從供應區扣掉）。
 // 每回合進度在 g.ts（公開）：鳥鳴 'revolt'（8.4.1，可重複）→ 第一次擴散同情後變 'spread'（8.4.2，之後不能再起義，照 8.4「依序兩步」字面）；白天 'play'（8.5 任意順序）；
 //   傍晚 'ops'（8.6.1 軍事行動）→ 骨架的 'discard'。g.ts.ops = 這回合已做幾個軍事行動，上限是「現在」的軍官數。
@@ -14,6 +14,7 @@ const D = require('./root-data');
 const { err } = require('./game');
 const { MAP, ALLIANCE: A } = D;
 
+const SHOWN_KEEP = 5;
 const fits = (card, suit) => card.suit === suit || card.suit === 'bird'; // 2.1.1 鳥牌是萬用花色（支持者與憤怒的牌都用這個）
 
 function install(R, T) {
@@ -204,7 +205,7 @@ function install(R, T) {
 
   // ---- 8.2.6 憤怒 ----
   const outrageCards = (p, c) => p.hand.filter((x) => fits(x, MAP[c].suit));
-  const outrage = (g, p, c, by) => { if (p.in && g.players.find((x) => x.id === by)?.in) R.ask(g, by, 'outrage', { clearing: c }); }; // by 一定是「另一位玩家」：removed 的 by 是動手的人、entered 不會叫到移動者自己
+  const outrage = (g, c, by) => R.ask(g, by, 'outrage', { clearing: c }); // by 一定是「另一位玩家」：removed 的 by 是動手的人、entered 不會叫到移動者自己；聯盟玩家離開的情況交給 stale
   R.PENDING.outrage = {
     stale: (g) => !allied(g), // 聯盟玩家已經離開
     empty: (g, pend, p) => !outrageCards(p, pend.clearing).length,
@@ -219,7 +220,8 @@ function install(R, T) {
         alog(g, `${p.name} 的行動引起憤怒：交了 1 張牌給 ${al.name} 的支持者堆`);
       } else {
         if (a.card != null) err('你沒有花色相符的牌，不能交別的牌');
-        al.shown = { of: p.id, at: g.turnNo, cards: p.hand.map((x) => ({ id: x.id, name: x.name, suit: x.suit, kind: x.kind })) }; // 只有聯盟玩家看得到（PRIVATE）；at 讓他知道這份是什麼時候看的
+        al.shown.push({ of: p.id, cards: p.hand.map((x) => ({ id: x.id, name: x.name, suit: x.suit, kind: x.kind })) }); // 只有聯盟玩家看得到（PRIVATE）
+        al.shown.splice(0, al.shown.length - SHOWN_KEEP); // ponytail: 只留最近 SHOWN_KEEP 次展示，聯盟玩家要的話自己記；要完整紀錄就去掉這行
         drawToStack(g, al, 1);
         alog(g, `${p.name} 的行動引起憤怒：沒有相符的牌，手牌展示給 ${al.name}，${al.name} 從牌堆抽 1 張進支持者堆`);
       }
@@ -231,12 +233,12 @@ function install(R, T) {
   F.removed = (g, p, c, gone, by) => { // 敵人移除了聯盟的建築或標記（戰鬥、Favor、其他效果都走核心的 strike）
     for (const x of gone) {
       if (x.type === 'base') baseRemoved(g, p, MAP[c].suit);
-      else if (x.type === 'sympathy') outrage(g, p, c, by);
+      else if (x.type === 'sympathy') outrage(g, c, by);
     }
   };
-  F.entered = (g, p, c, mover) => { if (sympathetic(g, p, c)) outrage(g, p, c, mover.id); }; // 別人的戰士移進同情空地（放置不算，所以招募、建造不會觸發）
+  F.entered = (g, p, c, mover) => { if (sympathetic(g, p, c)) outrage(g, c, mover.id); }; // 別人的戰士移進同情空地（放置不算，所以招募、建造不會觸發）
   const init = F.init;
-  F.init = (g, p) => { init?.(g, p); p.shown = null; };
+  F.init = (g, p) => { init?.(g, p); p.shown = []; };
   R.PRIVATE.push('supporters', 'shown');
 
   // ---- view ----
@@ -244,7 +246,7 @@ function install(R, T) {
   R.view = (g, pid) => {
     const v = view0(g, pid), me = g.players.find((p) => p.id === pid);
     for (const q of v.players) { const x = g.players.find((p) => p.id === q.id); if (x.faction === 'alliance') q.supporterCount = x.supporters.length; } // 張數公開，內容不公開
-    if (me?.faction === 'alliance') { v.supporters = me.supporters.map((c) => ({ ...c })); v.shown = me.shown ? structuredClone(me.shown) : null; }
+    if (me?.faction === 'alliance') { v.supporters = me.supporters.map((c) => ({ ...c })); v.shown = structuredClone(me.shown); }
     return v;
   };
 }
