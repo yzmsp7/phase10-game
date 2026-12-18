@@ -9,6 +9,9 @@
 //   START.push((g) => {})                            開局設定全部完成後（所有 start 之後）呼叫一次；回合骨架在這裡開第一個回合
 //   FACTIONS[f].name                                 log 用的派系名（沒有就用鍵）
 //   PRIVATE.push('欄位')                             view 不給別人看的玩家欄位（預設只有 hand）
+//   FACTIONS[f].guerrilla                            true = 防守時高低骰對調（8.2.2）　.held(p, type)：這種棋子有多少個不在地圖也不在供應區（林地同盟的軍官）
+//   FACTIONS[f].removed(g, p, c, gone, by)           p 的棋子 gone（[{type}]）在空地 c 被玩家 by 移除之後呼叫（基地、同情標記的連鎖）　.entered(g, p, c, mover)：別人的戰士移進空地 c 之後，對每個「不是移動者」的玩家呼叫（憤怒）
+//   FACTIONS[f].manual                               true = create 隨機補派系時不會抽到他，只有玩家明確指定才會出現（還沒開放給 2 人局的派系）
 // 例：R.ACT.march = (g, p, a) => R.move(g, p.id, a.from, a.to, a.n);
 //     R.PENDING['decree-resolve'] = { respond(g, pend, p, a) { /* 驗證 */ }, auto: (g, pend, p) => ({ type: 'decree-resolve', ... }), view: (g, pend, p) => ({ options: [...] }) };
 //     R.DRIVERS.push((g) => { if (g.phase !== 'birdsong' || g.step) return false; /* 自動做鳥鳴 */ g.phase = 'daylight'; return true; });
@@ -26,18 +29,20 @@
 //   花掉或棄掉的牌一律走 toDiscard：支配卡進 g.availableDominance（地圖旁的可被拿取區，公開），其他進 g.discard。draw 洗回牌堆的只有 g.discard，可被拿取區不洗回去。
 const { randomInt } = require('node:crypto');
 const { err, shuffle } = require('./game');
-const { MAP, CORNERS, OPPOSITE, openSlots, buildDeck, ITEM_SUPPLY, MARQUISE, EYRIE, LEADERS, WIN_VP, HAND_LIMIT, START_HAND, MAX_ROLL } = require('./root-data');
+const { MAP, CORNERS, OPPOSITE, openSlots, buildDeck, ITEM_SUPPLY, MARQUISE, EYRIE, ALLIANCE, LEADERS, WIN_VP, HAND_LIMIT, START_HAND, MAX_ROLL } = require('./root-data');
 
 // ---- 小工具 ----
 const CLEARINGS = MAP.slice(1).map((c) => c.id);
 const EYRIE_START = 6; // 7.3.2：開局棲木所在空地的戰士數
 const MAX_PLAYERS = 4;
-const BUILDINGS = new Set(['sawmill', 'workshop', 'recruiter', 'roost']);
+const BUILDINGS = new Set(['sawmill', 'workshop', 'recruiter', 'roost', 'base']);
 const { warriors: mw, ...mrest } = MARQUISE.supply;
-// total = 該陣營每種棋子的總量；craft = 製作用的建築（6.2.1 / 7.2.1）
+// total = 該陣營每種棋子的總量；craft = 製作用的棋子種類（建築或標記，6.2.1 / 7.2.1 / 8.2.1）
 const FACTIONS = {
   marquise: { name: '侯爵夫人貓', setupOrder: 1, setup: (g, p) => { ask(g, p.id, 'setup-keep'); }, total: { warrior: mw, ...mrest }, craft: 'workshop' },
   eyrie: { name: '林地王朝', setupOrder: 2, setup: eyrieSetup, total: { warrior: EYRIE.supply.warriors, roost: EYRIE.supply.roosts }, craft: 'roost', init: (g, p) => { p.leader = null; } },
+  // 林地聯盟（8.x）：回合在 root-alliance.js。軍官（officers）是在軍官箱的戰士：不在地圖也不在供應區，所以 held 把它從供應區扣掉。manual：還沒開放給 2 人局，隨機補派系不會抽到
+  alliance: { name: '林地聯盟', setupOrder: 3, total: { warrior: ALLIANCE.supply.warriors, base: ALLIANCE.supply.bases, sympathy: ALLIANCE.supply.sympathy }, craft: 'sympathy', guerrilla: true, manual: true, held: (p, type) => (type === 'warrior' ? p.officers : 0), init: (g, p) => { p.supporters = []; p.officers = 0; } },
 };
 const PRIVATE = ['hand'];
 
@@ -65,7 +70,7 @@ function onBoard(g, pid, type) {
   }
   return n;
 }
-const supply = (g, pid, type) => FACTIONS[byId(g, pid).faction].total[type] - onBoard(g, pid, type);
+const supply = (g, pid, type) => { const p = byId(g, pid), f = FACTIONS[p.faction]; return f.total[type] - onBoard(g, pid, type) - (f.held?.(p, type) ?? 0); };
 
 function score(g, pid, n, why) {
   const p = byId(g, pid);
@@ -134,7 +139,8 @@ function place(g, pid, c, type, n = 1) {
   return 1;
 }
 // 依序移除 hits 個棋子：戰士先、再建築與標記（chosen 指定種類，沒指定就取前面的）。回傳 { warriors, pieces }
-function strike(g, c, pid, hits, chosen) {
+// 敵方棋子被移除的唯一出口（戰鬥、Favor、起義都走這裡）：by = 動手的玩家 id；有建築或標記被移除就叫受害派系的 removed 掛鉤（基地被拆、同情標記被拆的連鎖，8.2.4 / 8.2.6）
+function strike(g, c, pid, hits, chosen, by) {
   const cell = g.board[c], w = Math.min(hits, warriors(g, c, pid));
   addW(g, c, pid, -w);
   const gone = [];
@@ -144,7 +150,18 @@ function strike(g, c, pid, hits, chosen) {
       if (i >= 0) { gone.push(...list.splice(i, 1)); break; }
     }
   }
+  if (gone.length) { const q = byId(g, pid); FACTIONS[q.faction].removed?.(g, q, c, gone, by); }
   return { warriors: w, pieces: gone };
+}
+// 移除空地 c 的所有敵方棋子（Favor、林地聯盟的起義）：每個建築或標記給 p 1 分（3.2.1）。回傳被移除的侯爵夫人戰士數：野戰醫院由呼叫端在全部移除完後才問
+function sweep(g, c, p, why) {
+  let lost = 0;
+  for (const q of g.players.filter((x) => x !== p)) {
+    const r = strike(g, c, q.id, warriors(g, c, q.id) + piecesAt(g, c, q.id).length, undefined, p.id);
+    score(g, p.id, r.pieces.length, why);
+    if (q.faction === 'marquise') lost += r.warriors;
+  }
+  return lost;
 }
 
 // ---- 移動（4.2）----
@@ -164,6 +181,7 @@ function move(g, pid, from, to, n) {
   addW(g, from, pid, -n);
   addW(g, to, pid, n); // 6.2.2：可以移進要塞空地，只有「放置」被禁止
   log(g, `${byId(g, pid).name} 把 ${n} 個戰士從 ${from} 移到 ${to}`);
+  for (const q of g.players) if (q.id !== pid && q.in) FACTIONS[q.faction].entered?.(g, q, to, byId(g, pid)); // 8.2.6 憤怒：別人的戰士移進他的同情空地
 }
 
 // ---- 戰鬥（4.3）----
@@ -236,11 +254,11 @@ const STEP = {
   struck(g, b) { b.step = warriors(g, b.clearing, b.attacker) ? 'roll' : 'end'; }, // 4.3.1：攻擊方戰士全沒了就立刻結束
   roll(g, b) { // 4.3.2：高的給攻擊方、低的給防守方；擲骰命中不超過己方戰士數，額外命中不受限
     const [d1, d2] = [die(g), die(g)], aw = warriors(g, b.clearing, b.attacker), dw = warriors(g, b.clearing, b.defender);
-    const atk = byId(g, b.attacker);
+    const atk = byId(g, b.attacker), hi = Math.max(d1, d2), lo = Math.min(d1, d2), inv = FACTIONS[byId(g, b.defender).faction].guerrilla; // 8.2.2：防守方是林地聯盟時，高骰給防守方、低骰給攻擊方
     b.roll = [d1, d2];
     b.hit = {
-      [b.attacker]: { rolled: Math.min(Math.max(d1, d2), aw), extra: (dw === 0 ? 1 : 0) + (atk.faction === 'eyrie' && atk.leader === 'commander' ? 1 : 0) }, // 4.3.2 III Defenseless、7.8.3 Commander
-      [b.defender]: { rolled: Math.min(Math.min(d1, d2), dw), extra: 0 },
+      [b.attacker]: { rolled: Math.min(inv ? lo : hi, aw), extra: (dw === 0 ? 1 : 0) + (atk.faction === 'eyrie' && atk.leader === 'commander' ? 1 : 0) }, // 4.3.2 III Defenseless、7.8.3 Commander
+      [b.defender]: { rolled: Math.min(inv ? hi : lo, dw), extra: 0 },
     };
     b.armor = {};
     log(g, `擲骰 ${d1}、${d2}`);
@@ -264,7 +282,7 @@ const STEP = {
   },
   apply(g, b) { // 4.3.3：同時結算，之後才算分與野戰醫院
     const c = b.clearing, got = {};
-    for (const pid of [b.attacker, b.defender]) if (b.take[pid]) got[pid] = strike(g, c, pid, b.take[pid], b.choice[pid]);
+    for (const pid of [b.attacker, b.defender]) if (b.take[pid]) got[pid] = strike(g, c, pid, b.take[pid], b.choice[pid], other(b, pid));
     for (const pid of [b.attacker, b.defender]) {
       const r = got[pid];
       if (!r) continue;
@@ -300,13 +318,7 @@ const CRAFT = {
     apply(g, p, card) {
       toDiscard(g, card);
       const lost = [];
-      for (const c of CLEARINGS.filter((x) => MAP[x].suit === card.suit)) {
-        for (const q of g.players.filter((x) => x !== p)) {
-          const r = strike(g, c, q.id, warriors(g, c, q.id) + piecesAt(g, c, q.id).length);
-          score(g, p.id, r.pieces.length, card.name);
-          if (r.warriors && q.faction === 'marquise') lost.push([c, r.warriors]);
-        }
-      }
+      for (const c of CLEARINGS.filter((x) => MAP[x].suit === card.suit)) { const n = sweep(g, c, p, card.name); if (n) lost.push([c, n]); }
       for (const [c, n] of lost) hospital(g, c, n); // 全部移除完才問，要塞被打掉就不問
     },
   },
@@ -321,7 +333,7 @@ function craft(g, pid, cardId, clearings) {
   if (!Array.isArray(clearings) || clearings.length !== card.cost.length) err(`這張牌要啟動 ${card.cost.length} 個製作點`);
   const piece = FACTIONS[p.faction].craft, spent = [];
   for (const c of clearings) {
-    const have = g.board[c]?.buildings.filter((x) => x.pid === pid && x.type === piece).length ?? 0;
+    const have = g.board[c] ? piecesAt(g, c, pid).filter((x) => x.type === piece).length : 0; // 製作點可以是建築，也可以是標記（林地聯盟的同情標記）
     const used = g.crafted.filter((x) => x.pid === pid && x.clearing === c).length + spent.filter((x) => x.clearing === c).length;
     if (used >= have) err(`空地 ${c} 沒有可啟動的製作點（每個製作點每回合只能用一次）`);
     spent.push({ pid, clearing: c, index: used });
@@ -522,7 +534,7 @@ function settle(g) {
 function create(players) {
   if (!Array.isArray(players) || players.length < 2) err('至少要 2 位玩家');
   if (players.length > MAX_PLAYERS) err(`最多 ${MAX_PLAYERS} 位玩家`);
-  const want = players.map((p) => p.faction || null), keys = Object.keys(FACTIONS), taken = want.filter(Boolean);
+  const want = players.map((p) => p.faction || null), keys = Object.keys(FACTIONS).filter((f) => !FACTIONS[f].manual), taken = want.filter(Boolean); // manual 的派系不在隨機補位的名單裡
   if (taken.some((f) => !Object.hasOwn(FACTIONS, f))) err('未知的陣營');
   if (new Set(taken).size < taken.length) err('玩家要選不同的陣營');
   const free = shuffle(keys.filter((f) => !taken.includes(f)));
@@ -609,6 +621,6 @@ function view(g, pid) {
 module.exports = {
   create, act, leave, autoPlay, view, settle, decoy, DECOY_MS,
   ruler, canMove, move, canPlace, place, supply, keepClearing,
-  startBattle, craft, resetCrafting, draw, discardDownTo, score, ask, toDiscard, win,
+  startBattle, craft, resetCrafting, draw, discardDownTo, score, ask, toDiscard, win, sweep, hospital,
   ACT, PENDING, DRIVERS, START, FACTIONS, PRIVATE,
 };

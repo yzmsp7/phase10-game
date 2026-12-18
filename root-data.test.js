@@ -194,7 +194,7 @@ assert.equal(E.disdainVp, 1);
   assert.deepEqual(A.supply, { warriors: 10, bases: 3, sympathy: 10 }, '8.3：10 戰士、3 基地、10 同情標記');
   assert.deepEqual(A.baseSuits, ['fox', 'bunny', 'mouse'], '基地花色各一個（沒有鳥）');
   assert.deepEqual(A.costs, [1, 1, 1, 2, 2, 2, 3, 3, 3, 3], '8.4.2 II：標記上方印的支持者花費，index 0 在最左');
-  assert.deepEqual(A.points, [0, 1, 1, 1, 2, 2, 3, 4, 4, 4], '8.4.2 III：拿走該標記後露出來那一格的分數（跟 Eyrie 的「剛露出來的格」同一個讀法，index = 地圖上已有的標記數）');
+  assert.deepEqual(A.points, [0, 1, 1, 1, 2, 2, 3, 4, 4, 4], '8.4.2 III：拿走該標記後露出來那一格的分數（跟侯爵夫人建築軌道同一個讀法：index = 放之前地圖上已有的標記數；不是 Eyrie 傍晚的最右空格）');
   assert.equal(A.costs.length, A.supply.sympathy); assert.equal(A.points.length, A.supply.sympathy);
   assert.equal(A.stackCap, 5, '8.2.3 I'); assert.equal(A.martialLaw, 3, '8.4.2 II.a'); assert.equal(A.startSupporters, 3, '8.3.4'); assert.equal(A.revoltCost, 2, '8.4.1 II');
   for (let k = 0; k < 10; k++) { assert.equal(R.allianceCost(k), A.costs[k]); assert.equal(R.alliancePoints(k), A.points[k]); }

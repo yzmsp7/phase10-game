@@ -1,7 +1,7 @@
 'use strict';
 // Root 可玩的引擎入口：回合骨架 + 共用持續效果 + 派系回合的登記處。server 之後 require('./root-game')。
 // 它把一切裝進 root.js 的 module 物件（掛鉤 + 包過的 view / autoPlay）並原樣匯出，所以 create / act / leave / autoPlay / view 的介面不變。
-// 侯爵夫人的回合在 root-marquise.js，林地王朝的在 root-eyrie.js。
+// 侯爵夫人的回合在 root-marquise.js，林地王朝的在 root-eyrie.js，林地聯盟的在 root-alliance.js。
 //
 // ---- 回合狀態 ----
 // g.phase = 'birdsong' | 'daylight' | 'evening'；g.active = 回合玩家的座位 index（每個傍晚後換下一位還在局內的人，換人時 turnNo 一定遞增）。
@@ -260,6 +260,7 @@ R.autoPlay = (g, pid) => {
 // ---- 派系回合 ----
 require('./root-marquise').install(R, T);
 require('./root-eyrie').install(R, T);
+require('./root-alliance').install(R, T);
 
 R.T = T;
 module.exports = R;
