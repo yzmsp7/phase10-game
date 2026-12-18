@@ -1558,7 +1558,7 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
         for (const c of Object.keys(g.board)) g.board[c] = { warriors: {}, buildings: [], tokens: [] };
         g.board[5].warriors[M.id] = 3; g.board[5].warriors[E.id] = 2; reshelve(g, M, E);
         E.hand.push(take(g, (c) => (hasAmbush ? c.kind === 'ambush' && c.suit === 'bird' : c.kind === 'item'))); // 手牌張數相同（公開資訊），只差內容
-        RT.startBattle(g, M.id, 5, E.id); RT.settle(g); await post('react', { code: a.code, token: a.token, e: '😮' }); // 廣播一次，讓 watch() 掛上計時器
+        RT.startBattle(g, M.id, 5, E.id); RT.settle(g); const tw = Date.now(); await post('react', { code: a.code, token: a.token, e: '😮' }); // 廣播一次，讓 watch() 掛上計時器；窗口從這之後才開始算，所以從 tw 起量
         await new Promise((r) => setTimeout(r, 60)); seen.length = 0;
         const head = g.pending[0], no = g.turnNo, owner = room.players.find((x) => x.id === head.who), t0 = Date.now();
         assert.equal(head.kind, 'ambush');
@@ -1567,13 +1567,13 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
         assert.equal(g.turnNo, no, '答覆被收下，但還沒處理（不能立刻看到結果）');
         assert.equal((await post('act', { code: a.code, token: owner.token, action: { type: 'ambush', card: null } })).status, 400, '同一題不能重複答');
         while (g.turnNo === no && Date.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 10));
-        const applied = Date.now(), ms = applied - t0; // 到點處理的時刻：它之前收到的才算「等待期間」
+        const applied = Date.now(), ms = applied - tw; // 到點處理的時刻：它之前收到的才算「等待期間」
         // 等待期間收到幾筆快照取決於 SSE 到達的時機（兩種情況的筆數分布實測相同），所以比「內容」：去重後的集合要相同；最後一筆是到點處理後的結果，不算等待期間
         const waiting = [...new Set(seen.filter((s) => s.at < applied - 30).map((s) => JSON.stringify({ p: s.game.pending, h: s.game.players.map((x) => x.handCount), l: s.game.log.slice(-2), d: s.game.discard })).map((s) => s.replace(/"who":"[0-9a-f]{8}"/g, '"who":"_"')))];
         return { ms, waiting };
       };
       const real = await duel(true), decoy = await duel(false);
-      for (const d of [real, decoy]) assert.ok(d.ms >= 200 && d.ms <= 1200, `答覆在隨機延遲區間內才處理（實際 ${d.ms}ms）`);
+      for (const d of [real, decoy]) assert.ok(d.ms >= RT.DECOY_MS[0] - 5 && d.ms <= RT.DECOY_MS[1] + 750, `答覆在隨機延遲區間內才處理（實際 ${d.ms}ms，窗口 ${RT.DECOY_MS}）`); // 下限是窗口真正的下限（-5ms 容許計時器取整），不是放寬過的數字；上限多留 750ms 給負載
       assert.ok(real.waiting.length > 0 && decoy.waiting.length > 0, '等待期間至少要收到一筆快照，不然比對是空的');
       assert.deepEqual(real.waiting, decoy.waiting, '等待期間攻擊方收到的快照，不因防守方有沒有伏擊牌而不同');
       // 真的有牌可選的真人不能被默默剝奪：窗口過了才答仍然打得出伏擊；一直不答才由回合倒數代打（這裡把窗口縮到最短，不必等 60 秒）
