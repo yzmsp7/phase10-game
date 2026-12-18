@@ -289,6 +289,13 @@ test('8.2.4 a removed base: discard ALL supporters of its suit including birds (
     assert.deepEqual(supSuits(g), ['bunny', 'mouse'], '狐狸與鳥牌都被棄掉'); assert.equal(g.discard.filter((c) => c.suit === 'fox' || c.suit === 'bird').length, 4); assert.equal(sup0(g), s0 + (n - keep[n]), '軍官回供應區'); assert.equal(pl(g, 'M').vp, 1, '拆基地得 1 分（3.2.1）');
   }
 });
+test('8.2.4 the discarded suit is the REMOVED base\'s own suit: a bunny base or a mouse base removed discards that suit and birds only (a fox-only test cannot tell a hard-coded suit from the real one)', () => {
+  for (const [c, suit, kept] of [[3, 'bunny', ['fox', 'mouse']], [2, 'mouse', ['bunny', 'fox']], [8, 'fox', ['bunny', 'mouse']]]) {
+    const g = blank(fresh()); base(g, c); base(g, c === 3 ? 2 : 3); A(g).officers = 0; sup(g, 'fox', 'bunny', 'mouse', 'bird'); // 另一個基地還在，所以不會被修剪到 5 張
+    rip(g, c); assert.ok(!bases(g).includes(c), `${suit} 基地被拆`);
+    assert.deepEqual(supSuits(g), kept.slice().sort(), `${suit} 基地被拆：只棄 ${suit} 與鳥牌，其他花色留著`);
+  }
+});
 test('8.2.4 with other bases still on the map the stack is not trimmed; when the LAST base leaves and more than 5 supporters remain the Alliance chooses which to discard down to 5 (a private choice, asked only from public facts)', () => {
   let g = blank(fresh()); base(g, 8); base(g, 3); sup(g, 'bunny', 'bunny', 'bunny', 'bunny', 'bunny', 'bunny', 'bunny', 'mouse'); rip(g); assert.deepEqual(kinds(g), [], '還有基地：不用棄到 5'); assert.equal(A(g).supporters.length, 8);
   g = blank(fresh()); base(g, 8); sup(g, 'bunny', 'bunny', 'bunny', 'bunny', 'bunny', 'bunny', 'mouse', 'fox'); rip(g);
