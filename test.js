@@ -1546,6 +1546,8 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
       assert.equal((await post('act', { ...rb, action: { type: 'setup-keep', clearing: 1 } })).status, 400, '還沒輪到的人不能動');
       assert.equal((await post('act', { ...ra, action: { type: 'setup-keep', clearing: 1 } })).status, 200, '輪到的人選要塞');
 
+      const take = (g, f) => { const i = g.deck.findIndex(f); assert.ok(i >= 0, '牌堆裡找不到需要的牌（起始手牌可能已經發走了）'); return g.deck.splice(i, 1)[0]; }; // 找不到就大聲失敗；splice(-1) 會悄悄拿走最後一張
+      const reshelve = (g, ...ps) => { for (const p of ps) { g.deck.push(...p.hand.splice(0)); } }; // 把起始手牌放回牌堆，讓「牌堆裡一定有這張牌」這個前提永遠成立（鳥伏擊只有 2 張，有機會剛好都發進起始手牌）
       // 伏擊延遲：同一個局面，防守方「有伏擊牌」與「沒有」，答覆被處理的時間必須落在同一段隨機區間，攻擊方等待期間收到的快照要逐筆相同
       const duel = async (hasAmbush) => {
         const [a, b] = await mk(); await post('faction', { ...a, faction: 'marquise' }); await post('faction', { ...b, faction: 'eyrie' }); await post('start', a);
@@ -1554,8 +1556,8 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
         const room = server.rooms.get(a.code), g = room.game, M = g.players.find((x) => x.faction === 'marquise'), E = g.players.find((x) => x.faction === 'eyrie');
         g.pending = []; g.phase = 'daylight'; g.active = g.players.indexOf(M);
         for (const c of Object.keys(g.board)) g.board[c] = { warriors: {}, buildings: [], tokens: [] };
-        g.board[5].warriors[M.id] = 3; g.board[5].warriors[E.id] = 2; E.hand.length = 0;
-        E.hand.push(g.deck.splice(g.deck.findIndex((c) => (hasAmbush ? c.kind === 'ambush' && c.suit === 'bird' : c.kind === 'item')), 1)[0]); // 手牌張數相同（公開資訊），只差內容
+        g.board[5].warriors[M.id] = 3; g.board[5].warriors[E.id] = 2; reshelve(g, M, E);
+        E.hand.push(take(g, (c) => (hasAmbush ? c.kind === 'ambush' && c.suit === 'bird' : c.kind === 'item'))); // 手牌張數相同（公開資訊），只差內容
         RT.startBattle(g, M.id, 5, E.id); RT.settle(g); await post('react', { code: a.code, token: a.token, e: '😮' }); // 廣播一次，讓 watch() 掛上計時器
         await new Promise((r) => setTimeout(r, 60)); seen.length = 0;
         const head = g.pending[0], no = g.turnNo, owner = room.players.find((x) => x.id === head.who), t0 = Date.now();
@@ -1582,8 +1584,8 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
         const room = server.rooms.get(a.code), g = room.game, M = g.players.find((x) => x.faction === 'marquise'), E = g.players.find((x) => x.faction === 'eyrie');
         g.pending = []; g.phase = 'daylight'; g.active = g.players.indexOf(M);
         for (const c of Object.keys(g.board)) g.board[c] = { warriors: {}, buildings: [], tokens: [] };
-        g.board[5].warriors[M.id] = 3; g.board[5].warriors[E.id] = 2; E.hand.length = 0;
-        const amb = g.deck.splice(g.deck.findIndex((c) => c.kind === 'ambush' && c.suit === 'bird'), 1)[0]; E.hand.push(amb);
+        g.board[5].warriors[M.id] = 3; g.board[5].warriors[E.id] = 2; reshelve(g, M, E);
+        const amb = take(g, (c) => c.kind === 'ambush' && c.suit === 'bird'); E.hand.push(amb);
         RT.startBattle(g, M.id, 5, E.id); RT.settle(g); await post('react', { code: a.code, token: a.token, e: '😮' });
         const no = g.turnNo, owner = room.players.find((x) => x.id === g.pending[0].who), tok = { code: a.code, token: owner.token };
         await new Promise((r) => setTimeout(r, 700)); // 250–450ms 的窗口已過
