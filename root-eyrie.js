@@ -60,15 +60,16 @@ function install(R, T) {
       run: (g, p, card, { from, to, n }) => R.move(g, p.id, from, to, n),
     },
     battle: {
-      cands: () => CL.map((clearing) => ({ clearing })), args: (a) => clear(a.clearing),
-      why(g, p, card, { clearing: c }) {
-        const e = T.enemy(g, p.id); // ponytail: 2 人，目標固定是敵人；3 人以上要讓玩家選 target
+      cands: (g, p) => CL.flatMap((clearing) => T.foesAt(g, p.id, clearing).map((target) => ({ clearing, target }))), // 每個（空地, 對象）一項，所以 options 給 autoPlay 的第一項就帶了 target
+      args: (a) => ({ ...clear(a.clearing), target: a.target }),
+      why(g, p, card, { clearing: c, target }) {
+        const foes = T.foesAt(g, p.id, c); // 這個空地有你的戰士、且有棋子的敵人
         if (!fits(card, MAP[c].suit)) return '戰鬥：空地花色和這張牌不符';
         if (!w(g, c, p.id)) return '你在那個空地沒有戰士，不能發動戰鬥';
-        if (!e.in || !(w(g, c, e.id) || [...g.board[c].buildings, ...g.board[c].tokens].some((x) => x.pid === e.id))) return '對手在那個空地沒有任何棋子';
-        return null;
+        if (!foes.length) return '對手在那個空地沒有任何棋子';
+        return T.targetWhy(target, foes);
       },
-      run: (g, p, card, { clearing: c }) => R.startBattle(g, p.id, c, T.enemy(g, p.id).id),
+      run: (g, p, card, { clearing: c, target }) => R.startBattle(g, p.id, c, T.pickTarget(target, T.foesAt(g, p.id, c))),
     },
     build: {
       cands: () => CL.map((clearing) => ({ clearing })), args: (a) => clear(a.clearing),
@@ -82,8 +83,8 @@ function install(R, T) {
       run(g, p, card, { clearing: c }) { R.place(g, p.id, c, 'roost'); T.log(g, `${p.name} 建造：在空地 ${c} 放 1 個棲木`); },
     },
   };
-  const options = (g, p, col, card) => COL[col].cands().filter((a) => !COL[col].why(g, p, card, a));
-  const feasible = (g, p, col, card) => COL[col].cands().some((a) => !COL[col].why(g, p, card, a));
+  const options = (g, p, col, card) => COL[col].cands(g, p).filter((a) => !COL[col].why(g, p, card, a));
+  const feasible = (g, p, col, card) => COL[col].cands(g, p).some((a) => !COL[col].why(g, p, card, a));
   // 7.5.2：由左到右第一個還有沒執行的牌的欄；全做完 = null
   const front = (g, p) => {
     for (const col of ORDER) {
@@ -122,7 +123,7 @@ function install(R, T) {
     const birds = ORDER.flatMap((c) => p.decree[c]).filter((c) => c.suit === 'bird').length; // 含 Loyal Vizier
     T.log(g, `${p.name} 無法完整執行命令，陷入動亂`);
     R.score(g, p.id, -Math.min(p.vp, EYRIE.turmoilLossPerBird * birds), '動亂：命令表上的鳥牌'); // 7.7.1。分數不會低於 0（核心 score 也會夾住；這裡先夾好，log 才不會寫多扣的）
-    for (const c of ORDER) { g.discard.push(...p.decree[c].filter((x) => !x.vizier)); p.decree[c] = p.decree[c].filter((x) => x.vizier); } // 7.7.2
+    for (const c of ORDER) { for (const x of p.decree[c].filter((y) => !y.vizier)) R.toDiscard(g, x); p.decree[c] = p.decree[c].filter((x) => x.vizier); } // 7.7.2；toDiscard：命令表上若有支配卡（7.4.2 字面上手牌的任何牌都能加），照 3.3.3 進可被拿取區
     p.deposed.push(p.leader); p.leader = null; // 7.7.3：目前領袖蓋住放一旁
     let opts = Object.keys(LEADERS).filter((l) => !p.deposed.includes(l));
     if (!opts.length) { p.deposed = []; opts = Object.keys(LEADERS); } // 7.7.3 I：全部翻回面朝上（照字面包含剛廢黜的這位）

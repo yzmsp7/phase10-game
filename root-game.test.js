@@ -628,6 +628,294 @@ test('plug-in: a faction turn replaces another through T.turn / T.act / T.idle w
   } finally { R = real; }
 });
 
+// ======== 3 到 4 人：派系分配、設定順序、對象選擇、支配卡、離開（單元 M1）========
+// 正式的 FACTIONS 只有貓與鷹，多人局用 root-testkit.js 的假派系 test-a / test-b（鳥歌自動過、傍晚抽 1 張）。這個檔的 Eyrie 是只有傍晚的 stub（真的 Eyrie 在 root-eyrie.test.js）。每個測試用 multi() 包起來，結束一定還原
+const kit = require('./root-testkit');
+const POOL = { M: { id: 'M', name: '貓', faction: 'marquise' }, E: { id: 'E', name: '鳥', faction: 'eyrie' }, A: { id: 'A', name: '甲', faction: 'test-a' }, B: { id: 'B', name: '乙', faction: 'test-b' } };
+function multi(fn) { const undo = kit.register(R); try { return fn(); } finally { undo(); } }
+// n 人局（貓、鳥、test-a、test-b 取前 n 個，或 order 指定），開局設定跑完，進第一個回合
+function game(n, { keep = 1, order, leader = 'builder' } = {}) {
+  const g = R.create((order ?? ['M', 'E', 'A', 'B'].slice(0, n)).map((i) => POOL[i]));
+  R.act(g, 'M', { type: 'setup-keep', clearing: keep }); R.autoPlay(g, 'M');
+  R.act(g, 'E', { type: 'setup-leader', leader });
+  return g;
+}
+// 乾淨盤面的 n 人局（所有牌回牌堆），座位 o.seat（預設 0）開始一個新回合，停在第一個停點
+const dayN = (n, setup = () => {}, o = {}) => { const g = blank(game(n, o)); g.availableDominance = []; start(g, o.seat ?? 0); setup(g); return g; };
+const cardsOf = (g) => [...g.deck, ...g.discard, ...g.availableDominance, ...g.players.flatMap((p) => [...p.hand, ...p.persistent, ...(p.dominance ? [p.dominance] : []), ...(p.decree ? Object.values(p.decree).flat().filter((c) => !c.vizier) : [])])]; // Loyal Vizier（id 50、51）在命令表上，不算在 50 / 54 張裡
+function dom(g, pid, suit) { const i = g.deck.findIndex((c) => c.kind === 'dominance' && c.suit === suit); assert.ok(i >= 0, `牌堆沒有 ${suit} 支配卡`); const [c] = g.deck.splice(i, 1); pl(g, pid).hand.push(c); return c; }
+const availDom = (g, suit) => { g.availableDominance.push(...g.deck.splice(g.deck.findIndex((c) => c.kind === 'dominance' && c.suit === suit), 1)); return g.availableDominance.at(-1); };
+const view = (g, pid) => R.view(g, pid);
+const fought = (g, aName, dName) => g.log.some((l) => l === `${aName} 在空地 ${l.match(/空地 (\d+)/)?.[1]} 對 ${dName} 發動戰鬥`); // 戰鬥打的是誰（看公開的 log，不看會自己打完的 g.battle）
+const dominated = (g) => g.discard.filter((c) => c.kind === 'dominance').length;
+
+// ---- 5.1 建立 ----
+test('5.1.1 create: 2 to 4 players; fewer or more is refused; missing factions are filled from the unused ones and never duplicated', () => multi(() => {
+  userErr(() => R.create([{ id: 'x', name: 'x' }]), /至少要 2 位/); userErr(() => R.create([1, 2, 3, 4, 5].map((i) => ({ id: 'p' + i, name: 'p' + i }))), /最多 4 位/);
+  userErr(() => R.create([PS.marquise, PS.marquise]), /不同/); userErr(() => R.create([{ id: 'x', name: 'x', faction: 'nope' }, PS.eyrie]), /未知/);
+  for (let i = 0; i < 30; i++) {
+    const g = R.create([{ id: 'a', name: 'a', faction: 'test-b' }, { id: 'b', name: 'b' }, { id: 'c', name: 'c' }, { id: 'd', name: 'd' }]);
+    assert.deepEqual(g.players.map((p) => p.faction).sort(), ['eyrie', 'marquise', 'test-a', 'test-b']); assert.equal(g.players[0].faction, 'test-b', '指定的保留');
+  }
+  assert.equal(new Set(R.create([{ id: 'a', name: 'a' }, { id: 'b', name: 'b' }, { id: 'c', name: 'c' }]).players.map((p) => p.faction)).size, 3);
+}));
+test('5.1.1 create: with only the two real factions registered, a 3- or 4-player game is refused with a message that names the shortage', () => {
+  userErr(() => R.create([PS.marquise, PS.eyrie, { id: 'x', name: 'x' }]), /陣營不夠/);
+  userErr(() => R.create([{ id: 'a', name: 'a' }, { id: 'b', name: 'b' }, { id: 'c', name: 'c' }, { id: 'd', name: 'd' }]), /陣營不夠/);
+});
+test('5.1.3 the deck: 2 players = 50 cards with no dominance; 3 or 4 players = 54 with the four dominance cards; every player draws 3', () => multi(() => {
+  const two = fresh(), three = game(3), four = game(4);
+  for (const [g, total] of [[two, 50], [three, 54], [four, 54]]) { assert.equal(cardsOf(g).length, total); assert.equal(new Set(cardsOf(g).map((c) => c.id)).size, total); assert.ok(g.players.every((p) => p.hand.length === 3)); }
+  assert.equal(cardsOf(two).filter((c) => c.kind === 'dominance').length, 0, '2 人局沒有支配卡'); assert.deepEqual(cardsOf(three).filter((c) => c.kind === 'dominance').map((c) => c.suit).sort(), ['bird', 'bunny', 'fox', 'mouse']);
+  assert.deepEqual(three.availableDominance, []); assert.deepEqual(view(three, 'M').availableDominance, []);
+}));
+test('5.1.7 setup order is data-driven: setupOrder decides who sets up first in any seat order; the 2-player log text is unchanged', () => multi(() => {
+  for (const order of [['M', 'E', 'A', 'B'], ['B', 'A', 'E', 'M'], ['A', 'M', 'B', 'E']]) {
+    const g = R.create(order.map((i) => POOL[i])); assert.deepEqual(g.pending.map((p) => [p.kind, p.who]), [['setup-keep', 'M']], `${order}：貓先（setupOrder 1）`);
+    R.act(g, 'M', { type: 'setup-keep', clearing: 2 }); R.autoPlay(g, 'M');
+    assert.deepEqual(g.pending.map((p) => [p.kind, p.who]), [['setup-leader', 'E']], '鳥第二，棲木放在要塞對角 4'); assert.equal(w(g, 4, 'E'), 6); assert.equal(g.phase, 'setup', '領袖還沒選，設定沒完');
+    R.act(g, 'E', { type: 'setup-leader', leader: 'despot' });
+    assert.equal(g.active, 0, '座位 0 先手'); assert.equal(g.ts.seat, 0); assert.equal(g.status, 'play'); assert.notEqual(g.phase, 'setup');
+    assert.deepEqual(g.log.slice(-2), ['貓 放好了起始建築；鳥 在空地 4 放下棲木與 6 個戰士', '鳥 選擇了領袖 Despot，遊戲開始']);
+  }
+  const two = fresh({ keep: 1 }); assert.deepEqual(two.log.slice(-2), ['貓 放好了起始建築；鳥 在空地 3 放下棲木與 6 個戰士', '鳥 選擇了領袖 Builder，遊戲開始'], '跟 2 人局以前一字不差（要塞 1 的對角是 3）');
+}));
+test('7.3.2 the Eyrie without the Marquise (no keep) picks the corner for its roost and 6 warriors; autoPlay takes the first corner', () => multi(() => {
+  const g = R.create([POOL.E, POOL.A, POOL.B]);
+  assert.deepEqual(g.pending.map((p) => [p.kind, p.who]), [['setup-corner', 'E']]); assert.deepEqual(view(g, 'E').pending.corners, [1, 2, 3, 4]);
+  refuse(g, 'E', { type: 'setup-corner', clearing: 6 }, /四個角落/); R.act(g, 'E', { type: 'setup-corner', clearing: 2 });
+  assert.equal(w(g, 2, 'E'), 6); assert.deepEqual(kinds(g), ['setup-leader']); R.act(g, 'E', { type: 'setup-leader', leader: 'builder' }); assert.equal(g.status, 'play'); assert.equal(g.active, 0);
+  const h = R.create([POOL.E, POOL.A]); R.autoPlay(h, 'E'); assert.equal(w(h, 1, 'E'), 6); assert.equal(h.pending[0].kind, 'setup-leader');
+}));
+
+// ---- 選對象（方案 B）----
+test('target: pickTarget — one candidate may be omitted, several need a choice, a given one must be on the list, none is an error', () => {
+  const T = R.T;
+  assert.equal(T.pickTarget(undefined, ['x']), 'x'); assert.equal(T.pickTarget('x', ['x']), 'x'); assert.equal(T.pickTarget('y', ['x', 'y']), 'y');
+  userErr(() => T.pickTarget(undefined, ['x', 'y']), /請選擇對象/); userErr(() => T.pickTarget('z', ['x', 'y']), /不能選/); userErr(() => T.pickTarget('z', ['x']), /不能選/); userErr(() => T.pickTarget(undefined, []), /沒有合法/);
+  assert.equal(T.targetWhy(null, ['x']), null); assert.match(T.targetWhy(null, ['x', 'y']), /請選擇對象/);
+});
+test('target: Marquise battle with two enemies in the clearing needs a target; a wrong one changes nothing; the right one fights that enemy; one enemy may be omitted', () => multi(() => {
+  const set = (x) => { W(x, 8, 'M', 4); W(x, 8, 'E', 2); W(x, 8, 'A', 2); W(x, 5, 'M', 2); W(x, 5, 'E', 1); dice(x, 0, 0); }, g = dayN(3, set);
+  refuse(g, 'M', { type: 'battle', clearing: 8 }, /請選擇對象/); assert.equal(g.ts.actionsLeft, 3, '沒給對象不扣行動');
+  refuse(g, 'M', { type: 'battle', clearing: 8, target: 'M' }, /不能選/); refuse(g, 'M', { type: 'battle', clearing: 8, target: 'nobody' }, /不能選/); refuse(g, 'M', { type: 'battle', clearing: 5, target: 'A' }, /不能選/); // A 在 5 號沒有棋子
+  act(g, 'M', { type: 'battle', clearing: 8, target: 'A' }); assert.equal(g.battle.defender, 'A', '打的是 A，不是 E'); assert.ok(fought(g, '貓', '甲')); assert.equal(g.ts.actionsLeft, 2);
+  const h = dayN(3, set); act(h, 'M', { type: 'battle', clearing: 5 }); assert.equal(h.battle.defender, 'E', '這個空地只有一位敵人：可省略');
+}));
+test('target: a battle with nobody to hit still reports the original errors (no warriors / no pieces), not a target error', () => multi(() => {
+  const g = dayN(3, (x) => { W(x, 8, 'M', 2); W(x, 9, 'E', 2); });
+  refuse(g, 'M', { type: 'battle', clearing: 8 }, /沒有任何棋子/); refuse(g, 'M', { type: 'battle', clearing: 9 }, /沒有戰士/); refuse(g, 'M', { type: 'battle', clearing: 8, target: 'E' }, /沒有任何棋子/);
+}));
+test('target: a player who left is not a legal target (and a lone remaining enemy may be omitted again)', () => multi(() => {
+  const g = dayN(3, (x) => { W(x, 8, 'M', 4); W(x, 8, 'E', 2); W(x, 8, 'A', 2); dice(x, 0, 0); });
+  assert.deepEqual(R.T.foesAt(g, 'M', 8).sort(), ['A', 'E']); R.leave(g, 'A'); assert.deepEqual(R.T.foesAt(g, 'M', 8), ['E']);
+  refuse(g, 'M', { type: 'battle', clearing: 8, target: 'A' }, /不能選/); act(g, 'M', { type: 'battle', clearing: 8 }); assert.equal(g.battle.defender, 'E');
+}));
+test('target: Command Warren in a clearing with two enemies needs a target; the view lists targets per clearing only when there is a choice, and only to its owner', () => multi(() => {
+  const g = blank(game(3)); perm(g, 'M', 'Command Warren'); W(g, 8, 'M', 3); W(g, 8, 'E', 1); W(g, 8, 'A', 1); W(g, 5, 'M', 1); W(g, 5, 'E', 1); start(g); dice(g, 0, 0);
+  assert.deepEqual(kinds(g), ['command-warren']); const v = view(g, 'M').pending; assert.deepEqual(v.clearings.sort(), [5, 8]); assert.deepEqual(v.targets[8].sort(), ['A', 'E']); assert.deepEqual(v.targets[5], ['E']); assert.ok(!('targets' in view(g, 'E').pending));
+  refuse(g, 'M', { type: 'command-warren', clearing: 8 }, /請選擇對象/); refuse(g, 'M', { type: 'command-warren', clearing: 8, target: 'M' }, /不能選/); assert.deepEqual(kinds(g), ['command-warren'], '被拒絕後問題還在');
+  act(g, 'M', { type: 'command-warren', clearing: 8, target: 'E' }); assert.equal(g.battle.defender, 'E');
+  const h = blank(game(3)); perm(h, 'M', 'Command Warren'); W(h, 5, 'M', 1); W(h, 5, 'E', 1); start(h); dice(h, 0, 0); assert.ok(!('targets' in view(h, 'M').pending), '沒有要選的：view 不多一個欄位'); act(h, 'M', { type: 'command-warren', clearing: 5 }); assert.equal(h.battle.defender, 'E');
+}));
+test('target: Better Burrow Bank — the enemy who also draws is chosen; a wrong or missing target changes nothing; only the chosen one draws; the 2-player view and flow are unchanged', () => multi(() => {
+  const g = blank(game(3)); perm(g, 'M', 'Better Burrow Bank'); start(g);
+  assert.deepEqual(kinds(g), ['burrow-bank']); assert.deepEqual(view(g, 'M').pending.targets.sort(), ['A', 'E']); assert.ok(!('targets' in view(g, 'E').pending));
+  refuse(g, 'M', { type: 'burrow-bank', use: true }, /請選擇對象/); refuse(g, 'M', { type: 'burrow-bank', use: true, target: 'M' }, /不能選/); refuse(g, 'M', { type: 'burrow-bank', use: true, target: 'x' }, /不能選/);
+  act(g, 'M', { type: 'burrow-bank', use: true, target: 'A' }); assert.deepEqual([pl(g, 'M').hand.length, pl(g, 'E').hand.length, pl(g, 'A').hand.length], [1, 0, 1]); assert.ok(g.log.some((l) => /貓 使用 Better Burrow Bank，與 甲 各抽 1 張/.test(l)));
+  const h = blank(game(3)); perm(h, 'M', 'Better Burrow Bank'); start(h); act(h, 'M', { type: 'burrow-bank', use: false }); assert.deepEqual(h.pending, [], '放棄不需要對象'); assert.equal(pl(h, 'A').hand.length, 0);
+  const t = blank(fresh()); perm(t, 'M', 'Better Burrow Bank'); start(t); assert.deepEqual(R.view(t, 'M').pending, { who: 'M', kind: 'burrow-bank' }); act(t, 'M', { type: 'burrow-bank', use: true }); assert.equal(pl(t, 'E').hand.length, 1);
+}));
+test('target: Stand and Deliver! — only enemies with cards are legal (the count is public, the content is not looked at); one candidate may be omitted', () => multi(() => {
+  const g = blank(game(4)); perm(g, 'M', 'Stand and Deliver!'); give(g, 'E', 'Anvil'); give(g, 'B', 'Ambush', 'fox'); start(g); // A 沒有牌；B 手上只有一張伏擊（內容不影響名單）
+  assert.equal(g.phase, 'birdsong'); refuse(g, 'M', { type: 'stand-and-deliver' }, /請選擇對象/); refuse(g, 'M', { type: 'stand-and-deliver', target: 'A' }, /不能選/); refuse(g, 'M', { type: 'stand-and-deliver', target: 'M' }, /不能選/); assert.equal(g.ts.once.standAndDeliver, undefined, '被拒絕不消耗');
+  act(g, 'M', { type: 'stand-and-deliver', target: 'B' }); assert.equal(pl(g, 'M').hand.length, 1); assert.equal(pl(g, 'B').hand.length, 0); assert.equal(pl(g, 'B').vp, 1); assert.equal(pl(g, 'E').vp, 0, '只有被拿牌的人得分');
+  const h = blank(game(4)); perm(h, 'M', 'Stand and Deliver!'); give(h, 'B', 'Anvil'); start(h); act(h, 'M', { type: 'stand-and-deliver' }); assert.equal(pl(h, 'B').vp, 1, '只有一位手上有牌：可省略');
+  const none = blank(game(4)); perm(none, 'M', 'Stand and Deliver!'); start(none); assert.equal(none.phase, 'daylight', '沒有人有牌：不停');
+  const left = blank(game(3)); perm(left, 'M', 'Stand and Deliver!'); give(left, 'E', 'Anvil'); R.leave(left, 'E'); start(left); assert.equal(left.phase, 'daylight', '有牌的人已離開：不是合法對象');
+}));
+test('target: Codebreakers shows the hand of the chosen enemy only, names whose it is, and keeps it private', () => multi(() => {
+  const g = blank(game(3)); perm(g, 'M', 'Codebreakers'); const a = give(g, 'A', 'Sword'), e = give(g, 'E', 'Anvil'); start(g);
+  refuse(g, 'M', { type: 'codebreakers' }, /請選擇對象/); refuse(g, 'M', { type: 'codebreakers', target: 'M' }, /不能選/); assert.equal(g.ts.once.codebreakers, undefined, '被拒絕不消耗');
+  act(g, 'M', { type: 'codebreakers', target: 'A' }); assert.equal(view(g, 'M').peek.of, 'A'); assert.deepEqual(view(g, 'M').peek.cards.map((c) => c.name), [a.name]); assert.ok(!JSON.stringify(view(g, 'M').peek).includes(e.name));
+  assert.ok(!('peek' in view(g, 'E')) && !('peek' in view(g, 'A')));
+  const h = blank(fresh()); perm(h, 'M', 'Codebreakers'); give(h, 'E', 'Anvil'); start(h); act(h, 'M', { type: 'codebreakers' }); assert.equal(view(h, 'M').peek.of, 'E', '2 人局不必給對象');
+}));
+test('target: autoPlay never gets stuck on a choice — burrow-bank and command-warren are declined, and a timed-out Marquise ends her phase', () => multi(() => {
+  const g = blank(game(3)); perm(g, 'M', 'Better Burrow Bank'); perm(g, 'M', 'Command Warren'); W(g, 8, 'M', 3); W(g, 8, 'E', 1); W(g, 8, 'A', 1); start(g);
+  R.autoPlay(g, 'M'); assert.deepEqual(kinds(g), ['command-warren']); R.autoPlay(g, 'M'); assert.deepEqual(g.pending, []); assert.equal(g.battle, null); R.autoPlay(g, 'M'); assert.equal(g.active, 1);
+}));
+
+// ---- 3.3 支配卡 ----
+test('3.3.1 activate: needs 10 VP, the card in hand and Daylight; it takes no action; the card goes to the play area; the card is public afterwards', () => multi(() => {
+  const g = dayN(3, (x) => { pl(x, 'M').vp = 9; dom(x, 'M', 'fox'); }), c = pl(g, 'M').hand[0];
+  refuse(g, 'M', { type: 'activate-dominance', card: c.id }, /至少 10 分/); pl(g, 'M').vp = 10; refuse(g, 'M', { type: 'activate-dominance', card: 9999 }, /沒有這張支配卡/);
+  const anvil = give(g, 'M', 'Anvil'); refuse(g, 'M', { type: 'activate-dominance', card: anvil.id }, /沒有這張支配卡/);
+  const n = g.ts.actionsLeft, no = g.turnNo; act(g, 'M', { type: 'activate-dominance', card: c.id });
+  assert.equal(g.ts.actionsLeft, n, '不佔行動數'); assert.ok(g.turnNo > no); assert.equal(pl(g, 'M').dominance.id, c.id); assert.equal(pl(g, 'M').noScore, true); assert.ok(!pl(g, 'M').hand.some((x) => x.id === c.id)); assert.equal(pl(g, 'M').vp, 10, 'vp 留著給畫面顯示');
+  const v = view(g, 'E').players.find((p) => p.id === 'M'); assert.equal(v.dominance.id, c.id); assert.equal(v.noScore, true); assert.equal(v.vp, 10);
+  const night = dayN(3, (x) => { pl(x, 'M').vp = 12; dom(x, 'M', 'fox'); x.phase = 'birdsong'; x.ts.step = 'free'; }); refuse(night, 'M', { type: 'activate-dominance', card: pl(night, 'M').hand[0].id }, /現在不是白天/);
+}));
+test('3.3.1 activate: both factions can (the Eyrie too) and only on your own turn', () => multi(() => {
+  const g = dayN(3, (x) => { pl(x, 'E').vp = 11; dom(x, 'E', 'bird'); x.phase = 'daylight'; x.ts.step = 'play'; }, { order: ['E', 'M', 'A'] });
+  act(g, 'E', { type: 'activate-dominance', card: pl(g, 'E').hand[0].id }); assert.equal(pl(g, 'E').dominance.suit, 'bird');
+  const h = dayN(3, (x) => { pl(x, 'E').vp = 11; dom(x, 'E', 'bird'); }); refuse(h, 'E', { type: 'activate-dominance', card: pl(h, 'E').hand[0].id }, /還沒輪到/);
+}));
+test('3.3.1 after activating you can no longer score: every source of points is a no-op, nothing is logged, nothing can lower the marker, and 30 is no longer reachable', () => multi(() => {
+  const g = dayN(3, (x) => { pl(x, 'M').vp = 10; dom(x, 'M', 'fox'); give(x, 'M', 'Root Tea', 'mouse'); B(x, 2, 'M', 'workshop'); });
+  act(g, 'M', { type: 'activate-dominance', card: pl(g, 'M').hand.find((c) => c.kind === 'dominance').id });
+  const before = g.log.length; R.score(g, 'M', 5, 'test'); R.score(g, 'M', -3, 'test'); assert.equal(pl(g, 'M').vp, 10); assert.equal(g.log.length, before, '不寫得分的 log');
+  act(g, 'M', { type: 'craft', card: pl(g, 'M').hand.find((c) => c.name === 'Root Tea').id, clearings: [2] }); assert.equal(pl(g, 'M').vp, 10, '製作道具也不得分'); assert.ok(g.log.at(-1).includes('製作了 Root Tea') && !g.log.some((l) => /分（製作/.test(l)));
+  const f = dayN(3, (x) => { pl(x, 'M').vp = 29; dom(x, 'M', 'fox'); }); act(f, 'M', { type: 'activate-dominance', card: pl(f, 'M').hand[0].id }); R.score(f, 'M', 5, 'x'); assert.equal(f.status, 'play'); assert.equal(pl(f, 'M').vp, 29);
+  const b = dayN(3, (x) => { pl(x, 'M').vp = 10; dom(x, 'M', 'fox'); W(x, 8, 'M', 3); B(x, 8, 'E', 'roost'); dice(x, 0, 0); }); act(b, 'M', { type: 'activate-dominance', card: pl(b, 'M').hand[0].id });
+  act(b, 'M', { type: 'battle', clearing: 8 }); clearDecoys(b); assert.equal(bt(b, 8, 'E', 'roost'), 0, '敵人的棲木被打掉了'); assert.equal(pl(b, 'M').vp, 10, '3.2.1 的得分不再發生');
+}));
+test('3.3.2 an activated dominance card cannot be replaced, does not count against the hand limit, and is never thrown away', () => multi(() => {
+  const g = dayN(3, (x) => { pl(x, 'M').vp = 10; dom(x, 'M', 'fox'); dom(x, 'M', 'bunny'); }); const [f, b] = pl(g, 'M').hand;
+  act(g, 'M', { type: 'activate-dominance', card: f.id }); refuse(g, 'M', { type: 'activate-dominance', card: b.id }, /不能換成別張/); assert.equal(pl(g, 'M').dominance.id, f.id);
+  const k = dayN(3, (x) => { pl(x, 'M').vp = 10; dom(x, 'M', 'fox'); }); act(k, 'M', { type: 'activate-dominance', card: pl(k, 'M').hand[0].id }); R.draw(k, 'M', 4); end(k);
+  assert.equal(pl(k, 'M').hand.length, 5, '4 + 傍晚抽 1 = 5 張：不超過上限'); assert.deepEqual(kinds(k), [], '啟動的支配卡不佔手牌額度');
+  const j = dayN(3, (x) => { pl(x, 'M').vp = 10; dom(x, 'M', 'fox'); }); act(j, 'M', { type: 'activate-dominance', card: pl(j, 'M').hand[0].id }); R.draw(j, 'M', 5); end(j);
+  assert.deepEqual(kinds(j), ['discard']); assert.equal(view(j, 'M').pending.n, 1, '6 張只要棄 1 張（啟動的牌不算）'); R.autoPlay(j, 'M'); assert.equal(pl(j, 'M').dominance.suit, 'fox', '啟動的牌還在打出區'); assert.ok(!j.discard.some((c) => c.id === pl(j, 'M').dominance.id) && !j.availableDominance.some((c) => c.id === pl(j, 'M').dominance.id), '沒被丟掉');
+}));
+test('3.3.3 a dominance card spent for its suit goes to the available area and never the discard pile — Overwork, spent bird, Field Hospitals, the 5-card hand limit', () => multi(() => {
+  const avail = (g) => g.availableDominance.map((c) => c.suit);
+  { const g = dayN(3, (x) => { B(x, 8, 'M', 'sawmill'); dom(x, 'M', 'fox'); }); act(g, 'M', { type: 'overwork', clearing: 8, card: pl(g, 'M').hand[0].id }); assert.deepEqual(avail(g), ['fox'], 'Overwork'); assert.equal(dominated(g), 0); assert.equal(wood(g, 8), 1); }
+  { const g = dayN(3, (x) => { dom(x, 'M', 'bird'); }); act(g, 'M', { type: 'spend-bird', card: pl(g, 'M').hand[0].id }); assert.deepEqual(avail(g), ['bird'], '花鳥牌換額外行動'); assert.equal(g.ts.actionsLeft, 4); assert.equal(dominated(g), 0); }
+  { const g = dayN(3, (x) => { TK(x, 1, 'M', 'keep'); W(x, 8, 'M', 3); W(x, 8, 'E', 1); dice(x, 0, 3); }), c = dom(g, 'M', 'fox'); R.startBattle(g, 'E', 8, 'M'); // E 攻擊（E 打 3 個命中，M 防守）：貓有戰士被打掉，才問野戰醫院
+    for (let i = 0; i < 20 && g.pending.length && g.pending[0].kind !== 'field-hospital'; i++) R.autoPlay(g, g.pending[0].who);
+    assert.equal(g.pending[0]?.kind, 'field-hospital', '走到野戰醫院'); assert.ok(view(g, 'M').pending.cards.includes(c.id)); act(g, 'M', { type: 'field-hospital', card: c.id }); assert.deepEqual(avail(g), ['fox'], 'Field Hospitals'); assert.equal(dominated(g), 0); }
+  { const g = dayN(3, (x) => { dom(x, 'M', 'fox'); R.draw(x, 'M', 5); }); end(g); assert.equal(g.pending[0].kind, 'discard'); const over = view(g, 'M').pending.n, d = pl(g, 'M').hand.find((c) => c.kind === 'dominance'), rest = pl(g, 'M').hand.filter((c) => c !== d).slice(0, over - 1).map((c) => c.id); const restCards = rest.map((id) => pl(g, 'M').hand.find((c) => c.id === id)), expected = [d, ...restCards].filter((c) => c.kind === 'dominance').map((c) => c.suit).sort(); act(g, 'M', { type: 'discard', cards: [d.id, ...rest] }); assert.deepEqual(avail(g).sort(), expected, '超過上限時棄掉的每一張支配卡都進可被拿取區'); assert.ok(avail(g).includes('fox')); assert.equal(dominated(g), 0); }
+}));
+test('3.3.3 dominance cards cannot be crafted (2.1.6)', () => multi(() => {
+  const g = dayN(3, (x) => { for (const c of [2, 5, 9]) B(x, c, 'M', 'workshop'); dom(x, 'M', 'mouse'); }); refuse(g, 'M', { type: 'craft', card: pl(g, 'M').hand[0].id, clearings: [] }, /支配卡不能製作/); assert.equal(pl(g, 'M').hand.length, 1);
+}));
+test('3.3.4 take: during Daylight, spend a card of the same suit (bird is wild) to take an available dominance card into hand; no action cost; the spent card is discarded', () => multi(() => {
+  const mk = () => dayN(3, (x) => { availDom(x, 'mouse'); give(x, 'M', 'Anvil'); give(x, 'M', 'Sword'); give(x, 'M', 'Birdy Bindle'); });
+  const g = mk(), card = g.availableDominance[0], [anvil, sword] = pl(g, 'M').hand;
+  refuse(g, 'M', { type: 'take-dominance', card: card.id, pay: anvil.id }, /相同花色/); refuse(g, 'M', { type: 'take-dominance', card: 9999, pay: sword.id }, /沒有這張支配卡/); refuse(g, 'M', { type: 'take-dominance', card: card.id, pay: 9999 }, /沒有這張牌/); refuse(g, 'M', { type: 'take-dominance', card: card.id }, /沒有這張牌/);
+  const n = g.ts.actionsLeft; act(g, 'M', { type: 'take-dominance', card: card.id, pay: sword.id }); assert.equal(g.ts.actionsLeft, n, '不佔行動數'); assert.ok(pl(g, 'M').hand.some((c) => c.id === card.id), '進手牌'); assert.deepEqual(g.availableDominance, []); assert.ok(g.discard.some((c) => c.id === sword.id), '付出的牌進棄牌堆');
+  const h = mk(); act(h, 'M', { type: 'take-dominance', card: h.availableDominance[0].id, pay: pl(h, 'M').hand[2].id }); assert.ok(pl(h, 'M').hand.some((c) => c.kind === 'dominance'), '鳥牌通用');
+  const e = mk(); e.phase = 'birdsong'; e.ts.step = 'free'; refuse(e, 'M', { type: 'take-dominance', card: e.availableDominance[0].id, pay: pl(e, 'M').hand[1].id }, /現在不是白天/);
+}));
+test('3.3.4 take: paying with another dominance card puts that one in the available area (3.3.3), so the cards swap places', () => multi(() => {
+  const g = dayN(3, (x) => { availDom(x, 'fox'); dom(x, 'M', 'bird'); }), mine = pl(g, 'M').hand.find((c) => c.kind === 'dominance'), theirs = g.availableDominance[0]; // 鳥牌通用，所以手上的鳥支配卡可以付去換狐支配卡
+  act(g, 'M', { type: 'take-dominance', card: theirs.id, pay: mine.id }); assert.deepEqual(g.availableDominance.map((c) => c.id), [mine.id], '付出的支配卡進可被拿取區'); assert.ok(pl(g, 'M').hand.some((c) => c.id === theirs.id)); assert.ok(!pl(g, 'M').hand.some((c) => c.id === mine.id)); assert.equal(dominated(g), 0);
+}));
+test('3.3.3 reshuffle: when the deck runs out only the discard pile is shuffled back; available dominance cards stay where they are', () => multi(() => {
+  const g = dayN(3, (x) => { availDom(x, 'bird'); }), keep = g.availableDominance[0].id; g.discard = g.deck.splice(0);
+  R.draw(g, 'M', 100); assert.deepEqual(g.availableDominance.map((c) => c.id), [keep]); assert.ok(!pl(g, 'M').hand.some((c) => c.id === keep), '可被拿取區的牌沒被抽走'); assert.equal(pl(g, 'M').hand.length, 53, '54 張 - 可被拿取區 1 張 = 53 張都進了手牌'); assert.equal(g.deck.length + g.discard.length, 0);
+  assert.equal(cardsOf(g).length, 54);
+}));
+const winG = (suit, setup) => dayN(3, (x) => { const m = pl(x, 'M'); m.dominance = dom(x, 'M', suit); m.hand.splice(m.hand.indexOf(m.dominance), 1); m.noScore = true; m.vp = 12; setup(x); }); // M 已啟動支配卡；再擺盤面
+const atBirdsong = (g) => { g.pending = []; g.phase = 'birdsong'; g.ts.step = 'bank'; R.settle(g); return g; };
+function winCase(suit, ok, no, label) {
+  for (const [setup, expect] of [[ok, true], [no, false]]) {
+    const g = atBirdsong(winG(suit, setup)); assert.equal(g.status, expect ? 'over' : 'play', `${label} ${expect ? '應該贏' : '不該贏'}`);
+    if (expect) { assert.deepEqual(g.winners, ['M']); assert.deepEqual(g.pending, []); assert.ok(g.log.at(-1).includes('支配卡'), g.log.at(-1)); }
+  }
+}
+const SUIT = { fox: [1, 6, 8, 12], bunny: [3, 4, 5, 10], mouse: [2, 7, 9, 11] };
+test('3.3.1 I fox / bunny / mouse dominance: you win by ruling three clearings of that suit at the start of your Birdsong; two, a tie, or other suits do not count; a building counts toward ruling', () => multi(() => {
+  for (const [suit, cs] of Object.entries(SUIT)) {
+    assert.ok(cs.every((c) => D.MAP[c].suit === suit));
+    const others = Object.entries(SUIT).filter(([s]) => s !== suit).flatMap(([, v]) => v);
+    winCase(suit, (x) => { for (const c of cs.slice(0, 3)) W(x, c, 'M', 1); }, (x) => { for (const c of cs.slice(0, 2)) W(x, c, 'M', 1); for (const c of cs.slice(2)) { W(x, c, 'M', 1); W(x, c, 'E', 1); } }, `${suit} 三個 / 兩個加並列`);
+    winCase(suit, (x) => { for (const c of cs.slice(0, 2)) W(x, c, 'M', 1); B(x, cs[2], 'M', 'sawmill'); }, (x) => { for (const c of cs.slice(0, 2)) W(x, c, 'M', 1); for (const c of others) W(x, c, 'M', 3); }, `${suit} 建築也算統治 / 別的花色統治再多也不算`);
+  }
+}));
+test('3.3.1 II bird dominance: you win by ruling two clearings in opposite corners (1-3 or 2-4); adjacent corners, a tie, or no corner at all do not count', () => multi(() => {
+  winCase('bird', (x) => { W(x, 1, 'M', 1); W(x, 3, 'M', 1); }, (x) => { W(x, 1, 'M', 1); W(x, 2, 'M', 1); W(x, 3, 'E', 1); }, '1-3');
+  winCase('bird', (x) => { W(x, 2, 'M', 1); B(x, 4, 'M', 'workshop'); }, (x) => { W(x, 2, 'M', 1); W(x, 3, 'M', 1); W(x, 4, 'E', 1); W(x, 4, 'M', 1); }, '2-4（並列 = 沒人統治）');
+  winCase('bird', (x) => { for (const c of D.CORNERS) W(x, c, 'M', 1); }, (x) => { for (const c of CL.filter((y) => !D.CORNERS.includes(y))) W(x, c, 'M', 2); }, '四個角落 / 整張圖都統治但沒有角落');
+}));
+test('3.3.1 a dominance card only wins once it is activated, only at the start of Birdsong, and only for the Birdsong owner', () => multi(() => {
+  const held = dayN(3, (x) => { dom(x, 'M', 'fox'); for (const c of [1, 6, 8]) W(x, c, 'M', 1); }); atBirdsong(held); assert.equal(held.status, 'play', '手上有但沒啟動');
+  const day = winG('fox', (x) => { for (const c of [1, 6, 8]) W(x, c, 'M', 1); }); R.settle(day); assert.equal(day.status, 'play', '白天不判勝利');
+  const other = winG('fox', (x) => { for (const c of [1, 6, 8]) W(x, c, 'M', 1); }); other.pending = []; other.active = 1; other.ts.seat = 1; other.phase = 'birdsong'; other.ts.step = 'bank'; R.settle(other); assert.equal(other.status, 'play', '輪到別人的鳥歌不算他的');
+}));
+test('3.3.1 timing: the win is judged at the very start of Birdsong, before any Birdsong effect — no Better Burrow Bank question, no wood, no Royal Claim', () => multi(() => {
+  const g = winG('fox', (x) => { for (const c of [1, 6, 8]) W(x, c, 'M', 1); perm(x, 'M', 'Better Burrow Bank'); perm(x, 'M', 'Royal Claim'); B(x, 2, 'M', 'sawmill'); }), vp = pl(g, 'M').vp;
+  const asked = [], ask0 = R.ask; R.ask = (...x) => { asked.push(x[2]); return ask0(...x); }; // 偷看有哪些待決定被排進佇列（勝利會清掉佇列，光看 g.pending 看不出有沒有問過）
+  try { end(g); end(g, 'E'); end(g, 'A'); } finally { R.ask = ask0; } // 一整輪之後回到 M 的鳥歌
+  assert.equal(g.status, 'over'); assert.deepEqual(g.winners, ['M']); assert.equal(wood(g, 2), 0, '鳥歌的木頭還沒放'); assert.deepEqual(g.pending, []); assert.ok(!asked.includes('burrow-bank'), 'Better Burrow Bank 連問都沒問'); assert.equal(pl(g, 'M').vp, vp);
+  userErr(() => R.act(g, 'M', { type: 'end-phase' }), /不在進行中/); assert.deepEqual(view(g, 'E').winners, ['M']);
+  const p = winG('bird', (x) => { W(x, 1, 'M', 1); W(x, 3, 'M', 1); }); end(p); end(p, 'E'); end(p, 'A'); assert.equal(p.status, 'over');
+}));
+
+// ---- 離開與交棒 ----
+const beginSeats = (fn) => { const T = R.T, b0 = T.begin, seats = []; T.begin = (g, seat) => { seats.push(seat); return b0(g, seat); }; try { fn(); } finally { T.begin = b0; } return seats; }; // 記下每個「真的開始的回合」的座位：離開的人不該有自己的回合
+test('leave: the turn passes over players who left; their pieces stay on the map; they are never a decider or a target; two players left still play; a leaver never gets a turn of their own', () => multi(() => {
+  const g = dayN(4, (x) => { W(x, 8, 'A', 3); W(x, 8, 'M', 2); }); assert.equal(g.active, 0);
+  const seats = beginSeats(() => { assert.equal(R.leave(g, 'A'), 3); end(g); end(g, 'E'); end(g, 'B'); }); assert.deepEqual(seats, [1, 3, 0], '座位 2（A，離開）從來沒有開始過回合：M → E → B → M');
+  const g0 = dayN(4, (x) => { W(x, 8, 'A', 3); W(x, 8, 'M', 2); }); assert.equal(R.leave(g0, 'A'), 3); assert.equal(w(g, 8, 'A'), 3, '棋子留在地圖上'); assert.equal(pl(g, 'A').in, false);
+  end(g0); assert.equal(g0.active, 1); end(g0, 'E'); assert.equal(g0.active, 3, '跳過離開的 A（座位 2），輪到 B'); assert.equal(g0.turn, 3); end(g0, 'B'); assert.equal(g0.active, 0);
+  assert.equal(R.leave(g0, 'B'), 2); assert.equal(g0.status, 'play'); end(g0); assert.equal(g0.active, 1); end(g0, 'E'); assert.equal(g0.active, 0, '剩 2 人：照樣輪流');
+}));
+test('leave: the active player quitting hands the turn straight to the next player still in; the turn they were in never resumes', () => multi(() => {
+  const g = dayN(4, () => {}, { seat: 1 }); assert.equal(g.active, 1); const no = g.turnNo;
+  assert.equal(R.leave(g, 'E'), 3); assert.equal(g.active, 2, '座位 1 離開：交給座位 2'); assert.equal(g.turn, 2); assert.equal(g.ts.seat, 2); assert.ok(g.turnNo > no);
+  R.autoPlay(g, 'A'); assert.equal(g.active, 3); R.autoPlay(g, 'B'); assert.equal(g.active, 0);
+  const h = dayN(3); assert.equal(R.leave(h, 'M'), 2); assert.equal(h.active, 1); assert.equal(h.ts.seat, 1);
+}));
+test('leave: a leaver\'s own decisions are dropped, someone else\'s stay, and a battle they were in is aborted', () => multi(() => {
+  const g = blank(game(4)); perm(g, 'M', 'Better Burrow Bank'); start(g); assert.deepEqual(kinds(g), ['burrow-bank']); R.leave(g, 'A'); assert.deepEqual(kinds(g), ['burrow-bank'], '別人的決定留著'); assert.equal(R.leave(g, 'M'), 2); assert.deepEqual(g.pending, [], '自己的決定被丟掉'); assert.equal(g.active, 1, '回合交給下一位還在局內的人');
+  const h = dayN(3, (x) => { W(x, 8, 'M', 3); W(x, 8, 'A', 2); dice(x, 0, 0); }); act(h, 'M', { type: 'battle', clearing: 8, target: 'A' }); assert.ok(h.battle); R.leave(h, 'A'); assert.equal(h.battle, null); assert.ok(h.players[h.turn].in);
+}));
+test('leave during setup: that faction is skipped and the others still finish setup', () => multi(() => {
+  const g = R.create([POOL.M, POOL.E, POOL.A]); R.leave(g, 'M'); R.settle(g); // 貓離開：不設定；鳥沒有要塞，自選角落
+  assert.equal(g.pending[0]?.kind, 'setup-corner', '貓在放要塞之前就離開：沒有要塞，鳥自選角落（7.3.2）'); R.autoPlay(g, 'E'); R.autoPlay(g, 'E'); assert.equal(g.status, 'play'); assert.equal(g.active, 1, '座位 0 離開，先手是第一個還在局內的人');
+  const h = R.create([POOL.E, POOL.M, POOL.A]); R.act(h, 'M', { type: 'setup-keep', clearing: 1 }); assert.deepEqual(kinds(h), ['setup-buildings']); R.leave(h, 'E'); assert.deepEqual(kinds(h), ['setup-buildings'], '別人的設定決定留著');
+  assert.deepEqual(beginSeats(() => R.autoPlay(h, 'M')), [1], '第一個回合直接從座位 1 開始，離開的座位 0 從來沒有開始過');
+  assert.equal(h.phase !== 'setup', true, '鳥離開了：貓設定完就開局'); assert.equal(h.status, 'play'); assert.deepEqual(h.pending, []); assert.equal(h.active, 1, '座位 0（鳥）離開，先手是第一個還在局內的人');
+  const k = R.create([POOL.M, POOL.E, POOL.A]); R.act(k, 'M', { type: 'setup-keep', clearing: 1 }); R.leave(k, 'M'); assert.equal(k.status, 'play'); assert.deepEqual(kinds(k), ['setup-leader'], '貓走了，鳥的棲木照樣放在要塞對角（要塞已經放下了）'); R.autoPlay(k, 'E'); assert.equal(k.phase !== 'setup', true); assert.equal(k.active, 1);
+}));
+test('leave: when one is left R.leave returns 1 (the server closes the room) and the game stays readable', () => multi(() => {
+  const g = dayN(3); assert.equal(R.leave(g, 'A'), 2); assert.equal(R.leave(g, 'E'), 1); R.autoPlay(g, 'M'); assert.ok(R.view(g, 'M'));
+}));
+
+// ---- view 與隱藏資訊 ----
+test('view: players carry dominance / noScore (the card only once activated), availableDominance is public; a dominance card in hand is invisible to everyone else; the 2-player view only gains fields', () => multi(() => {
+  const g = dayN(3, (x) => { dom(x, 'M', 'fox'); availDom(x, 'bird'); });
+  for (const pid of ['E', 'A', 'nobody']) { const v = view(g, pid); assert.ok(!JSON.stringify(v).includes('three fox clearings'), `${pid} 看得到 M 手上的支配卡`); assert.equal(v.players.find((p) => p.id === 'M').dominance, null); assert.equal(v.players.find((p) => p.id === 'M').handCount, 1); assert.deepEqual(v.availableDominance.map((c) => c.suit), ['bird']); }
+  assert.ok(view(g, 'M').hand.some((c) => c.kind === 'dominance'), '自己看得到');
+  const two = view(fresh(), 'M'); assert.deepEqual(two.availableDominance, []); assert.deepEqual(two.players.map((p) => [p.dominance, p.noScore]), [[null, false], [null, false]]);
+}));
+test('autoPlay (timeout) never activates or takes a dominance card, even when every player could — and it never gets stuck with one in hand', () => multi(() => {
+  for (let i = 0; i < 12; i++) {
+    const g = R.create([POOL.M, POOL.E, POOL.A].sort(() => Math.random() - 0.5)); R.act(g, 'M', { type: 'setup-keep', clearing: 1 }); R.autoPlay(g, 'M'); R.act(g, 'E', { type: 'setup-leader', leader: 'builder' });
+    for (const p of g.players) g.deck.push(...p.hand.splice(0)); g.availableDominance = []; // 牌全部回牌堆，再由我們分配：每人 1 張支配卡 + 可被拿取區 1 張
+    const take = () => g.deck.splice(g.deck.findIndex((c) => c.kind === 'dominance'), 1)[0];
+    for (const p of g.players) { p.vp = 12; p.hand.push(take()); }
+    const left = take(); g.availableDominance.push(left); g.deck = shuffle(g.deck);
+    for (let steps = 0; steps < 400 && g.status === 'play'; steps++) R.autoPlay(g, g.players[g.turn].id);
+    assert.ok(g.players.every((p) => p.dominance === null && p.noScore === false), '超時代打不會啟動支配卡'); assert.ok(g.availableDominance.some((c) => c.id === left.id), '可被拿取區的牌沒被拿走（也不會被洗回去）');
+    assert.ok(g.turnNo > 20, '遊戲一直在往前走，沒有卡住');
+  }
+}));
+const seen2 = (g, obs) => ({ view: R.view(g, obs), spectator: R.view(g, 'nobody'), log: g.log, discard: g.discard.map((c) => c.id), avail: g.availableDominance.map((c) => c.id), pending: g.pending, board: g.board, c: [g.turnNo, g.seq, g.turn, g.sig, g.status, g.active, g.phase], p: g.players.map((p) => [p.vp, p.hand.length, p.noScore, p.dominance?.id ?? null, p.persistent.map((c) => c.id)]) });
+test('hidden: two worlds that differ only in M\'s hand (a dominance card vs an ordinary card) look identical to everyone else for a whole round, and a refused activation changes nothing', () => multi(() => {
+  const mk = (names) => { const g = blank(game(3)); for (const n of names) n === 'dom' ? dom(g, 'M', 'fox') : give(g, 'M', n); give(g, 'E', 'Anvil'); give(g, 'A', 'Sword'); return start(g); };
+  const gA = mk(['dom', 'Travel Gear', 'Bake Sale']), gB = mk(['Root Tea', 'Birdy Bindle', 'Crossbow']);
+  assert.notDeepEqual(pl(gA, 'M').hand.map((c) => c.kind), pl(gB, 'M').hand.map((c) => c.kind)); gA.deck = gB.deck = gA.deck.slice(); gB.deck = gA.deck.slice(); // 兩邊同一副牌堆順序，之後抽到的牌也一樣
+  const eq = (what) => { for (const obs of ['E', 'A']) { const a = JSON.stringify(seen2(gA, obs)), b = JSON.stringify(seen2(gB, obs)); if (a !== b) { const x = seen2(gA, obs), y = seen2(gB, obs); const k = Object.keys(x).find((key) => JSON.stringify(x[key]) !== JSON.stringify(y[key])); assert.fail(`${what}：${obs} 看得出兩個世界不同（${k}）`); } } };
+  eq('開局'); for (const g of [gA, gB]) { pl(g, 'M').vp = 3; }
+  for (const g of [gA, gB]) { const before = snap(g); userErr(() => R.act(g, 'M', { type: 'activate-dominance', card: pl(g, 'M').hand[0].id }), /./); assert.equal(snap(g), before, '被拒絕的啟動不動狀態'); }
+  eq('M 試著啟動被拒絕'); for (const [pid, who] of [['M', 'M'], ['E', 'E'], ['A', 'A']]) { for (const g of [gA, gB]) act(g, who, { type: 'end-phase' }); eq(`${pid} 結束白天`); }
+}));
+const probeT = (g) => Object.fromEntries(['M', 'E', 'A', 'B', undefined, 'zzz'].map((t) => { try { R.act(structuredClone(g), 'M', { type: 'stand-and-deliver', ...(t ? { target: t } : {}) }); return [String(t), 'ok']; } catch (e) { return [String(t), e.message]; } })); // 每個 target 試一遍（在複本上），回傳「接受 / 錯誤訊息」
+test('hidden: the Stand and Deliver! target list depends only on public hand COUNTS — two worlds with the same counts and different cards accept exactly the same targets with the same errors', () => multi(() => {
+  const mk = (hands) => { const g = blank(game(4)); perm(g, 'M', 'Stand and Deliver!'); for (const [pid, names] of Object.entries(hands)) for (const n of names) give(g, pid, n); return start(g); };
+  const mkDom = (domAt) => { const g = blank(game(4)); perm(g, 'M', 'Stand and Deliver!'); for (const pid of ['E', 'A', 'B']) { if (pid === domAt) dom(g, pid, 'fox'); else if (pid !== 'A') give(g, pid, 'Anvil'); } return start(g); }; // A 永遠 0 張；另一位手上「只有支配卡」vs「只有普通牌」：張數相同，內容不同
+  assert.deepEqual(probeT(mkDom('E')), probeT(mkDom('B')), '支配卡在 E 手上或 B 手上，能選的對象一模一樣（因為兩人都是 1 張）'); for (const w of ['E', 'B']) assert.equal(probeT(mkDom(w)).E, 'ok'), assert.equal(probeT(mkDom(w)).B, 'ok');
+  const gA = mk({ E: ['Anvil'], A: [], B: ['Ambush'] }), gB = mk({ E: ['Ambush'], A: [], B: ['Root Tea'] });
+  assert.deepEqual(probeT(gA), probeT(gB)); assert.equal(probeT(gA).A, '這個對象現在不能選', '0 張牌的不是對象'); assert.equal(probeT(gA).E, 'ok');
+  for (const t of ['E', 'B']) assert.equal(probeT(gA)[t], 'ok');
+  // Better Burrow Bank 的名單只看誰在局內
+  const bA = blank(game(3)); perm(bA, 'M', 'Better Burrow Bank'); give(bA, 'E', 'Anvil'); const bB = blank(game(3)); perm(bB, 'M', 'Better Burrow Bank'); give(bB, 'E', 'Ambush'); start(bA); start(bB);
+  assert.deepEqual(view(bA, 'M').pending.targets, view(bB, 'M').pending.targets);
+}));
+
 // ======== 隨機模擬 ========
 const rnd = (n) => randomInt(n);
 const pick = (a) => a[rnd(a.length)];
@@ -701,6 +989,7 @@ function randomReply(g) { // 只用 view 給的選項回覆
 }
 const GIFTS = ['Better Burrow Bank', 'Command Warren', 'Cobbler', 'Stand and Deliver!', 'Royal Claim', 'Tax Collector', 'Codebreakers', 'Scouting Party', 'Armorers', 'Sappers', 'Brutal Tactics'];
 let CUR = null; // 目前這局，失敗時印出來
+let QUIET = false; // 突變檢查時隨機模擬本來就會失敗，不印診斷
 function fuzzGame() {
   const g = fresh({ keep: pick(D.CORNERS), leader: pick(Object.keys(D.LEADERS)), order: rnd(2) ? ['marquise', 'eyrie'] : ['eyrie', 'marquise'] });
   CUR = g;
@@ -732,12 +1021,175 @@ function fuzzGame() {
 test('fuzz: 200 random two-player games keep every invariant after every step (cards, pieces, slots, items, turn, ts, wood, privacy)', () => {
   let over = 0, t0 = Date.now();
   for (let i = 0; i < 200; i++) {
-    try { if (fuzzGame().status === 'over') over++; } catch (e) { console.error('FUZZ 失敗的狀態：', JSON.stringify(CUR)); throw e; }
+    try { if (fuzzGame().status === 'over') over++; } catch (e) { if (!QUIET) console.error('FUZZ 失敗的狀態：', JSON.stringify(CUR)); throw e; }
   }
   assert.ok(over > 0, '模擬中至少有一局打到 30 分結束');
   for (const k of ['march', 'build', 'recruit', 'craft', 'battle', 'overwork', 'spend-bird', 'tax-collector', 'codebreakers', 'stand-and-deliver', 'royal-claim', 'end-phase', 'refused', 'autoPlay', 'peek', 'pending:field-hospital', 'pending:discard', 'pending:place-wood', 'pending:burrow-bank', 'pending:command-warren', 'pending:cobbler', 'pending:ambush']) assert.ok(seen[k] > 0, `模擬沒有覆蓋 ${k}：${JSON.stringify(seen)}`);
   // 核心的 hits / foil 是罕見路徑（要防守方戰士不夠、剩下的棋子又有不同種類），root.test.js 的核心模擬刻意覆蓋；這裡只計數、不要求，免得隨機抽中才過
   if (process.env.ROOT_FUZZ_STATS) console.log('fuzz 覆蓋', over, '局結束', Date.now() - t0, 'ms', JSON.stringify(seen));
+});
+
+// ======== 2 到 4 人隨機模擬（M1）：支配卡、選對象、離開，每一步檢查不變量 ========
+// 多人局用假派系（root-testkit.js）。假派系白天能 march / battle / end-phase，加上共用的 activate-dominance / take-dominance。
+function invariantsM(g, ctx) {
+  const all = [...g.deck, ...g.discard, ...g.availableDominance, ...g.players.flatMap((p) => [...p.hand, ...p.persistent, ...(p.dominance ? [p.dominance] : [])])].map((c) => c.id);
+  const decree = g.players.flatMap((p) => (p.decree ? Object.values(p.decree).flat() : [])), viz = decree.filter((c) => c.vizier), rest = decree.filter((c) => !c.vizier).map((c) => c.id);
+  const ids = [...all, ...rest].sort((a, b) => a - b), total = g.players.length >= 3 ? 54 : 50;
+  const want = [...Array.from({ length: 50 }, (_, i) => i), ...(total === 54 ? [52, 53, 54, 55] : [])]; // id 不連續：50、51 是 Loyal Vizier（在命令表，不算在牌堆的總數裡），支配卡是 52 到 55
+  assert.deepEqual(ids, want, `${g.players.length} 人：${total} 張牌每張恰在一處（手牌 + 牌堆 + 棄牌 + 可被拿取區 + 打出區 + 持續效果 + 命令表）`);
+  assert.equal(new Set(all).size, all.length, '沒有重複'); assert.ok(viz.every((c) => c.id >= 50 && c.id <= 51), 'Loyal Vizier 只有 50、51（支配卡用 52 到 55）');
+  if (g.players.length === 2) { assert.ok(![...all, ...rest].some((id) => id >= 50), '2 人局沒有支配卡'); assert.deepEqual(g.availableDominance, []); }
+  assert.ok(g.discard.every((c) => c.kind !== 'dominance'), '支配卡不會在棄牌堆');
+  assert.ok(g.availableDominance.every((c) => c.kind === 'dominance' && c.id >= 52), '可被拿取區只放支配卡');
+  for (const p of g.players) {
+    assert.ok(p.dominance === null || (p.dominance.kind === 'dominance' && p.noScore === true), '啟動 = 打出區有牌且 noScore'); assert.ok(p.noScore === !!p.dominance, 'noScore 只因啟動而來');
+    assert.ok(!p.hand.concat(p.persistent).some((c) => c.kind === 'dominance' && c === p.dominance), '啟動的牌不在手牌裡');
+    if (p.dominance) assert.equal(p.vp, ctx.frozen[p.id] ?? (ctx.frozen[p.id] = p.vp), '啟動之後分數不變');
+    if (p.dominance) assert.ok(p.vp >= D.DOMINANCE_VP, '啟動時至少 10 分');
+  }
+  assert.ok(Number.isInteger(g.turn) && g.players[g.turn], 'g.turn 是座位'); assert.ok(g.players[g.active].in || g.players.filter((p) => p.in).length < 2, 'g.active 是還在局內的人');
+  if (g.status === 'play') assert.ok(g.players[g.turn].in, '輪到決定的人還在局內');
+  assert.ok(g.turnNo >= ctx.no, 'turnNo 不倒退'); ctx.no = g.turnNo;
+  for (const p of g.players) assert.ok(Number.isInteger(p.vp) && p.vp >= 0);
+  assert.ok(g.log.length <= 50);
+}
+// 每種待決定用 view 給的選項回覆（多人版）
+function replyM(g) {
+  const head = g.pending[0], v = R.view(g, head.who).pending, p = pl(g, head.who);
+  switch (head.kind) {
+    case 'burrow-bank': return { type: head.kind, use: rnd(2) === 0, ...(v.targets && rnd(4) ? { target: pick(v.targets) } : {}) }; // 偶爾沒給對象：只有一位能省略，多位會被拒絕
+    case 'command-warren': { const cs = v.clearings; if (!cs.length || !rnd(3)) return { type: head.kind, clearing: null }; const c = pick(cs); return { type: head.kind, clearing: c, ...(v.targets?.[c]?.length > 1 ? { target: pick(v.targets[c]) } : {}) }; }
+    case 'setup-corner': return { type: head.kind, clearing: pick(v.corners) };
+    default: return randomReply(g);
+  }
+}
+function actionM(g, p) {
+  const ws = myW(g, p), kind = pick(['march', 'march', 'battle', 'battle', 'end-phase', 'end-phase', 'end-phase', 'activate', 'take', 'sad', 'cb', 'spend']);
+  const foes = g.players.filter((q) => q !== p && q.in);
+  switch (kind) {
+    case 'march': { const from = ws.length ? pick(ws) : pick(CL); return { type: 'march', from, to: pick(MAPADJ[from]), n: 1 + rnd(Math.max(1, w(g, from, p.id))) }; }
+    case 'battle': { const c = ws.length ? pick(ws) : pick(CL), f = R.T.foesAt(g, p.id, c); return { type: 'battle', clearing: c, ...(f.length && rnd(3) ? { target: pick(f) } : rnd(5) === 0 ? { target: pick(foes).id } : {}) }; }
+    case 'activate': { const c = p.hand.find((x) => x.kind === 'dominance'); return { type: 'activate-dominance', card: (c ?? pick(p.hand.length ? p.hand : [{ id: -1 }])).id }; }
+    case 'take': return { type: 'take-dominance', card: (g.availableDominance.length ? pick(g.availableDominance) : { id: 52 }).id, pay: (p.hand.length ? pick(p.hand) : { id: -1 }).id };
+    case 'sad': return { type: 'stand-and-deliver', ...(rnd(2) ? { target: pick(foes).id } : {}) };
+    case 'cb': return { type: 'codebreakers', ...(rnd(2) ? { target: pick(foes).id } : {}) };
+    case 'spend': return { type: 'spend-bird', card: (p.hand.find((c) => c.suit === 'bird') ?? { id: -1 }).id };
+    default: return { type: 'end-phase' };
+  }
+}
+const SEATING = [['M', 'E'], ['E', 'M'], ['M', 'E', 'A'], ['A', 'M', 'E'], ['E', 'A', 'M'], ['M', 'E', 'A', 'B'], ['B', 'E', 'A', 'M'], ['A', 'B', 'M', 'E']];
+let CURM = null; const seenM = {}; const hitM = (k) => { seenM[k] = (seenM[k] || 0) + 1; };
+function fuzzGameM(maxTurns = 90) {
+  const order = pick(SEATING), n = order.length, g = game(n, { order, keep: pick(D.CORNERS), leader: pick(Object.keys(D.LEADERS)) }); CURM = g;
+  g.availableDominance.length = 0; const ctx = { frozen: {}, no: g.turnNo };
+  for (const p of g.players) for (const name of sample(GIFTS, rnd(4))) { const i = g.deck.findIndex((c) => c.name === name); if (i >= 0 && !p.persistent.some((c) => c.name === name)) p.persistent.push(...g.deck.splice(i, 1)); }
+  if (n >= 3) for (const p of g.players) { if (rnd(2)) { const i = g.deck.findIndex((c) => c.kind === 'dominance'); if (i >= 0) p.hand.push(...g.deck.splice(i, 1)); } if (rnd(2)) p.vp = 8 + rnd(25); } // 讓支配卡有機會被啟動、也有機會直接到 30
+  for (const p of g.players) if (rnd(3) === 0) for (let i = 1 + rnd(3); i > 0; i--) { const c = pick(CL); if (R.canPlace(g, p.id, c, 'warrior')) R.place(g, p.id, c, 'warrior', 1 + rnd(4)); } // 多一點戰士，戰鬥與統治才有機會發生
+  R.settle(g); invariantsM(g, ctx);
+  let turns = 0, ts0 = null, left = 0;
+  for (let step = 0; g.status === 'play' && turns <= maxTurns; step++) {
+    assert.ok(step < 9000, '模擬沒有收斂');
+    if (g.ts !== ts0) { ts0 = g.ts; turns++; }
+    if (n >= 3 && left < n - 2 && rnd(160) === 0) { const q = pick(g.players.filter((x) => x.in)); R.leave(g, q.id); left++; hitM('leave'); invariantsM(g, ctx); if (g.status !== 'play') break; continue; }
+    const head = g.pending[0], who = head ? head.who : g.players[g.active].id, p = pl(g, who);
+    if (!p.in) { R.settle(g); assert.ok(g.players[g.turn].in || g.status !== 'play', '離開的人不能卡住遊戲'); continue; }
+    const before = rnd(3) === 0 ? snap(g) : null;
+    try {
+      if (head) { hitM('pending:' + head.kind); if (rnd(6) === 0) { R.autoPlay(g, who); hitM('autoPlay'); } else R.act(g, who, replyM(g)); }
+      else if (rnd(20) === 0) { R.autoPlay(g, who); hitM('autoPlay'); }
+      else { const a = actionM(g, p); R.act(g, who, a); hitM(a.type); if (a.type === 'battle' && a.target) hitM('battle:target'); }
+    } catch (e) { if (!e.user) throw e; hitM('refused'); if (before) assert.equal(snap(g), before, '被拒絕的動作動到狀態'); }
+    invariantsM(g, ctx);
+    if (g.battle) hitM('battle');
+    if (n >= 3 && step % 9 === 0) for (const q of g.players) { // 隱私：別人的 view 看不到我手上的支配卡內容與 peek
+      const v = R.view(g, q.id), json = JSON.stringify(v); assert.ok(v.players.every((x) => !('hand' in x) && !('peek' in x)));
+      for (const o of g.players) if (o !== q) for (const c of o.hand.filter((x) => x.kind === 'dominance')) assert.ok(!json.includes(`"id":${c.id},"name":"Dominance"`) || g.availableDominance.some((x) => x.id === c.id) || o.dominance?.id === c.id, '手上的支配卡洩漏給別人');
+    }
+  }
+  return g;
+}
+test('fuzz (M1): 240 random games with 2, 3 and 4 players (the test factions fill the table) keep every invariant after every step — 54-card conservation, dominance never in the discard, frozen score after activation, active and turn are players still in, turnNo never goes back, refused acts change nothing', () => multi(() => {
+  const by = {}; let t0 = Date.now();
+  for (let i = 0; i < 240; i++) {
+    let g; try { g = fuzzGameM(); } catch (e) { if (!QUIET) console.error('FUZZ(M1) 失敗的狀態：', JSON.stringify(CURM)); throw e; }
+    const k = g.players.length + '人'; (by[k] ??= { n: 0, over: 0, dom: 0 }).n++; if (g.status === 'over') by[k].over++; if (g.players.some((p) => p.dominance)) by[k].dom++;
+  }
+  for (const k of ['activate-dominance', 'take-dominance', 'refused', 'autoPlay', 'march', 'battle', 'end-phase', 'battle:target', 'pending:burrow-bank', 'pending:command-warren', 'pending:discard', 'leave', 'stand-and-deliver', 'codebreakers']) assert.ok(seenM[k] > 0, `模擬沒有覆蓋 ${k}：${JSON.stringify(seenM)}`);
+  for (const k of ['2人', '3人', '4人']) assert.ok(by[k]?.n >= 20, `${k} 的局數太少：${JSON.stringify(by)}`);
+  assert.ok(by['3人'].dom + by['4人'].dom > 0, '至少有一局有人啟動支配卡');
+  if (process.env.ROOT_FUZZ_STATS) console.log('fuzz(M1) 局數與結束', JSON.stringify(by), Date.now() - t0, 'ms', JSON.stringify(seenM));
+}));
+
+// ======== M1 突變檢查：故意弄壞多人／支配卡的規則（副本寫到系統暫存目錄），對應的測試必須失敗 ========
+// 四個引擎檔（root.js、root-game.js、root-marquise.js、root-eyrie.js）每次都複製一份到暫存目錄、套上突變、require 進來，跟正在跑的那一份互不污染。
+const os = require('node:os');
+function loadMutant(patches) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'root-m1-mut-'));
+  try {
+    for (const f of ['root.js', 'root-game.js', 'root-marquise.js', 'root-eyrie.js', 'root-data.js']) {
+      let src = fs.readFileSync(path.join(__dirname, f), 'utf8');
+      for (const [from, to] of patches[f] ?? []) { assert.equal(src.split(from).length - 1, 1, `突變來源要剛好出現一次（${f}）：${from}`); src = src.replace(from, to); }
+      fs.writeFileSync(path.join(tmp, f), src.replaceAll("require('./game')", `require('${path.join(__dirname, 'game')}')`));
+    }
+    const R2 = require(path.join(tmp, 'root-game.js'));
+    return { R2, tmp };
+  } catch (e) { fs.rmSync(tmp, { recursive: true, force: true }); throw e; }
+}
+function purge(tmp) { for (const k of Object.keys(require.cache)) if (k.startsWith(tmp)) delete require.cache[k]; fs.rmSync(tmp, { recursive: true, force: true }); }
+const MUT_M = [
+  // [檔, 原文, 改壞, 應該抓到它的測試名稱, 說明]
+  ['root.js', "const toDiscard = (g, card) => (card.kind === 'dominance' ? g.availableDominance : g.discard).push(card);", 'const toDiscard = (g, card) => g.discard.push(card);', /^3\.3\.3 a dominance card spent|^3\.3\.3 toDiscard|^3\.3\.3 every place|^fuzz \(M1\)/, '支配卡進了棄牌堆而不是可被拿取區'],
+  ['root.js', "if (p.noScore) return;", '', /^3\.3\.1 after activating|^3\.3\.1 score\(\)|^fuzz \(M1\)/, '啟動後仍然得分'],
+  ['root.js', "if (card.kind === 'dominance') err('支配卡不能製作'); // 2.1.6", '', /^3\.3\.3 dominance cards cannot be crafted|^2\.1\.6/, '支配卡可以被製作'],
+  ['root.js', "deck: shuffle(buildDeck({ dominance: players.length >= 3 })),", 'deck: shuffle(buildDeck({ dominance: true })),', /^5\.1\.3 the deck|^5\.1 create|^fuzz \(M1\)/, '2 人局也放進支配卡'],
+  ['root.js', "deck: shuffle(buildDeck({ dominance: players.length >= 3 })),", 'deck: shuffle(buildDeck({ dominance: false })),', /^5\.1\.3 the deck|^5\.1 create|^fuzz \(M1\)/, '3 到 4 人局沒有支配卡'],
+  ['root.js', "if (!g.deck.length) { if (!g.discard.length) break; g.deck = shuffle(g.discard); g.discard = []; }", "if (!g.deck.length) { if (!g.discard.length && !g.availableDominance.length) break; g.deck = shuffle([...g.discard, ...g.availableDominance]); g.discard = []; g.availableDominance = []; }", /^3\.3\.3 reshuffle|^fuzz \(M1\)/, '可被拿取區的牌被洗回牌堆'],
+  ['root.js', "const free = shuffle(keys.filter((f) => !taken.includes(f)));", "const free = shuffle(keys.slice());", /^5\.1\.1 create/, '補派系時不排除已被選走的（會重複）'],
+  ['root.js', ".sort((a, b) => (FACTIONS[facs[a]].setupOrder ?? 99) - (FACTIONS[facs[b]].setupOrder ?? 99));", ".sort((a, b) => a - b);", /^5\.1\.7 setup order|^5\.1\.7 the setup chain/, '設定順序用座位而不是 setupOrder'],
+  ['root-game.js', "if (dominanceWins(g, p)) { R.win(g, p.id, `${p.name} 的支配卡（${p.dominance.suit}）達成勝利條件，獲勝`); return true; }", '', /^3\.3\.1 (I|II)|^3\.3\.1 timing|^3\.3\.1 a dominance card only|^fuzz \(M1\)/, '勝利檢查被拿掉'],
+  ['root-game.js', "      if (dominanceWins(g, p)) {", "      if (g.ts.once.late && dominanceWins(g, p)) {", /^3\.3\.1 (I|II)|^3\.3\.1 timing|^fuzz \(M1\)/, '勝利檢查不在鳥歌開始（改成永遠不跑）'],
+  ['root-game.js', "    bank(g, p) {\n      if (dominanceWins(g, p))", "    bank(g, p) {\n      g.ts.step = 'enter'; if (has(p, 'Better Burrow Bank')) R.ask(g, p.id, 'burrow-bank');\n      if (dominanceWins(g, p))", /^3\.3\.1 timing/, '勝利檢查排在 Better Burrow Bank 之後（不是鳥歌的最前面）'],
+  ['root-game.js', "if (suit === 'bird') return D.CORNERS.some((c) => R.ruler(g, c) === p.id && R.ruler(g, D.OPPOSITE[c]) === p.id);", "if (suit === 'bird') return D.CORNERS.filter((c) => R.ruler(g, c) === p.id).length >= 2;", /^3\.3\.1 II/, '鳥支配只要統治任兩個角落（不必對角）'],
+  ['root-game.js', ".length >= 3;\n}", ".length >= 2;\n}", /^3\.3\.1 I fox/, '狐兔鼠支配只要 2 個空地'],
+  ['root-game.js', "CL.filter((c) => D.MAP[c].suit === suit && R.ruler(g, c) === p.id)", "CL.filter((c) => R.ruler(g, c) === p.id)", /^3\.3\.1 I fox/, '狐兔鼠支配不看花色'],
+  ['root-game.js', "if (p.vp < D.DOMINANCE_VP) err(", "if (false) err(", /^3\.3\.1 activate/, '分數不足 10 也能啟動'],
+  ['root-game.js', "if (p.dominance) err('你已經啟動了一張支配卡，不能換成別張'); // 3.3.2", "", /^3\.3\.2 an activated/, '可以換成別張支配卡'],
+  ['root-game.js', "p.dominance = card; p.noScore = true;", "p.dominance = card;", /^3\.3\.1 (activate|after)|^fuzz \(M1\)/, '啟動沒有移除計分標記'],
+  ['root-game.js', "if (!fits(pay, avail.suit)) err('要花一張相同花色的牌（鳥牌通用）');", "", /^3\.3\.4 take: during/, '拿取不檢查花色'],
+  ['root-game.js', "p.hand.splice(p.hand.indexOf(pay), 1); R.toDiscard(g, pay);", "p.hand.splice(p.hand.indexOf(pay), 1); g.discard.push(pay);", /^3\.3\.4 take: paying/, '付出的支配卡進了棄牌堆'],
+  ['root-game.js', "const withCards = (g, pid) => enemies(g, pid).filter((q) => q.hand.length > 0).map((q) => q.id);", "const withCards = (g, pid) => enemies(g, pid).filter((q) => q.hand.some((c) => c.kind !== 'ambush')).map((q) => q.id);", /^hidden: the Stand and Deliver!|^target: Stand and Deliver!/, 'Stand and Deliver! 的名單用了手牌內容（沒有非伏擊牌的人被排除）'],
+  ['root-game.js', "const pickTarget = (given, cands) => { const bad = targetWhy(given, cands); if (bad) err(bad); return given ?? cands[0]; };", "const pickTarget = (given, cands) => { if (given == null) return cands[0]; const bad = targetWhy(given, cands); if (bad) err(bad); return given; };", /^target: pickTarget|^target: Marquise battle|^target: Stand and Deliver!|^target: Better Burrow/, '多個對象沒給 target 時不丟錯（預設第一個）'],
+  ['root-game.js', "(given == null ? (cands.length === 1 ? null : cands.length ? '請選擇對象' : '沒有合法的對象') : cands.includes(given) ? null : '這個對象現在不能選')", "(given == null ? (cands.length ? '請選擇對象' : '沒有合法的對象') : cands.includes(given) ? null : '這個對象現在不能選')", /^target: pickTarget|^target: Marquise battle|^target: Stand and Deliver!/, '只有一個對象時也要求給 target（不能省略）'],
+  ['root-game.js', "(given == null ? (cands.length === 1 ? null : cands.length ? '請選擇對象' : '沒有合法的對象') : cands.includes(given) ? null : '這個對象現在不能選')", "(given == null ? (cands.length === 1 ? null : cands.length ? '請選擇對象' : '沒有合法的對象') : null)", /^target: pickTarget|^target: Marquise battle|^target: Stand and Deliver!|^target: Better Burrow|^target: Codebreakers/, '給了不在名單裡的 target 也放行'],
+  ['root-game.js', "const enemies = (g, pid) => g.players.filter((q) => q.id !== pid && q.in);", "const enemies = (g, pid) => g.players.filter((q) => q.id !== pid);", /^target: a player who left|^target: Stand and Deliver!|^leave: /, '離開的人還是合法對象'],
+  ['root-game.js', "const foes = foesAt(g, p.id, c); return foes.length ? pickTarget(given, foes) : given ?? enemies(g, p.id)[0]?.id;", "return given ?? enemies(g, p.id)[0]?.id;", /^target: Marquise battle|^target: Command Warren|^target: Better Burrow/, '戰鬥的對象沒有驗證（不檢查對方在那個空地有沒有棋子）'],
+  ['root-game.js', "T.begin(g, nextSeat(g));", "T.begin(g, (g.active + 1) % g.players.length);", /^leave: the turn passes|^leave: the active player/, 'leave 後輪到離線的人'],
+  ['root-game.js', "if (!p.in) { if (nextSeat(g) < 0) return false; nextTurn(g); return true; }", "if (!p.in) return false;", /^leave: the active player|^fuzz \(M1\)/, '回合玩家離開時沒有交棒'],
+  ['root-game.js', "R.draw(g, p.id, 1); R.draw(g, e.id, 1);", "R.draw(g, p.id, 1); R.draw(g, enemies(g, p.id)[0].id, 1);", /^target: Better Burrow Bank/, 'Better Burrow Bank 永遠讓第一位敵人抽（不看 target）'],
+  ['root-game.js', "const e = byId(g, pickTarget(a.target, enemies(g, p.id).map((q) => q.id)));\n  p.peek", "const e = enemies(g, p.id)[0];\n  p.peek", /^target: Codebreakers/, 'Codebreakers 永遠看第一位敵人（不看 target）'],
+  ['root-game.js', "const choice = (key, cands) => (cands.length > 1 ? { [key]: cands } : {});", "const choice = (key, cands) => ({ [key]: cands });", /^3 到 4 人|^target: Better Burrow Bank|^1\.5 Better Burrow|^Better Burrow Bank/, '2 人局的 view 多了 targets 欄位（形狀改變）'],
+  ['root-marquise.js', "const discard = (g, p, card) => { p.hand.splice(p.hand.indexOf(card), 1); R.toDiscard(g, card); };", "const discard = (g, p, card) => { p.hand.splice(p.hand.indexOf(card), 1); g.discard.push(card); };", /^3\.3\.3 a dominance card spent|^fuzz \(M1\)/, 'Overwork／花鳥牌繞過 toDiscard'],
+  ['root.js', "g.active = Math.max(0, g.players.findIndex((p) => p.in));", "g.active = 0;", /^leave during setup/, '座位 0 在設定中離開，先手還是座位 0'],
+  ['root.js', "const p = byId(g, id), more = p.in && FACTIONS[p.faction].setup?.(g, p);", "const p = byId(g, id), more = FACTIONS[p.faction].setup?.(g, p);", /^leave during setup|^fuzz \(M1\)/, '離開的人還是被叫去設定'],
+];
+test('mutation (M1): deliberately broken copies (written to the temp dir) of the multi-player and dominance rules make the matching tests fail — at least 15, each caught', () => {
+  const real = R, testsAll = tests.filter(([n]) => !/^mutation/.test(n)); let caught = 0; const uncaught = []; QUIET = true;
+  assert.ok(MUT_M.length >= 15, `突變要至少 15 個，現在 ${MUT_M.length}`);
+  try {
+    for (const [file, from, to, re, what] of MUT_M) {
+      assert.deepEqual(testsAll.filter(([n]) => re.test(n)).flatMap(([n, fn]) => { try { fn(); return []; } catch (e) { return [n]; } }), [], `未突變時「${what}」對應的測試必須通過`);
+      assert.ok(testsAll.some(([n]) => re.test(n)), `沒有測試命中 ${re}（${what}）`);
+      const { R2, tmp } = loadMutant({ [file]: [[from, to]] });
+      try {
+        R = R2; // 測試用 R 與 kit 都換成突變版；套件登記的 Eyrie 回合是 stub，跟 useTestEyrie 一樣
+        useTestEyrie(R2);
+        const failed = testsAll.filter(([n]) => re.test(n)).flatMap(([n, fn]) => { try { fn(); return []; } catch (e) { return [n]; } });
+        if (failed.length) caught++; else uncaught.push(what);
+      } finally { R = real; purge(tmp); }
+    }
+  } finally { R = real; QUIET = false; }
+  assert.deepEqual(uncaught, [], `沒被抓到的突變：${uncaught.join('；')}`); assert.equal(caught, MUT_M.length);
+  if (process.env.ROOT_FUZZ_STATS) console.log(`M1 突變 ${MUT_M.length} 個，抓到 ${caught} 個`);
 });
 
 // ======== 突變檢查：故意弄壞 root-marquise.js / root-game.js，對應的測試必須失敗 ========
@@ -778,7 +1230,7 @@ const MUTANTS = [
   ['root-game.js', "R.PRIVATE.push('peek');", '', /^Codebreakers/, 'peek is a public player field'],
   ['root-game.js', 'if (me?.peek) v.peek = structuredClone(me.peek);', 'const o = g.players.find((q) => q.peek); if (o) v.peek = structuredClone(o.peek);', /^Codebreakers/, 'peek leaks to the opponent in view()'],
   ['root-game.js', "R.score(g, e.id, 1, 'Stand and Deliver!');", '', /^Stand and Deliver!/, 'Stand and Deliver! gives the enemy no point'],
-  ['root-game.js', 'R.draw(g, p.id, 1); R.draw(g, enemy(g, p.id).id, 1);', 'R.draw(g, p.id, 1);', /^Better Burrow Bank/, 'Better Burrow Bank: the enemy does not draw'],
+  ['root-game.js', 'R.draw(g, p.id, 1); R.draw(g, e.id, 1);', 'R.draw(g, p.id, 1);', /^Better Burrow Bank/, 'Better Burrow Bank: the enemy does not draw'],
   ['root-game.js', "if (p.faction === 'marquise') R.ask(g, p.id, 'field-hospital'", "if (false) R.ask(g, p.id, 'field-hospital'", /^Tax Collector/, 'Tax Collector never triggers Field Hospitals'],
   ['root-game.js', 'CL.filter((c) => R.ruler(g, c) === p.id).length', 'CL.filter((c) => R.ruler(g, c) === p.id).length * 2', /^Royal Claim/, 'Royal Claim scores double'],
   ['root-game.js', 'g.ts.step = \'end\'; R.discardDownTo(g, p.id, D.HAND_LIMIT);', "g.ts.step = 'end';", /^6\.6 evening: more than 5/, 'hand limit not enforced'],
@@ -788,7 +1240,7 @@ const MUTANTS = [
   ['root-game.js', "delete g.players[g.active].peek;", '', /^Codebreakers/, 'peek survives the end of the turn'],
 ];
 test('mutation: deliberately broken copies of root-game.js / root-marquise.js make the matching tests fail', () => {
-  const real = R; let caught = 0;
+  const real = R; let caught = 0; QUIET = true;
   try {
     for (const [file, from, to, re, what] of MUTANTS) {
       assert.deepEqual(runSome(re), [], `未突變時 ${what} 的測試必須通過`);
@@ -799,7 +1251,7 @@ test('mutation: deliberately broken copies of root-game.js / root-marquise.js ma
       assert.ok(failed.length > 0, `突變「${what}」沒有被任何測試抓到`);
       caught++;
     }
-  } finally { R = real; }
+  } finally { R = real; QUIET = false; }
   assert.equal(caught, MUTANTS.length);
   if (process.env.ROOT_FUZZ_STATS) console.log(`突變 ${MUTANTS.length} 個，抓到 ${caught} 個`);
 });

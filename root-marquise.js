@@ -16,7 +16,7 @@ function install(R, T) {
   const spots = (g, pid, type) => CL.flatMap((c) => Array(count(g, pid, c, type)).fill(c)); // 每棟建築一項，同空地的會重複
   const woodAt = (g, pid, c) => g.board[c].tokens.filter((t) => t.pid === pid && t.type === 'wood').length;
   const inHand = (p, id) => p.hand.find((c) => c.id === id) ?? err('你沒有這張牌');
-  const discard = (g, p, card) => { p.hand.splice(p.hand.indexOf(card), 1); g.discard.push(card); };
+  const discard = (g, p, card) => { p.hand.splice(p.hand.indexOf(card), 1); R.toDiscard(g, card); }; // 支配卡進可被拿取區（3.3.3）
   // 一個行動：先看行動數，fn 驗證並結算（丟錯 = 什麼都沒變），成功才扣 1，並放棄還沒用的第二次移動（6.5.2）、結束製作步驟
   const spend = (g, fn) => {
     if (g.ts.actionsLeft < 1) err('行動數不足');
@@ -68,7 +68,7 @@ function install(R, T) {
   });
 
   // ---- 6.5.1 戰鬥 ----
-  T.act('battle', day, (g, p, a) => spend(g, () => R.startBattle(g, p.id, T.clearing(a.clearing), a.target ?? T.enemy(g, p.id).id)));
+  T.act('battle', day, (g, p, a) => spend(g, () => { const c = T.clearing(a.clearing); R.startBattle(g, p.id, c, T.battleTarget(g, p, c, a.target)); }));
 
   // ---- 6.5.2 行軍：最多兩次移動。第一次扣 1 個行動並留下一次免費的；做別的行動或結束白天就作廢 ----
   T.act('march', day, (g, p, a) => {

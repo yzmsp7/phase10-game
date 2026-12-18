@@ -25,7 +25,7 @@ const OPPOSITE = { 1: 3, 2: 4, 3: 1, 4: 2 };
 const MAP = [null, ...RAW.map(([id, suit, slots, adj]) => ({ id, suit, slots, adj, ruin: RUINS.includes(id), river: RIVER.includes(id) }))]; // MAP[id]，0 號不用
 const openSlots = (id) => MAP[id].slots - (MAP[id].ruin ? 1 : 0); // 開局可蓋的格位 = 格位 - 廢墟
 
-// ---- 牌組（50 張，已移除 dominance）----
+// ---- 牌組（50 張，不含 dominance；3 人以上用 buildDeck({ dominance: true }) 加上 4 張支配卡，共 54 張，5.1.3）----
 const ITEM_VP = { tea: 2, bag: 1, boot: 1, hammer: 2, sword: 2, crossbow: 1, coins: 3 };
 const ITEM_SUPPLY = { tea: 2, bag: 2, boot: 2, hammer: 1, sword: 2, crossbow: 1, coins: 2 }; // 共 12 個
 const F = 'fox', B = 'bunny', M = 'mouse';
@@ -64,18 +64,26 @@ const DEFS = [
   ['Ambush', { fox: 1, bunny: 1, mouse: 1, bird: 2 }, 'ambush', [], 'At start of battle, defender may play to deal two immediate hits, then discard. Cancel if attacker plays matching ambush.'], // 不可製作
 ];
 
-// 依表順序展開，id = 0..49；不洗牌（洗牌留給引擎）。每次回傳新物件，改它不會污染資料表
-function buildDeck() {
-  return DEFS.flatMap(([name, suits, kind, cost, extra]) =>
+// 支配卡（2.1.6、3.3）：狐、兔、鼠、鳥各 1 張。id 接在 Loyal Vizier（50、51，root-eyrie.js）後面，所以是 52..55。不能製作（cost 空）
+const DOMINANCE_ID = 52;
+const DOMINANCE_SUITS = ['fox', 'bunny', 'mouse', 'bird'];
+const dominanceText = (suit) => `You win the game if you rule ${suit === 'bird' ? 'two opposite corners' : `three ${suit} clearings`} at the start of your Birdsong.`;
+
+// 依表順序展開，id = 0..49；不洗牌（洗牌留給引擎）。每次回傳新物件，改它不會污染資料表。{ dominance: true } 另外附上 4 張支配卡（id 52..55，放在最後）
+function buildDeck({ dominance = false } = {}) {
+  const deck = DEFS.flatMap(([name, suits, kind, cost, extra]) =>
     Object.entries(suits).flatMap(([suit, copies]) =>
       Array.from({ length: copies }, () => ({
         name, suit, kind, cost: [...cost],
         ...(kind === 'item' ? { item: extra, vp: ITEM_VP[extra] } : { text: extra }),
       })))).map((c, id) => ({ id, ...c }));
+  if (dominance) deck.push(...DOMINANCE_SUITS.map((suit, i) => ({ id: DOMINANCE_ID + i, name: 'Dominance', suit, kind: 'dominance', cost: [], text: dominanceText(suit) })));
+  return deck;
 }
 
 // ---- 共用常數 ----
 const WIN_VP = 30;
+const DOMINANCE_VP = 10; // 3.3.1：分數至少 10 才能啟動支配卡
 const HAND_LIMIT = 5;
 const START_HAND = 3;
 const MAX_ROLL = 3; // ponytail: 使用者說骰子是「12 面、值 0~3」，照每個值 3 面推定 = 均勻 0..3（引擎擲骰 = randomInt(0, 4)）；面值若不均勻就改這裡
@@ -131,5 +139,5 @@ module.exports = {
   MAP, CORNERS, OPPOSITE, RIVER, openSlots,
   ITEM_SUPPLY, ITEM_VP, buildDeck,
   MARQUISE, marquiseDraw, EYRIE, eyrieScore, eyrieDraw, DECREE_ORDER, LEADERS,
-  WIN_VP, HAND_LIMIT, START_HAND, MAX_ROLL,
+  WIN_VP, DOMINANCE_VP, DOMINANCE_ID, HAND_LIMIT, START_HAND, MAX_ROLL,
 };

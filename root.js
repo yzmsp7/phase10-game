@@ -1,10 +1,13 @@
 'use strict';
-// Root（Leder Games）規則引擎核心（純邏輯，無 I/O）：棋盤、統治、移動、戰鬥狀態機、製作、牌堆、view。介面同 ninja.js（create / act / leave / autoPlay / view）。
-// 侯爵夫人貓 vs 林地王朝，秋季地圖，2 人。回合流程（侯爵夫人的鳥鳴/白天/傍晚、林地王朝的詔令/動亂）不在這裡，之後的單元用下面的掛鉤接上來，不必改本檔：
+// Root（Leder Games）規則引擎核心（純邏輯，無 I/O）：棋盤、統治、移動、戰鬥狀態機、製作、牌堆、支配卡、view。介面同 ninja.js（create / act / leave / autoPlay / view）。
+// 秋季地圖，2 到 4 人（3 人以上牌堆加入 4 張支配卡，5.1.3）。目前登記的派系只有侯爵夫人貓與林地王朝，所以實際只能開 2 人局；新派系只要登記進 FACTIONS 就能開 3、4 人局。回合流程（侯爵夫人的鳥鳴/白天/傍晚、林地王朝的詔令/動亂）不在這裡，之後的單元用下面的掛鉤接上來，不必改本檔：
 //   ACT[type] = (g, p, a) => {}                      自由動作。只有 g.active 的玩家、且沒有待決定時才會被叫到；要扣行動數就在這裡呼叫 move / startBattle / craft
 //   PENDING[kind] = { respond, auto, view, stale?, empty? }  待決定。玩家的回覆動作 type 就是 kind；respond 要先驗證再改狀態（丟錯 = 沒動），act 會在 respond 成功後把它從佇列移除；stale 回傳 true = 排到它時已無意義，settle 直接丟掉（只能看公開資訊）；empty(g, pend, p) 回傳 true = 本人沒有任何合法的非放棄回覆（誘餌，見下）
 //   DRIVERS.push((g) => bool)                        pending 清空時輪詢；推進了就回傳 true。核心的戰鬥 driver 排第一，所以戰鬥中不會跑到階段流程
 //   FACTIONS[f].init(g, p) / .start(g, p)            建立玩家時 / 開局設定全部完成時
+//   FACTIONS[f].setupOrder / .setup(g, p)            5.1.7 設定順序（數字，小的先；貓 1、鷹 2）/ 輪到這一派設定時呼叫：排自己的待決定（回傳值若是字串，會用「；」接在上一步的 log 後面）；沒有待決定就直接換下一派。這一派的最後一個待決定回覆要呼叫 setupDone(g, 這一步的 log)
+//   START.push((g) => {})                            開局設定全部完成後（所有 start 之後）呼叫一次；回合骨架在這裡開第一個回合
+//   FACTIONS[f].name                                 log 用的派系名（沒有就用鍵）
 //   PRIVATE.push('欄位')                             view 不給別人看的玩家欄位（預設只有 hand）
 // 例：R.ACT.march = (g, p, a) => R.move(g, p.id, a.from, a.to, a.n);
 //     R.PENDING['decree-resolve'] = { respond(g, pend, p, a) { /* 驗證 */ }, auto: (g, pend, p) => ({ type: 'decree-resolve', ... }), view: (g, pend, p) => ({ options: [...] }) };
@@ -19,20 +22,22 @@
 //   server 遇到 decoy(g)：等 DECOY_MS 之間的隨機延遲再呼叫 autoPlay(g, pid)，auto 對誘餌的回覆就是放棄。真人也一樣：真人秒按放棄就洩漏了「他手上沒牌」，所以 PENDING[kind].empty 有定義的種類（可能是誘餌的種類），不論這次是真是假，owner 的任何回覆都要等到同一個隨機時間點才處理。
 //   核心不含計時器、Date、I/O，延遲由 server 抽。decoy(g) 的結果不能放進給別人的廣播（只有本人那份 view 有 empty）。
 //   之後的單元新增「是否出現取決於手牌」的 PENDING 時，也要每次都問、用 stale 只看公開資訊、用 empty 標誘餌，不然會重新洩漏。
+// 支配卡（3.3）：手牌裡的支配卡是私有的；啟動後放在 p.dominance（公開）並設 p.noScore（分數標記被移除，score() 變成不動作）。
+//   花掉或棄掉的牌一律走 toDiscard：支配卡進 g.availableDominance（地圖旁的可被拿取區，公開），其他進 g.discard。draw 洗回牌堆的只有 g.discard，可被拿取區不洗回去。
 const { randomInt } = require('node:crypto');
 const { err, shuffle } = require('./game');
 const { MAP, CORNERS, OPPOSITE, openSlots, buildDeck, ITEM_SUPPLY, MARQUISE, EYRIE, LEADERS, WIN_VP, HAND_LIMIT, START_HAND, MAX_ROLL } = require('./root-data');
 
 // ---- 小工具 ----
 const CLEARINGS = MAP.slice(1).map((c) => c.id);
-const FNAME = { marquise: '侯爵夫人貓', eyrie: '林地王朝' };
 const EYRIE_START = 6; // 7.3.2：開局棲木所在空地的戰士數
+const MAX_PLAYERS = 4;
 const BUILDINGS = new Set(['sawmill', 'workshop', 'recruiter', 'roost']);
 const { warriors: mw, ...mrest } = MARQUISE.supply;
 // total = 該陣營每種棋子的總量；craft = 製作用的建築（6.2.1 / 7.2.1）
 const FACTIONS = {
-  marquise: { total: { warrior: mw, ...mrest }, craft: 'workshop' },
-  eyrie: { total: { warrior: EYRIE.supply.warriors, roost: EYRIE.supply.roosts }, craft: 'roost', init: (g, p) => { p.leader = null; } },
+  marquise: { name: '侯爵夫人貓', setupOrder: 1, setup: (g, p) => { ask(g, p.id, 'setup-keep'); }, total: { warrior: mw, ...mrest }, craft: 'workshop' },
+  eyrie: { name: '林地王朝', setupOrder: 2, setup: eyrieSetup, total: { warrior: EYRIE.supply.warriors, roost: EYRIE.supply.roosts }, craft: 'roost', init: (g, p) => { p.leader = null; } },
 };
 const PRIVATE = ['hand'];
 
@@ -41,6 +46,8 @@ const byId = (g, pid) => g.players.find((p) => p.id === pid);
 const seat = (g, pid) => g.players.findIndex((p) => p.id === pid);
 const has = (p, name) => p.persistent.some((c) => c.name === name); // 持續效果是公開的
 const fits = (card, suit) => card.suit === suit || card.suit === 'bird'; // 2.1.1 鳥牌是萬用花色
+// 2.1.3 / 3.3.3：花掉或棄掉的牌都走這裡（不要直接 push g.discard）。支配卡不進棄牌堆，改放可被拿取區
+const toDiscard = (g, card) => (card.kind === 'dominance' ? g.availableDominance : g.discard).push(card);
 const warriors = (g, c, pid) => g.board[c].warriors[pid] || 0;
 const piecesAt = (g, c, pid) => [...g.board[c].buildings, ...g.board[c].tokens].filter((x) => x.pid === pid); // 建築在前、標記在後
 const keepClearing = (g) => CLEARINGS.find((c) => g.board[c].tokens.some((t) => t.type === 'keep')) ?? null; // 要塞被移除就是 null（6.2.2 永久移出遊戲）
@@ -62,6 +69,7 @@ const supply = (g, pid, type) => FACTIONS[byId(g, pid).faction].total[type] - on
 
 function score(g, pid, n, why) {
   const p = byId(g, pid);
+  if (p.noScore) return; // 3.3.1：啟動支配卡就移除了計分標記，不能再得分（也不會被扣分）
   p.vp = Math.max(0, p.vp + n); // 分數不會低於 0
   if (n) log(g, `${p.name} ${n > 0 ? '+' : ''}${n} 分（${why}）`);
 }
@@ -194,7 +202,7 @@ const EFFECT = {
   Sappers: (g, b, p) => { discardPersistent(g, p, 'Sappers'); b.hit[p.id].extra++; },
 };
 function discardPersistent(g, p, name) {
-  g.discard.push(...p.persistent.splice(p.persistent.findIndex((c) => c.name === name), 1));
+  for (const c of p.persistent.splice(p.persistent.findIndex((x) => x.name === name), 1)) toDiscard(g, c);
 }
 
 // 4.3.3：受擊方在「戰士不夠吃、且剩下的建築/標記有不同種類可選」時才有真正的選擇
@@ -280,7 +288,7 @@ const CRAFT = {
     apply(g, p, card) {
       g.itemSupply[card.item]--; p.items.push(card.item);
       score(g, p.id, p.faction === 'eyrie' && p.leader !== 'builder' ? EYRIE.disdainVp : card.vp, `製作 ${card.name}`); // 3.2.2；7.2.3 Disdain for Trade、7.8.1 Builder 例外
-      g.discard.push(card);
+      toDiscard(g, card);
     },
   },
   persistent: {
@@ -290,7 +298,7 @@ const CRAFT = {
   oneshot: { // Favor：移除該花色空地裡所有敵方棋子，每個建築/標記 1 分
     check: () => true,
     apply(g, p, card) {
-      g.discard.push(card);
+      toDiscard(g, card);
       const lost = [];
       for (const c of CLEARINGS.filter((x) => MAP[x].suit === card.suit)) {
         for (const q of g.players.filter((x) => x !== p)) {
@@ -309,6 +317,7 @@ function craft(g, pid, cardId, clearings) {
   if (!p?.in) err('你不在這局遊戲中');
   const card = p.hand.find((c) => c.id === cardId) ?? err('你沒有這張牌');
   if (card.kind === 'ambush') err('伏擊牌不能製作');
+  if (card.kind === 'dominance') err('支配卡不能製作'); // 2.1.6
   if (!Array.isArray(clearings) || clearings.length !== card.cost.length) err(`這張牌要啟動 ${card.cost.length} 個製作點`);
   const piece = FACTIONS[p.faction].craft, spent = [];
   for (const c of clearings) {
@@ -329,6 +338,37 @@ function craft(g, pid, cardId, clearings) {
 }
 const resetCrafting = (g, pid) => { g.crafted = g.crafted.filter((x) => x.pid !== pid); };
 
+// ---- 開局設定（5.1.7：照 setupOrder 一派接一派）----
+// g.setup = { q: 還沒設定的玩家 id（照 setupOrder 排好）, said: 這一步要寫進 log 的片段 }。待決定清空時由 setupDriver 推進：叫下一派的 setup 排它的待決定，全部做完就開始正式回合
+const say = (g, msg) => { g.setup.said.push(msg); };
+function eyrieHome(g, p, c) { // 7.3.2：1 個棲木與 6 個戰士
+  place(g, p.id, c, 'roost'); place(g, p.id, c, 'warrior', EYRIE_START);
+  ask(g, p.id, 'setup-leader');
+  return `${p.name} 在空地 ${c} 放下棲木與 ${EYRIE_START} 個戰士`;
+}
+function eyrieSetup(g, p) { // 在要塞對角的角落；沒有侯爵夫人（沒有要塞）就由玩家選角落
+  const kc = keepClearing(g);
+  if (kc == null) { ask(g, p.id, 'setup-corner'); return null; }
+  return eyrieHome(g, p, OPPOSITE[kc]);
+}
+function beginGame(g) { // 開局設定完成，進入正式回合（階段流程由回合單元的 START 接手）
+  g.phase = 'birdsong'; g.active = Math.max(0, g.players.findIndex((p) => p.in)); // 座位 0 先手；他若已離開就是第一個還在局內的人
+  for (const q of g.players) if (q.in) FACTIONS[q.faction].start?.(g, q);
+  for (const f of START) f(g);
+  const line = g.setup.said.splice(0).join('；');
+  log(g, line ? `${line}，遊戲開始` : '遊戲開始');
+}
+function setupDriver(g) {
+  if (g.phase !== 'setup' || g.pending.length) return false;
+  while (!g.pending.length) {
+    const id = g.setup.q.shift();
+    if (id === undefined) { beginGame(g); return true; }
+    const p = byId(g, id), more = p.in && FACTIONS[p.faction].setup?.(g, p); // 離開的人不設定
+    if (more) say(g, more);
+  }
+  if (g.setup.said.length) log(g, g.setup.said.splice(0).join('；'));
+  return true;
+}
 // ---- 待決定的回覆 ----
 // respond 先驗證再改狀態；auto 回傳一個合法的預設回覆（走 act，所以一樣會被驗證）；view 回傳只給本人看的細節
 const PENDING = {
@@ -358,10 +398,15 @@ const PENDING = {
         if (used[clearing] > openSlots(clearing) - g.board[clearing].buildings.length) err(`空地 ${clearing} 沒有這麼多空格位`);
       }
       for (const { type, clearing } of pl) place(g, p.id, clearing, type);
-      const e = g.players.find((x) => x.faction === 'eyrie'), home = OPPOSITE[kc];
-      place(g, e.id, home, 'roost'); place(g, e.id, home, 'warrior', EYRIE_START);
-      ask(g, e.id, 'setup-leader');
-      log(g, `${p.name} 放好了起始建築；${e.name} 在空地 ${home} 放下棲木與 ${EYRIE_START} 個戰士`);
+      say(g, `${p.name} 放好了起始建築`); // 接著由 setupDriver 叫下一派（林地王朝）設定，兩段 log 併成一行
+    },
+  },
+  'setup-corner': { // 7.3.2：侯爵夫人不在局內時，棲木與戰士放在自己選的角落
+    view: () => ({ corners: CORNERS }),
+    auto: () => ({ type: 'setup-corner', clearing: CORNERS[0] }),
+    respond(g, pend, p, a) {
+      if (!CORNERS.includes(a.clearing)) err('請選擇四個角落之一');
+      say(g, eyrieHome(g, p, a.clearing));
     },
   },
   'setup-leader': { // 7.3.3；牌已在建立時發好（5.1.3）
@@ -370,9 +415,7 @@ const PENDING = {
     respond(g, pend, p, a) {
       if (!Object.hasOwn(LEADERS, a.leader)) err('請選擇一位領袖');
       p.leader = a.leader;
-      g.phase = 'birdsong'; g.active = 0; // 開局設定完成，進入正式回合（階段流程由之後的單元接手）
-      for (const q of g.players) FACTIONS[q.faction].start?.(g, q);
-      log(g, `${p.name} 選擇了領袖 ${LEADERS[a.leader].name}，遊戲開始`);
+      say(g, `${p.name} 選擇了領袖 ${LEADERS[a.leader].name}`); // 輪到下一派或全部設定完，由 setupDriver 接手
     },
   },
   ambush: {
@@ -382,7 +425,7 @@ const PENDING = {
     respond(g, pend, p, a) {
       const b = g.battle, card = pickCard(ambushCards(g, p.id, b.clearing), a.card);
       if (!card) return; // 放棄不寫 log：寫了等於公開「他有可打的伏擊」
-      takeCard(p, card.id); g.discard.push(card); b.ambush = card.id;
+      takeCard(p, card.id); toDiscard(g, card); b.ambush = card.id;
       log(g, `${p.name} 打出伏擊`);
     },
   },
@@ -393,7 +436,7 @@ const PENDING = {
     respond(g, pend, p, a) {
       const b = g.battle, card = pickCard(ambushCards(g, p.id, b.clearing), a.card);
       if (!card) return;
-      takeCard(p, card.id); g.discard.push(card); b.foil = card.id;
+      takeCard(p, card.id); toDiscard(g, card); b.foil = card.id;
       log(g, `${p.name} 反制了伏擊`);
     },
   },
@@ -425,7 +468,7 @@ const PENDING = {
       const card = pickCard(hospitalCards(p, pend.clearing), a.card), kc = keepClearing(g);
       if (!card) return;
       if (!kc) err('要塞已經被移除，野戰醫院失效');
-      takeCard(p, card.id); g.discard.push(card);
+      takeCard(p, card.id); toDiscard(g, card);
       const n = place(g, p.id, kc, 'warrior', pend.n); // 6.2.2：侯爵夫人在被敵人統治的要塞空地也能放
       log(g, `${p.name} 花一張牌讓 ${n} 個戰士回到要塞（空地 ${kc}）`);
     },
@@ -437,7 +480,7 @@ const PENDING = {
     respond(g, pend, p, a) {
       const n = p.hand.length - pend.keep, ids = a.cards;
       if (!Array.isArray(ids) || ids.length !== n || new Set(ids).size !== n || ids.some((id) => !p.hand.some((c) => c.id === id))) err(`請選擇 ${n} 張要棄掉的牌`);
-      for (const id of ids) g.discard.push(takeCard(p, id));
+      for (const id of ids) toDiscard(g, takeCard(p, id));
       log(g, `${p.name} 棄了 ${n} 張牌`);
     },
   },
@@ -446,16 +489,17 @@ const PENDING = {
 // 自由動作：核心不登記任何一個。移動、戰鬥、製作都要看階段與行動數，由回合單元包一層再掛進來
 const ACT = {};
 // 每次 pending 清空後輪詢；核心只有戰鬥。回合單元 push 自己的 driver
-const DRIVERS = [battleDriver];
+const DRIVERS = [battleDriver, setupDriver];
+const START = []; // 開局設定全部完成後呼叫一次 (g) => {}
 
 // 3.1：到 30 分立刻獲勝；同時到的人，輪到回合的人贏
+function win(g, pid, msg) { g.status = 'over'; g.winners = [pid]; g.pending = []; g.battle = null; log(g, msg); }
 function checkWin(g) {
   if (g.status !== 'play') return;
   const top = g.players.filter((p) => p.in && p.vp >= WIN_VP);
   if (!top.length) return;
   const w = top.find((p) => seat(g, p.id) === g.active) ?? top[0];
-  g.status = 'over'; g.winners = [w.id]; g.pending = []; g.battle = null;
-  log(g, `${w.name} 達到 ${w.vp} 分，獲勝`);
+  win(g, w.id, `${w.name} 達到 ${w.vp} 分，獲勝`);
 }
 
 // 把能自動前進的推到底，停在需要人決定的地方；之後重算 g.turn / g.turnNo
@@ -474,25 +518,30 @@ function settle(g) {
 }
 
 // ---- 建立 ----
+// players[i] = { id, name, faction? }；座位照陣列順序（誰先手由 server 的排位子決定，5.1.1）。派系沒指定的從還沒被選的隨機補
 function create(players) {
-  if (players.length !== 2) err('目前只支援 2 位玩家');
-  const want = players.map((p) => p.faction), flip = (f) => (f === 'marquise' ? 'eyrie' : 'marquise');
-  if (want.some((f) => f && !Object.hasOwn(FACTIONS, f))) err('未知的陣營');
-  if (want[0] && want[0] === want[1]) err('兩位玩家要選不同的陣營');
-  const first = want[0] ?? (want[1] ? flip(want[1]) : ['marquise', 'eyrie'][randomInt(2)]);
+  if (!Array.isArray(players) || players.length < 2) err('至少要 2 位玩家');
+  if (players.length > MAX_PLAYERS) err(`最多 ${MAX_PLAYERS} 位玩家`);
+  const want = players.map((p) => p.faction || null), keys = Object.keys(FACTIONS), taken = want.filter(Boolean);
+  if (taken.some((f) => !Object.hasOwn(FACTIONS, f))) err('未知的陣營');
+  if (new Set(taken).size < taken.length) err('玩家要選不同的陣營');
+  const free = shuffle(keys.filter((f) => !taken.includes(f)));
+  if (free.length < want.length - taken.length) err(`陣營不夠分：${players.length} 位玩家，但只有 ${keys.length} 個陣營`);
+  const facs = want.map((f) => f ?? free.pop());
   const g = {
     status: 'play', phase: 'setup', active: 0, turn: 0, turnNo: 0, sig: '', seq: 0, winners: null, log: [],
-    players: players.map(({ id, name }, i) => ({ id, name, faction: i ? flip(first) : first, vp: 0, hand: [], persistent: [], items: [], in: true })),
+    players: players.map(({ id, name }, i) => ({ id, name, faction: facs[i], vp: 0, hand: [], persistent: [], items: [], in: true, dominance: null, noScore: false })),
     board: Object.fromEntries(CLEARINGS.map((c) => [c, { warriors: {}, buildings: [], tokens: [] }])),
-    deck: shuffle(buildDeck()), discard: [], itemSupply: { ...ITEM_SUPPLY }, // 5.1.3 發牌、5.1.4 廢墟（地圖資料已含）、5.1.5 道具供應
+    deck: shuffle(buildDeck({ dominance: players.length >= 3 })), discard: [], availableDominance: [], itemSupply: { ...ITEM_SUPPLY }, // 5.1.3 發牌（2 人局移除支配卡）、5.1.4 廢墟（地圖資料已含）、5.1.5 道具供應
     pending: [], battle: null, crafted: [],
+    setup: { q: setupSeats(facs).map((i) => players[i].id), said: [] },
   };
   for (const p of g.players) { draw(g, p.id, START_HAND); FACTIONS[p.faction].init?.(g, p); }
-  ask(g, g.players.find((p) => p.faction === 'marquise').id, 'setup-keep'); // 5.1.7 設定順序：侯爵夫人 A、林地王朝 B
-  log(g, `遊戲建立：${g.players.map((p) => `${p.name}（${FNAME[p.faction]}）`).join('、')}`);
-  settle(g);
+  log(g, `遊戲建立：${g.players.map((p) => `${p.name}（${FACTIONS[p.faction].name ?? p.faction}）`).join('、')}`);
+  settle(g); // setupDriver 從 setupOrder 最小的一派開始（5.1.7 設定順序：侯爵夫人 A、林地王朝 B…）
   return g;
 }
+const setupSeats = (facs) => facs.map((f, i) => i).sort((a, b) => (FACTIONS[facs[a]].setupOrder ?? 99) - (FACTIONS[facs[b]].setupOrder ?? 99)); // 座位 index，照 5.1.7 設定順序排；同序（不該有）保持座位順序
 
 function act(g, pid, a) {
   const p = byId(g, pid);
@@ -512,7 +561,7 @@ function act(g, pid, a) {
   settle(g);
 }
 
-// 中途退出：丟掉他的待決定；戰鬥的參與者走了就中止戰鬥。回傳剩下人數，不足 2 人由 server 關房
+// 中途退出：丟掉他的待決定（設定中途離開 = 他那一派不再設定，setupDriver 跳過他）；戰鬥的參與者走了就中止戰鬥。回傳剩下人數，不足 2 人由 server 關房
 function leave(g, pid) {
   const p = byId(g, pid), left = () => g.players.filter((q) => q.in).length;
   if (!p?.in) return left();
@@ -520,7 +569,7 @@ function leave(g, pid) {
   log(g, `${p.name} 離開了遊戲`);
   g.pending = g.pending.filter((x) => x.who !== pid);
   if (g.battle && (g.battle.attacker === pid || g.battle.defender === pid)) { g.battle = null; g.pending = g.pending.filter((x) => !x.inBattle); }
-  if (left() > 1 && g.status === 'play') settle(g); // ponytail: 目前只有 2 人，剩 1 人 server 就關房；3 人以上時回合玩家離開怎麼交棒是回合單元的事
+  if (left() > 1 && g.status === 'play') settle(g); // 回合玩家離開時，回合骨架的 driver 會交棒給下一位還在局內的人；他的棋子與手牌留著（規則書沒說離開怎麼辦）。剩 1 人由 server 關房
   return left();
 }
 
@@ -551,7 +600,7 @@ function view(g, pid) {
     hand: me ? [...me.hand] : [],
     board: g.board, ruins: CLEARINGS.filter((c) => MAP[c].ruin),
     supply: Object.fromEntries(g.players.map((p) => [p.id, Object.fromEntries(Object.keys(FACTIONS[p.faction].total).map((t) => [t, supply(g, p.id, t)]))])),
-    itemSupply: g.itemSupply, deck: g.deck.length, discard: g.discard, log: g.log.slice(-30),
+    itemSupply: g.itemSupply, deck: g.deck.length, discard: g.discard, availableDominance: g.availableDominance, log: g.log.slice(-30),
     pending: head ? { who: head.who, kind: head.kind, ...own } : null,
     battle: b && { clearing: b.clearing, attacker: b.attacker, defender: b.defender, ambush: b.ambush, foil: b.foil, roll: b.roll },
   };
@@ -560,6 +609,6 @@ function view(g, pid) {
 module.exports = {
   create, act, leave, autoPlay, view, settle, decoy, DECOY_MS,
   ruler, canMove, move, canPlace, place, supply, keepClearing,
-  startBattle, craft, resetCrafting, draw, discardDownTo, score, ask,
-  ACT, PENDING, DRIVERS, FACTIONS, PRIVATE,
+  startBattle, craft, resetCrafting, draw, discardDownTo, score, ask, toDiscard, win,
+  ACT, PENDING, DRIVERS, START, FACTIONS, PRIVATE,
 };

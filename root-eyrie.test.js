@@ -437,6 +437,49 @@ test('boundary: junk cards, clearings, columns and payloads are user errors that
   for (const a of [{ from: 'x', to: 5, n: 1 }, { from: 1, to: {}, n: 1 }, { from: 1, to: 5, n: '1' }, { from: 1, to: 5, n: -1 }, { from: 1, to: 5, n: Infinity }, { from: 1, to: 5, n: null }, { to: 5, n: 1 }, { from: 1, n: 1 }]) refuse(m, 'E', { type: 'decree', card: mv.id, ...a }, /空地不存在|至少|沒有這麼多/);
 });
 
+// ======== 3 到 4 人（M1）：Eyrie 戰鬥命令要選對象；支配卡在命令表上被動亂清掉 ========
+// 假派系 test-a 只在這些測試裡登記（root-testkit.js），結束就還原。真的 Eyrie 回合；多人局用 R.create 直接開，跟 fresh() 同一套開局
+const kit = require('./root-testkit');
+const POOL3 = { M: { id: 'M', name: '貓', faction: 'marquise' }, E: { id: 'E', name: '鳥', faction: 'eyrie' }, A: { id: 'A', name: '甲', faction: 'test-a' } };
+function multi3(fn) { const undo = kit.register(R); try { return fn(); } finally { undo(); } }
+function game3(order = ['E', 'M', 'A'], leader = 'builder') {
+  const g = R.create(order.map((i) => POOL3[i])); R.act(g, 'M', { type: 'setup-keep', clearing: 1 }); R.autoPlay(g, 'M'); R.act(g, 'E', { type: 'setup-leader', leader }); return g;
+}
+function day3(setup = () => {}) { // E 在座位 0，白天，命令表只有 Vizier（預先標記為已執行）
+  const g = blank(game3()), e = E(g); g.availableDominance = []; setup(g); g.pending = []; g.battle = null;
+  R.T.begin(g, 0); g.phase = 'daylight'; g.ts.step = 'decree-craft'; g.ts.done.push(...decreeCards(e).filter((x) => x.vizier).map((x) => x.id)); R.settle(g); return g;
+}
+const fought = (g, aName, dName) => g.log.some((l) => /在空地 \d+ 對 .* 發動戰鬥/.test(l) && l.startsWith(`${aName} `) && l.includes(`對 ${dName} 發動`));
+test('7.5.2 III battle with 3 players: two enemies with pieces in the clearing need a target; a wrong or missing one is refused without burning the card; the options list each (clearing, target)', () => multi3(() => {
+  const g = day3((x) => { W(x, 8, 'E', 4); W(x, 8, 'M', 2); W(x, 8, 'A', 2); W(x, 5, 'E', 2); W(x, 5, 'M', 1); put(x, 'battle', 'fox'); put(x, 'battle', 'mouse'); });
+  const [fox, mouse] = real(g, 'battle'); go(g);
+  refuse(g, 'E', { type: 'decree', card: fox.id, clearing: 8 }, /請選擇對象/); refuse(g, 'E', { type: 'decree', card: fox.id, clearing: 8, target: 'E' }, /不能選/); refuse(g, 'E', { type: 'decree', card: fox.id, clearing: 8, target: 'zzz' }, /不能選/);
+  refuse(g, 'E', { type: 'decree', card: mouse.id, clearing: 5, target: 'A' }, /花色/); assert.ok(!g.ts.done.includes(fox.id), '被拒絕的命令不算執行');
+  dice(g, 0, 0); run(g, fox, { clearing: 8, target: 'A' }); assert.equal(g.battle.defender, 'A', '打的是 A'); assert.ok(fought(g, '鳥', '甲')); clearDecoys(g);
+}));
+test('7.5.2 III battle with 3 players: one enemy in the clearing needs no target; a player who left is not a target; autoPlay picks the first legal (clearing, target) and never stalls', () => multi3(() => {
+  const g = day3((x) => { W(x, 8, 'E', 4); W(x, 8, 'M', 2); put(x, 'battle', 'fox'); }); dice(g, 0, 0); go(g); run(g, real(g, 'battle')[0], { clearing: 8 }); assert.equal(g.battle.defender, 'M', '只有一位敵人：可省略'); clearDecoys(g);
+  const h = day3((x) => { W(x, 8, 'E', 4); W(x, 8, 'M', 2); W(x, 8, 'A', 2); put(x, 'battle', 'fox'); }); go(h); R.leave(h, 'A'); run(h, real(h, 'battle')[0], { clearing: 8 }); assert.equal(h.battle.defender, 'M', '離開的人不是對象，剩一位可省略'); clearDecoys(h);
+  const k = day3((x) => { W(x, 8, 'E', 4); W(x, 8, 'M', 2); W(x, 8, 'A', 2); put(x, 'battle', 'fox'); }); dice(k, 0, 0);
+  for (let i = 0; i < 30 && k.status === 'play' && k.active === 0; i++) R.autoPlay(k, k.players[k.turn].id);
+  assert.notEqual(k.active, 0, '超時代打走得完這個回合'); assert.ok(k.log.some((l) => /發動戰鬥/.test(l)), 'autoPlay 的戰鬥命令選了第一個合法對象，不是被動亂');
+}));
+test('7.5.2 III battle: with 2 players the decree battle action needs no target and the options are exactly the old clearing-only shape plus the single target', () => {
+  const g = dayG((x) => { W(x, 8, 'E', 3); W(x, 8, 'M', 1); put(x, 'battle', 'fox'); }); go(g); dice(g, 0, 0);
+  refuse(g, 'E', { type: 'decree', card: real(g, 'battle')[0].id, clearing: 8, target: 'E' }, /不能選/); run(g, real(g, 'battle')[0], { clearing: 8 }); assert.equal(g.battle.defender, 'M'); clearDecoys(g);
+});
+test('3.3.3 turmoil: a dominance card that sits in the decree (7.4.2 lets you add any hand card) goes to the available area, not the discard pile; the Viziers stay', () => multi3(() => {
+  const g = day3((x) => { x.deck.sort((a, b) => a.id - b.id); }), e = E(g), d = g.deck.splice(g.deck.findIndex((c) => c.kind === 'dominance'), 1)[0], fox = g.deck.splice(g.deck.findIndex((c) => c.suit === 'fox' && c.kind !== 'ambush'), 1)[0];
+  e.decree.build.push(d, fox); g.ts.done = decreeCards(e).filter((x) => x.vizier).map((x) => x.id); g.ts.step = 'decree'; // 建造欄只剩做不了的牌（沒有棲木、沒有統治）→ 動亂
+  R.settle(g); assert.deepEqual(kinds(g), ['new-leader']); assert.ok(g.availableDominance.some((c) => c.id === d.id), '支配卡進可被拿取區'); assert.ok(!g.discard.some((c) => c.id === d.id)); assert.ok(g.discard.some((c) => c.id === fox.id), '其他牌進棄牌堆');
+  assert.equal(decreeCards(e).filter((c) => c.vizier).length, 2);
+}));
+test('3.3.1 an Eyrie that activates a dominance card can no longer score — Evening roost points and Disdain-for-Trade crafting are no-ops', () => multi3(() => {
+  const g = day3((x) => { E(x).vp = 10; B(x, 3, 'E', 'roost'); B(x, 6, 'E', 'roost'); B(x, 8, 'E', 'roost'); put(x, 'build', 'fox'); }), e = E(g), c = g.deck.splice(g.deck.findIndex((x) => x.kind === 'dominance'), 1)[0]; e.hand.push(c);
+  act(g, 'E', { type: 'activate-dominance', card: c.id }); assert.equal(e.dominance.id, c.id); assert.equal(e.noScore, true);
+  g.ts.done.push(...decreeCards(e).map((x) => x.id)); R.settle(g); assert.equal(e.vp, 10, '傍晚的棲木得分被忽略'); assert.ok(!g.log.some((l) => /鳥 \+\d+ 分（棲木/.test(l)));
+}));
+
 // ======== 隨機模擬 ========
 const rnd = (n) => randomInt(n);
 const pick = (a) => a[rnd(a.length)];
@@ -623,8 +666,8 @@ const MUTANTS = [
   ["R.score(g, p.id, -Math.min(p.vp, EYRIE.turmoilLossPerBird * birds), '動亂：命令表上的鳥牌');", '', /^7\.7\.1/, 'Turmoil does not cost the bird points'],
   ["filter((c) => c.suit === 'bird').length; // 含 Loyal Vizier", 'filter((c) => c.vizier).length;', /^7\.7\.1/, 'Turmoil counts only the Viziers'],
   ["EYRIE.turmoilLossPerBird * birds", "EYRIE.turmoilLossPerBird * birds * 2", /^7\.7\.1/, 'Turmoil costs double'],
-  ["g.discard.push(...p.decree[c].filter((x) => !x.vizier)); p.decree[c] = p.decree[c].filter((x) => x.vizier);", 'g.discard.push(...p.decree[c]); p.decree[c] = [];', /^7\.7\.2/, 'Turmoil discards the Viziers too'],
-  ["g.discard.push(...p.decree[c].filter((x) => !x.vizier)); p.decree[c] = p.decree[c].filter((x) => x.vizier);", '', /^7\.7\.2/, 'Turmoil does not purge the decree'],
+  ["for (const x of p.decree[c].filter((y) => !y.vizier)) R.toDiscard(g, x); p.decree[c] = p.decree[c].filter((x) => x.vizier);", 'for (const x of p.decree[c]) R.toDiscard(g, x); p.decree[c] = [];', /^7\.7\.2/, 'Turmoil discards the Viziers too'],
+  ["for (const x of p.decree[c].filter((y) => !y.vizier)) R.toDiscard(g, x); p.decree[c] = p.decree[c].filter((x) => x.vizier);", '', /^7\.7\.2/, 'Turmoil does not purge the decree'],
   ["R.ask(g, p.id, 'new-leader', { options: opts }); // 玩家選；只剩一位面朝上也照問，流程一致\n    g.ts.step = 'turmoil';", "setLeader(g, p, p.deposed[0]); g.ts.step = 'turmoil';", /^7\.7\.3 depose/, 'Turmoil does not change the leader (new one is the deposed)'],
   ["p.deposed.push(p.leader); p.leader = null;", 'p.leader = null;', /^7\.7\.3/, 'The deposed leader is not remembered'],
   ["let opts = Object.keys(LEADERS).filter((l) => !p.deposed.includes(l));", 'let opts = Object.keys(LEADERS);', /^7\.7\.3 depose/, 'A deposed leader can be chosen again'],
@@ -640,7 +683,7 @@ const MUTANTS = [
   ["p.leader === 'charismatic' ? 2 : 1", '1', /^7\.5\.2 I \/ 7\.8\.2/, 'Charismatic places only one warrior'],
   ["p.leader === 'charismatic' ? 2 : 1", '2', /^7\.5\.2 I \/ 7\.8\.2/, 'Everybody recruits two warriors'],
   ["const low = Math.min(...ok.map((c) => total(g, c)))", "const low = Math.max(...ok.map((c) => total(g, c)))", /^7\.4\.3/, 'New Roost goes where there are the most warriors'],
-  ["const total = (g, c) => Object.values(g.board[c].warriors).reduce((s, n) => s + n, 0);", "const total = (g, c) => w(g, c, T.enemy(g, g.players.find((q) => q.faction === 'eyrie').id).id);", /^7\.4\.3 a new roost/, 'New Roost counts only the Marquise warriors'],
+  ["const total = (g, c) => Object.values(g.board[c].warriors).reduce((s, n) => s + n, 0);", "const total = (g, c) => w(g, c, g.players.find((q) => q.faction === 'marquise').id);", /^7\.4\.3 a new roost/, 'New Roost counts only the Marquise warriors'],
   ["const ok = CL.filter((c) => R.canPlace(g, p.id, c, 'roost'));", "const ok = CL;", /^7\.4\.3 new roost: only clearings/, 'New Roost picks clearings where the pieces do not fit'],
   ["R.place(g, p.id, c, 'roost');\n    const n = Math.min(3, R.supply(g, p.id, 'warrior'));", "R.place(g, p.id, c, 'roost');\n    const n = 3;", /^7\.4\.3 new roost: only clearings/, 'New Roost ignores the warrior supply'],
   ["if (T.onMap(g, p.id, 'roost')) return;\n    const ok", "const ok", /^7\.4\.3 new roost: a tie/, 'New Roost even with a roost on the map'],
@@ -664,6 +707,11 @@ const MUTANTS = [
   ["g.ts.done.push(hit.card.id); g.ts.step = 'decree'; //", "g.ts.step = 'decree'; //", /^7\.5\.2 I recruit|^7\.5\.2 columns/, 'Resolved cards are not remembered'],
   ["if (s.step === 'turmoil') { T.endPhase(g); return true; }", "if (s.step === 'turmoil') { return false; }", /^7\.7\.4/, 'Turmoil does not end daylight'],
   ["F.start = (g, p) => { tuck(p, viziers()); start?.(g, p); };", "F.start = (g, p) => { start?.(g, p); };", /^7\.3\.4/, 'The Viziers are never tucked'],
+
+  ["for (const x of p.decree[c].filter((y) => !y.vizier)) R.toDiscard(g, x); p.decree[c] = p.decree[c].filter((x) => x.vizier);", "for (const x of p.decree[c].filter((y) => !y.vizier)) g.discard.push(x); p.decree[c] = p.decree[c].filter((x) => x.vizier);", /^3\.3\.3 turmoil/, 'Turmoil sends a decree dominance card to the discard pile'],
+  ["run: (g, p, card, { clearing: c, target }) => R.startBattle(g, p.id, c, T.pickTarget(target, T.foesAt(g, p.id, c))),", "run: (g, p, card, { clearing: c, target }) => R.startBattle(g, p.id, c, T.foesAt(g, p.id, c)[0]),", /^7\.5\.2 III battle with 3 players: two enemies/, 'The Eyrie battle decree ignores the chosen target'],
+  ["return T.targetWhy(target, foes);", "return null;", /^7\.5\.2 III battle with 3 players: two enemies/, 'The Eyrie battle decree accepts a target that is not on the list'],
+  ["cands: (g, p) => CL.flatMap((clearing) => T.foesAt(g, p.id, clearing).map((target) => ({ clearing, target }))),", "cands: (g, p) => CL.map((clearing) => ({ clearing })),", /^7\.5\.2 III battle with 3 players: one enemy|^autoPlay/, 'The Eyrie battle options carry no target, so autoPlay cannot pick a legal one'],
 ];
 test('mutation: deliberately broken copies of root-eyrie.js (written to the temp dir) make the matching tests fail', () => {
   const real = R; let caught = 0;

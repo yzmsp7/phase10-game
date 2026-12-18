@@ -606,6 +606,66 @@ test('leave: marks the player out, drops their decisions, aborts a battle they w
   userErr(() => R.act(g3, 'E', { type: 'setup-keep', clearing: 1 }), /不在這局/);
 });
 
+// ======== 3 到 4 人（M1）：核心的建立、設定鏈、支配卡的牌去向、計分 ========
+// 這個檔載入的是核心（沒有回合骨架），所以只測核心能獨立驗證的東西；回合與支配卡的動作在 root-game.test.js
+const kit = require('./root-testkit');
+test('5.1 create: 2 to 4 players, factions never duplicate and missing ones are filled; with only two real factions a bigger table is refused with a clear message', () => {
+  userErr(() => R.create([{ id: 'x', name: 'x' }]), /至少要 2 位/); userErr(() => R.create([1, 2, 3, 4, 5].map((i) => ({ id: 'p' + i, name: 'p' + i }))), /最多 4 位/);
+  userErr(() => R.create([{ id: 'a', name: 'a' }, { id: 'b', name: 'b' }, { id: 'c', name: 'c' }]), /陣營不夠/);
+  const undo = kit.register(R);
+  try {
+    for (let i = 0; i < 20; i++) assert.deepEqual(R.create([{ id: 'a', name: 'a', faction: 'test-a' }, { id: 'b', name: 'b' }, { id: 'c', name: 'c' }, { id: 'd', name: 'd' }]).players.map((p) => p.faction).sort(), ['eyrie', 'marquise', 'test-a', 'test-b']);
+    const g = R.create([{ id: 'a', name: 'a' }, { id: 'b', name: 'b' }, { id: 'c', name: 'c' }]); assert.equal(g.deck.length + g.players.reduce((n, p) => n + p.hand.length, 0), 54, '3 人以上：50 + 4 張支配卡');
+    assert.deepEqual(g.availableDominance, []); assert.ok(g.players.every((p) => p.dominance === null && p.noScore === false && p.in));
+  } finally { undo(); }
+  assert.equal(R.create([PSS.marquise, PSS.eyrie]).deck.length + 6, 50, '2 人局仍然是 50 張，沒有支配卡');
+});
+const PSS = { marquise: { id: 'M', name: '貓', faction: 'marquise' }, eyrie: { id: 'E', name: '鳥', faction: 'eyrie' } };
+test('5.1.7 the setup chain follows setupOrder (not a hard-coded cat-then-eagle): a faction registered with a smaller number goes first and a faction without a setup hook is skipped', () => {
+  const undo = kit.register(R), order = [];
+  try {
+    R.FACTIONS['test-a'].setupOrder = 0; R.FACTIONS['test-a'].setup = (g, p) => { order.push(p.id); R.ask(g, p.id, 'test-setup'); };
+    R.PENDING['test-setup'] = { respond() { order.push('answered'); }, auto: () => ({ type: 'test-setup' }) };
+    const g = R.create([PSS.eyrie, { id: 'A', name: '甲', faction: 'test-a' }, PSS.marquise]);
+    assert.deepEqual(g.pending.map((p) => [p.kind, p.who]), [['test-setup', 'A']], 'setupOrder 0 的派系先設定');
+    R.act(g, 'A', { type: 'test-setup' }); assert.deepEqual(g.pending.map((p) => [p.kind, p.who]), [['setup-keep', 'M']], '再來是貓（1）'); assert.deepEqual(order, ['A', 'answered']);
+  } finally { delete R.PENDING['test-setup']; undo(); }
+});
+test('3.3.3 toDiscard: a dominance card goes to the available area, everything else to the discard pile; both lists are public in view', () => {
+  const g = fresh(), d = { id: 52, name: 'Dominance', suit: 'fox', kind: 'dominance', cost: [], text: '' }, c = g.deck.pop();
+  R.toDiscard(g, d); R.toDiscard(g, c); assert.deepEqual(g.availableDominance.map((x) => x.id), [52]); assert.ok(g.discard.some((x) => x.id === c.id) && !g.discard.some((x) => x.id === 52));
+  assert.deepEqual(R.view(g, 'M').availableDominance.map((x) => x.id), [52]); assert.deepEqual(R.view(g, 'nobody').availableDominance.map((x) => x.id), [52]);
+});
+test('3.3.3 every place that throws a card away routes through toDiscard: ambush, foil, Field Hospitals, discarding down, crafting an item, Favor, Armorers — a dominance card would never reach the discard pile', () => {
+  const dom = (g, pid) => { const c = { id: 52 + g.players.findIndex((p) => p.id === pid), name: 'Dominance', suit: 'bird', kind: 'dominance', cost: [], text: '' }; pl(g, pid).hand.push(c); return c; };
+  { const g = blank(fresh()); T(g, 1, 'M', 'keep'); brawl(g, 3, 2); dice(g, 3, 0); const d = dom(g, 'M'); R.startBattle(g, 'E', 8, 'M'); while (g.pending.length && g.pending[0].kind !== 'field-hospital') R.autoPlay(g, g.pending[0].who);
+    if (g.pending[0]?.kind === 'field-hospital') { R.act(g, 'M', { type: 'field-hospital', card: d.id }); assert.ok(g.availableDominance.some((c) => c.id === d.id) && !g.discard.some((c) => c.id === d.id), 'Field Hospitals'); } else assert.fail('沒有野戰醫院'); }
+  { const g = blank(fresh()); const d = dom(g, 'M'); R.draw(g, 'M', 6); R.discardDownTo(g, 'M', 5); R.settle(g); const n = pl(g, 'M').hand.length - 5; R.act(g, 'M', { type: 'discard', cards: [d.id, ...pl(g, 'M').hand.filter((c) => c !== d).slice(0, n - 1).map((c) => c.id)] }); assert.ok(g.availableDominance.some((c) => c.id === d.id) && !g.discard.some((c) => c.id === d.id), '棄牌到上限'); }
+  { const g = blank(fresh()); const d = dom(g, 'E'); brawl(g, 3, 2); dice(g, 0, 0); R.startBattle(g, 'M', 8, 'E'); assert.equal(g.pending[0].kind, 'ambush'); assert.deepEqual(R.view(g, 'E').pending.cards, [], '支配卡不是伏擊牌，不會被列成可打的伏擊'); assert.equal(R.decoy(g), true, '手上只有支配卡：這題是誘餌'); refuse(g, 'E', { type: 'ambush', card: d.id }, /不能打出/); }
+  // 結構檢查：所有引擎檔都不能直接 push g.discard（只有 toDiscard 能決定牌去哪），不然新增的丟牌處會漏掉支配卡
+  for (const f of ['root.js', 'root-game.js', 'root-marquise.js', 'root-eyrie.js']) {
+    const code = fs.readFileSync(path.join(__dirname, f), 'utf8').split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+    const hits = [...code.matchAll(/g\.discard\.(push|unshift|splice)|\.discard\s*=\s*\[[^\]]*[a-z]/g)].map((m) => m[0]);
+    assert.deepEqual(hits, [], `${f} 直接動了 g.discard：${hits}`);
+  }
+});
+function refuse(g, pid, a, re) { const before = JSON.stringify(g); userErr(() => R.act(g, pid, a), re); assert.equal(JSON.stringify(g), before, `被拒絕的動作不能動到狀態 ${JSON.stringify(a)}`); }
+test('3.3.1 score(): a player with noScore gains nothing, loses nothing and logs nothing; everyone else is unaffected', () => {
+  const g = blank(fresh()); pl(g, 'M').vp = 12; pl(g, 'M').noScore = true; const n = g.log.length;
+  R.score(g, 'M', 4, 'x'); R.score(g, 'M', -9, 'x'); assert.equal(pl(g, 'M').vp, 12); assert.equal(g.log.length, n); R.score(g, 'E', 4, 'x'); assert.equal(pl(g, 'E').vp, 4); assert.equal(g.log.length, n + 1);
+});
+test('2.1.6 a dominance card cannot be crafted, even with every crafting piece available', () => {
+  const g = blank(fresh()); B(g, 2, 'M', 'workshop'); const c = { id: 53, name: 'Dominance', suit: 'bunny', kind: 'dominance', cost: [], text: '' }; pl(g, 'M').hand.push(c);
+  userErr(() => R.craft(g, 'M', 53, []), /支配卡不能製作/); assert.equal(pl(g, 'M').hand.length, 1);
+});
+test('leave: with more than two players the leaver\'s pieces and cards stay, the count of players left is returned, and a finished game is not touched', () => {
+  const undo = kit.register(R);
+  try {
+    const g = R.create([PSS.marquise, PSS.eyrie, { id: 'A', name: '甲', faction: 'test-a' }]); R.act(g, 'M', { type: 'setup-keep', clearing: 1 }); R.autoPlay(g, 'M'); R.act(g, 'E', { type: 'setup-leader', leader: 'builder' });
+    const hand = pl(g, 'A').hand.length; assert.equal(R.leave(g, 'A'), 2); assert.equal(pl(g, 'A').hand.length, hand); assert.equal(pl(g, 'A').in, false); assert.equal(R.leave(g, 'E'), 1);
+  } finally { undo(); }
+});
+
 // ======== 隨機模擬 ========
 function invariants(g) {
   const cards = [...g.deck, ...g.discard, ...g.players.flatMap((p) => [...p.hand, ...p.persistent])].map((c) => c.id).sort((a, b) => a - b);

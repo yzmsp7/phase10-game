@@ -165,6 +165,28 @@ for (const l of Object.values(R.LEADERS)) {
 }
 assert.equal(E.disdainVp, 1);
 
+// ---- 支配卡（2.1.6、3.3、5.1.3）----
+{
+  const plain = R.buildDeck(), full = R.buildDeck({ dominance: true }), doms = full.filter((c) => c.kind === 'dominance');
+  assert.equal(plain.length, 50, '預設（2 人局）仍是 50 張');
+  assert.ok(plain.every((c) => c.kind !== 'dominance'), '預設牌堆沒有支配卡');
+  assert.equal(full.length, 54, '3 人以上：50 + 4 張支配卡');
+  assert.deepEqual(full.slice(0, 50), plain, '前 50 張與預設牌堆逐張相同');
+  assert.deepEqual(count(full, (c) => c.suit), { fox: 14, bunny: 13, mouse: 13, bird: 14 }, '狐 13+1、兔 12+1、鼠 12+1、鳥 13+1');
+  assert.deepEqual(doms.map((c) => c.suit), ['fox', 'bunny', 'mouse', 'bird'], '狐、兔、鼠、鳥各 1 張');
+  assert.deepEqual(doms.map((c) => c.id), [52, 53, 54, 55], 'id 接在 Loyal Vizier（50、51）後面');
+  assert.equal(new Set(full.map((c) => c.id)).size, 54, 'id 唯一');
+  assert.ok(!full.some((c) => c.id === 50 || c.id === 51), '不與 Loyal Vizier 的 50、51 衝突');
+  assert.equal(R.DOMINANCE_ID, 52);
+  for (const c of doms) { assert.equal(c.name, 'Dominance'); assert.deepEqual(c.cost, [], '不能製作（2.1.6）'); assert.ok(!('item' in c)); }
+  assert.equal(doms[3].text, 'You win the game if you rule two opposite corners at the start of your Birdsong.', '卡片庫 ROOT-67');
+  assert.equal(doms[0].text, 'You win the game if you rule three fox clearings at the start of your Birdsong.', '卡片庫 ROOT-69');
+  assert.equal(doms[1].text, 'You win the game if you rule three bunny clearings at the start of your Birdsong.', '卡片庫 ROOT-68');
+  assert.equal(doms[2].text, 'You win the game if you rule three mouse clearings at the start of your Birdsong.', '卡片庫 ROOT-70');
+  full[0].name = 'mutated'; assert.notEqual(R.buildDeck({ dominance: true })[0].name, 'mutated', '每次回傳新物件');
+  assert.equal(R.DOMINANCE_VP, 10, '3.3.1：至少 10 分才能啟動');
+}
+
 // ---- 其他常數 ----
 assert.equal(R.WIN_VP, 30);
 assert.equal(R.HAND_LIMIT, 5);
