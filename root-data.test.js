@@ -187,6 +187,22 @@ assert.equal(E.disdainVp, 1);
   assert.equal(R.DOMINANCE_VP, 10, '3.3.1：至少 10 分才能啟動');
 }
 
+// ---- Woodland Alliance（8.2、8.3、8.4.2、8.6.2）----
+// 數字讀自官方派系板圖並經使用者確認；逐格 pin 住，改任何一格都要有人看著圖改。
+{
+  const A = R.ALLIANCE;
+  assert.deepEqual(A.supply, { warriors: 10, bases: 3, sympathy: 10 }, '8.3：10 戰士、3 基地、10 同情標記');
+  assert.deepEqual(A.baseSuits, ['fox', 'bunny', 'mouse'], '基地花色各一個（沒有鳥）');
+  assert.deepEqual(A.costs, [1, 1, 1, 2, 2, 2, 3, 3, 3, 3], '8.4.2 II：標記上方印的支持者花費，index 0 在最左');
+  assert.deepEqual(A.points, [0, 1, 1, 1, 2, 2, 3, 4, 4, 4], '8.4.2 III：拿走該標記後露出來那一格的分數（跟 Eyrie 的「剛露出來的格」同一個讀法，index = 地圖上已有的標記數）');
+  assert.equal(A.costs.length, A.supply.sympathy); assert.equal(A.points.length, A.supply.sympathy);
+  assert.equal(A.stackCap, 5, '8.2.3 I'); assert.equal(A.martialLaw, 3, '8.4.2 II.a'); assert.equal(A.startSupporters, 3, '8.3.4'); assert.equal(A.revoltCost, 2, '8.4.1 II');
+  for (let k = 0; k < 10; k++) { assert.equal(R.allianceCost(k), A.costs[k]); assert.equal(R.alliancePoints(k), A.points[k]); }
+  assert.deepEqual([0, 1, 2, 3].map(R.allianceDraw), [1, 2, 3, 4], '8.6.2：1 + 在地圖上的基地數（還在基地箱的不算）');
+  for (const f of [R.allianceCost, R.alliancePoints]) for (const bad of [-1, 10, 1.5, NaN, '3']) assert.throws(() => f(bad), RangeError);
+  for (const bad of [-1, 4, 0.5]) assert.throws(() => R.allianceDraw(bad), RangeError);
+}
+
 // ---- 其他常數 ----
 assert.equal(R.WIN_VP, 30);
 assert.equal(R.HAND_LIMIT, 5);

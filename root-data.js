@@ -1,5 +1,5 @@
 'use strict';
-// Root（Leder Games）靜態資料：Autumn 地圖、50 張牌組、Marquise de Cat 與 Eyrie Dynasties 陣營板。純資料 + 小工具，無 I/O、無亂數。
+// Root（Leder Games）靜態資料：Autumn 地圖、50 張牌組、Marquise de Cat、Eyrie Dynasties 與 Woodland Alliance 陣營板。純資料 + 小工具，無 I/O、無亂數。
 // 數字來自官方圖與牌庫；沒給的東西一律不補（骰面分佈、道具牌 text 等）。
 
 // ---- 地圖（Autumn，12 個空地）----
@@ -135,9 +135,31 @@ const eyrieDraw = (n) => bonus(EYRIE.drawSpaces, upTo(n, 7));
 EYRIE.eyrieScore = eyrieScore;
 EYRIE.eyrieDraw = eyrieDraw;
 
+// ---- Woodland Alliance ----
+// 同情標記軌道 10 格（index 0 從左）。地圖上已有 k 個標記時，下一個是軌道上最左邊剩下的那個 = index k：
+// 花費 = 印在它上面的支持者張數 costs[k]；得分 = 拿走它之後露出來那一格的數字 points[k]（被它蓋住的那格，所以跟 Eyrie 的「最右空格」不同，沒有偏移）。
+// 數字讀自官方派系板圖並經使用者確認：花費 1,1,1,2,2,2,3,3,3,3；得分 0,1,1,1,2,2,3,4,4,4。
+// 基地不在軌道上：3 個基地（狐、兔、鼠）開局放在基地箱，一個花色一個；每個基地有 1 個加抽圖示，只有基地在地圖上才算（使用者確認）。
+const ALLIANCE = {
+  supply: { warriors: 10, bases: 3, sympathy: 10 },
+  baseSuits: ['fox', 'bunny', 'mouse'],
+  costs: [1, 1, 1, 2, 2, 2, 3, 3, 3, 3],
+  points: [0, 1, 1, 1, 2, 2, 3, 4, 4, 4],
+  stackCap: 5, // 8.2.3 I：地圖上沒有基地時支持者最多 5 張
+  martialLaw: 3, // 8.4.2 II.a：另一位玩家在目標空地至少 3 個戰士
+  startSupporters: 3, // 8.3.4
+  revoltCost: 2, // 8.4.1 II
+};
+const allianceCost = (k) => ALLIANCE.costs[upTo(k, 9)];
+const alliancePoints = (k) => ALLIANCE.points[upTo(k, 9)];
+const allianceDraw = (bases) => 1 + upTo(bases, 3); // 8.6.2：抽 1 張，再加每個「在地圖上」的基地 1 張
+ALLIANCE.allianceCost = allianceCost;
+ALLIANCE.alliancePoints = alliancePoints;
+ALLIANCE.allianceDraw = allianceDraw;
+
 module.exports = {
   MAP, CORNERS, OPPOSITE, RIVER, openSlots,
   ITEM_SUPPLY, ITEM_VP, buildDeck,
-  MARQUISE, marquiseDraw, EYRIE, eyrieScore, eyrieDraw, DECREE_ORDER, LEADERS,
+  MARQUISE, marquiseDraw, EYRIE, eyrieScore, eyrieDraw, DECREE_ORDER, LEADERS, ALLIANCE, allianceCost, alliancePoints, allianceDraw,
   WIN_VP, DOMINANCE_VP, DOMINANCE_ID, HAND_LIMIT, START_HAND, MAX_ROLL,
 };
