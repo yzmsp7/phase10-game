@@ -14,7 +14,7 @@ const NJ = require('./ninja');
 const RT = require('./root-game');
 
 const TURN_SEC = 60; // 每回合預設秒數；建房時可改（10–600），手機切去 LINE 回訊息再回來要來得及，所以下限不能太短
-const KINDS = { phase10: { eng: G, min: 2, max: 6 }, fuji: { eng: F, min: 3, max: 8 }, cats: { eng: C, min: 3, max: 6 }, manila: { eng: M, min: 3, max: 5 }, magical: { eng: MA, min: 2, max: 6 }, ninja: { eng: NJ, min: 4, max: 11 }, root: { eng: RT, min: 2, max: 2 } }; // 遊戲種類：規則引擎（同一組介面 create/act/leave/autoPlay/view）與人數；新增遊戲在這裡加一行
+const KINDS = { phase10: { eng: G, min: 2, max: 6 }, fuji: { eng: F, min: 3, max: 8 }, cats: { eng: C, min: 3, max: 6 }, manila: { eng: M, min: 3, max: 5 }, magical: { eng: MA, min: 2, max: 6 }, ninja: { eng: NJ, min: 4, max: 11 }, root: { eng: RT, min: 2, max: 4 } }; // 遊戲種類：規則引擎（同一組介面 create/act/leave/autoPlay/view）與人數；新增遊戲在這裡加一行
 const K = (room) => KINDS[room.kind];
 const EMOJI = ['😮', '😡', '😂', '👏', '😭', '😎', '🙏', '😴']; // 白名單；index.html 有同一份，改的時候兩邊一起改
 const RULES = ['catchUp', 'first', 'rv', 'sh', 'xn', 'xc']; // 建房時可開的特殊規則（見 game.js），全部預設關 = 標準 Phase 10；index.html 有同一份鍵名，test.js 會比對
@@ -71,7 +71,7 @@ function addPlayer(room, name) {
   return p;
 }
 
-// Root 伏擊/反制/野戰醫院「一律問」：真人若秒回 = 沒牌，所以這幾種題目不論真假，答覆都等到 DECOY_MS 內同一組隨機時間點才處理（root.js 檔頭有說明）。
+// Root 伏擊/反制/野戰醫院/憤怒「一律問」（PENDING[kind].empty 是函式的種類，之後新增的也自動算）：真人若秒回 = 沒牌，所以這幾種題目不論真假，答覆都等到 DECOY_MS 內同一組隨機時間點才處理（root.js 檔頭有說明）。
 // 其他種類的待決定、其他遊戲都不受影響。
 // 取捨（已知、刻意）：真的有牌可選的真人，超過 DECOY_MS 還沒答，就一直等到他答（或整局的回合倒數逾時，那條走一般代打）。不能在 4.5 秒到點時替他放棄，那等於默默剝奪他的選擇。
 // 代價：答得特別慢，只可能是「真的有牌」的人，所以「超過 DECOY_MS 還在想」會洩漏有牌；不超過的人，真假分不出來（test.js 有實測）。
@@ -89,6 +89,7 @@ function snapshot(room, pid) {
     code: room.code, kind: room.kind, pub: !!room.pub, min: K(room).min, max: K(room).max, me: pid, host: room.host, settings: room.settings,
     turnLeft: room.dl && Math.max(0, room.dl.at - Date.now()), // 剩餘毫秒（不傳絕對時間，免得被手機時鐘誤差影響）
     players: room.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, online: online(room, p.id), ...(room.kind === 'root' ? { faction: p.faction ?? null } : {}) })),
+    ...(room.kind === 'root' ? { factions: Object.entries(RT.FACTIONS).map(([key, f]) => ({ key, name: f.name ?? key, manual: !!f.manual })) } : {}), // 等待室的派系選單：永遠讀引擎登記的派系，新增派系（例如流浪者）不必改 server；manual = 不會被隨機發到，只有自己選才玩得到
     rx: room.rx, // 最近 5 筆表情；seq 遞增，前端只播自己沒看過的
     game: room.game ? K(room).eng.view(room.game, pid) : null,
   };
@@ -235,6 +236,16 @@ function close(room, why) {
   for (const set of room.clients.values()) for (const res of set) { res.write(`data: ${JSON.stringify({ closed: why })}\n\n`); res.end(); }
 }
 
+// 引擎拒絕開局後，Root 再解釋原因給房主：派系總數不夠，或沒選的人發不到（manual 的派系只有自己選才會出現）。名稱都讀引擎登記的派系，不寫死；回傳 null = 不是這兩個原因，照引擎的訊息
+function rootDealGap(room) {
+  const F = RT.FACTIONS, keys = Object.keys(F), taken = room.players.map((x) => x.faction).filter(Boolean), name = (f) => F[f].name ?? f;
+  if (room.players.length > keys.length) return `派系不夠：${room.players.length} 位玩家，但目前只有 ${keys.length} 個派系可以玩`;
+  const need = room.players.length - taken.length, free = keys.filter((f) => !F[f].manual && !taken.includes(f)).length, hand = keys.filter((f) => F[f].manual && !taken.includes(f));
+  if (need <= free) return null;
+  return `還有 ${need} 位玩家沒選派系，但能隨機發的派系只剩 ${free} 個（${hand.map(name).join('、')}不會被隨機發到）：請有人自己選${hand.map(name).join('或')}`;
+}
+
+const QUIET = Symbol('quiet'); // 動作回傳它 = 狀態沒變，不推快照也不重掛計時器（窗口的計時器在題目出現時就掛好了，見 act 的遮蔽答覆）
 const actions = {
   settings(room, p, b) {
     if (room.host !== p.id) G.err('只有房主可以改設定');
@@ -272,6 +283,7 @@ const actions = {
       room.players = [...humans, ...bots];
     }
     room.kind = kind;
+    for (const x of room.players) delete x.faction; // 派系選擇只屬於 Root 的等待室，換遊戲再換回來不該留著舊的
     room.settings = { turn: room.settings.turn, ...defaultExtra(kind) };
   },
   rename(room, p, b) {
@@ -318,11 +330,11 @@ const actions = {
     const a = room.players;
     for (let i = a.length - 1; i > 0; i--) { const j = randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
   },
-  faction(room, p, b) { // Root：等待室每人選派系，null = 隨機；兩人不能選同一個
+  faction(room, p, b) { // Root：等待室每人選派系，null = 隨機；不能選別人選走的。開局前隨時可改，離開房間或被移出就放掉（選擇存在玩家物件上）
     if (room.kind !== 'root') G.err('這個遊戲沒有派系可選');
     if (room.game) G.err('遊戲進行中不能換派系');
     const f = b.faction ?? null;
-    if (f !== null && !Object.hasOwn(RT.FACTIONS, f)) G.err('未知的派系');
+    if (f !== null && (typeof f !== 'string' || !Object.hasOwn(RT.FACTIONS, f))) G.err('未知的派系'); // 型別也要擋：['marquise'] 會被 hasOwn 轉成字串放行，之後跟 'marquise' 比不相等，同一派系就能被兩個人選走
     if (f !== null && room.players.some((x) => x !== p && x.faction === f)) G.err('這個派系已經有人選了');
     p.faction = f;
   },
@@ -330,7 +342,9 @@ const actions = {
     if (room.host !== p.id) G.err('只有房主可以開始');
     if (room.game) G.err('遊戲已經開始');
     if (room.players.length < K(room).min) G.err(`至少要 ${K(room).min} 人才能開始`);
-    room.game = K(room).eng.create(room.players, room.settings); // Root 的 create 會讀 players[i].faction（沒選 = 隨機）
+    try { room.game = K(room).eng.create(room.players, room.settings); } // Root 的 create 會讀 players[i].faction（沒選 = 隨機）
+    catch (e) { const why = e.user && room.kind === 'root' && rootDealGap(room); if (why) G.err(why); throw e; } // 能不能開由引擎決定；被拒絕時 Root 多說一句人話。game 還是 null、沒有任何計時器
+    room.held = null; // 遮蔽答覆跟著題目走：上一局留下的（尤其 expired 的）若剛好和新局的 turnNo 相同，新局的遮蔽題會被當成「窗口已過」而秒處理
   },
   act(room, p, b) {
     if (!room.game) G.err('遊戲還沒開始');
@@ -341,9 +355,9 @@ const actions = {
       if (room.held?.no === room.game.turnNo && room.held.action) G.err('你已經回答了，等一下');
       if (room.held?.expired && room.held.no === room.game.turnNo) { K(room).eng.act(room.game, p.id, a); room.held = null; return; } // 窗口已過：直接處理
       K(room).eng.act(structuredClone(room.game), p.id, a); // 在複本上試跑：亂填的牌、不能打的牌現在就丟使用者錯誤，原狀態不動。只有答的本人看得到這個錯誤
-      room.held ??= { no: room.game.turnNo, at: Date.now() + maskDelay(room), action: null };
+      if (room.held?.no !== room.game.turnNo) room.held = { no: room.game.turnNo, at: Date.now() + maskDelay(room), action: null }; // 沒有、或是上一題留下的（沒人在線時 watch 不會換掉它）就開新窗口：答覆要掛在這一題上，不能被默默丟掉
       room.held.action = a;
-      return;
+      return QUIET; // 不廣播：狀態沒變，但多推一筆快照，所有旁觀者就量得到他在第幾毫秒答的，秒答 = 沒牌
     }
     K(room).eng.act(room.game, p.id, b.action ?? {});
   },
@@ -471,8 +485,7 @@ const server = http.createServer(async (req, res) => {
       const a = findAuth(b.code, b.token);
       if (!a) return json(res, 404, { error: '房間不存在或已過期' });
       if (!actions[name]) return json(res, 404, { error: 'unknown' });
-      actions[name](a.room, a.p, b);
-      if (rooms.has(a.room.code)) broadcast(a.room);
+      if (actions[name](a.room, a.p, b) !== QUIET && rooms.has(a.room.code)) broadcast(a.room);
       return json(res, 200, { ok: true });
     }
     json(res, 404, { error: 'not found' });
