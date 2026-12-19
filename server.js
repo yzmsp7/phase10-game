@@ -14,7 +14,7 @@ const NJ = require('./ninja');
 const RT = require('./root-game');
 
 const TURN_SEC = 60; // 每回合預設秒數；建房時可改（10–600），手機切去 LINE 回訊息再回來要來得及，所以下限不能太短
-const KINDS = { phase10: { eng: G, min: 2, max: 6 }, fuji: { eng: F, min: 3, max: 8 }, cats: { eng: C, min: 3, max: 6 }, manila: { eng: M, min: 3, max: 5 }, magical: { eng: MA, min: 2, max: 6 }, ninja: { eng: NJ, min: 4, max: 11 }, root: { eng: RT, min: 2, max: 2 } }; // 遊戲種類：規則引擎（同一組介面 create/act/leave/autoPlay/view）與人數；新增遊戲在這裡加一行
+const KINDS = { phase10: { eng: G, min: 2, max: 6 }, fuji: { eng: F, min: 3, max: 8 }, cats: { eng: C, min: 3, max: 6 }, manila: { eng: M, min: 3, max: 5 }, magical: { eng: MA, min: 2, max: 6 }, ninja: { eng: NJ, min: 4, max: 11 }, root: { eng: RT, min: 2, max: 4 } }; // 遊戲種類：規則引擎（同一組介面 create/act/leave/autoPlay/view）與人數；新增遊戲在這裡加一行
 const K = (room) => KINDS[room.kind];
 const EMOJI = ['😮', '😡', '😂', '👏', '😭', '😎', '🙏', '😴']; // 白名單；index.html 有同一份，改的時候兩邊一起改
 const RULES = ['catchUp', 'first', 'rv', 'sh', 'xn', 'xc']; // 建房時可開的特殊規則（見 game.js），全部預設關 = 標準 Phase 10；index.html 有同一份鍵名，test.js 會比對
@@ -89,6 +89,7 @@ function snapshot(room, pid) {
     code: room.code, kind: room.kind, pub: !!room.pub, min: K(room).min, max: K(room).max, me: pid, host: room.host, settings: room.settings,
     turnLeft: room.dl && Math.max(0, room.dl.at - Date.now()), // 剩餘毫秒（不傳絕對時間，免得被手機時鐘誤差影響）
     players: room.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, online: online(room, p.id), ...(room.kind === 'root' ? { faction: p.faction ?? null } : {}) })),
+    ...(room.kind === 'root' ? { factions: Object.entries(RT.FACTIONS).map(([key, f]) => ({ key, name: f.name ?? key, manual: !!f.manual })) } : {}), // 等待室的派系選單：永遠讀引擎登記的派系，新增派系（例如流浪者）不必改 server；manual = 不會被隨機發到，只有自己選才玩得到
     rx: room.rx, // 最近 5 筆表情；seq 遞增，前端只播自己沒看過的
     game: room.game ? K(room).eng.view(room.game, pid) : null,
   };
@@ -272,6 +273,7 @@ const actions = {
       room.players = [...humans, ...bots];
     }
     room.kind = kind;
+    for (const x of room.players) delete x.faction; // 派系選擇只屬於 Root 的等待室，換遊戲再換回來不該留著舊的
     room.settings = { turn: room.settings.turn, ...defaultExtra(kind) };
   },
   rename(room, p, b) {
@@ -318,11 +320,11 @@ const actions = {
     const a = room.players;
     for (let i = a.length - 1; i > 0; i--) { const j = randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
   },
-  faction(room, p, b) { // Root：等待室每人選派系，null = 隨機；兩人不能選同一個
+  faction(room, p, b) { // Root：等待室每人選派系，null = 隨機；不能選別人選走的。開局前隨時可改，離開房間或被移出就放掉（選擇存在玩家物件上）
     if (room.kind !== 'root') G.err('這個遊戲沒有派系可選');
     if (room.game) G.err('遊戲進行中不能換派系');
     const f = b.faction ?? null;
-    if (f !== null && !Object.hasOwn(RT.FACTIONS, f)) G.err('未知的派系');
+    if (f !== null && (typeof f !== 'string' || !Object.hasOwn(RT.FACTIONS, f))) G.err('未知的派系'); // 型別也要擋：['marquise'] 會被 hasOwn 轉成字串放行，之後跟 'marquise' 比不相等，同一派系就能被兩個人選走
     if (f !== null && room.players.some((x) => x !== p && x.faction === f)) G.err('這個派系已經有人選了');
     p.faction = f;
   },

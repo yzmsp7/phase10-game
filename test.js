@@ -1521,17 +1521,18 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
     assert.ok(nr.game.players.every((p) => p.hand.length === 2));
     assert.equal((await post('back', nj)).status, 400, '遊戲沒結束不能回房間');
   }
+  const take = (g, f) => { const i = g.deck.findIndex(f); assert.ok(i >= 0, '牌堆裡找不到需要的牌（起始手牌可能已經發走了）'); return g.deck.splice(i, 1)[0]; }; // Root 測試共用：找不到就大聲失敗；splice(-1) 會悄悄拿走最後一張
+  const reshelve = (g, ...ps) => { for (const p of ps) { g.deck.push(...p.hand.splice(0)); } }; // 把起始手牌放回牌堆，讓「牌堆裡一定有這張牌」這個前提永遠成立（鳥伏擊只有 2 張，有機會剛好都發進起始手牌）
   { // Root：2 人、等待室選派系（不重複）、開局各看各的、伏擊「一律問」的答覆由 server 統一延遲（不然秒回 = 沒牌）
     const RT = require('./root-game'), saved = [...RT.DECOY_MS]; RT.DECOY_MS[0] = 250; RT.DECOY_MS[1] = 450; // 測試縮短等待，邏輯不變
     try {
       const mk = async () => { const a = (await post('create', { name: 'R甲', kind: 'root' })).json, b = (await post('join', { code: a.code, name: 'R乙' })).json; return [a, b]; };
       const [ra, rb] = await mk(), rr = server.rooms.get(ra.code);
       assert.equal(ra.kind, 'root'); assert.deepEqual(Object.keys(rr.settings), ['turn'], 'Root 沒有額外設定');
-      assert.deepEqual([(await sseOnce(ra)).min, (await sseOnce(ra)).max], [2, 2]);
-      assert.equal((await post('join', { code: ra.code, name: 'R丙' })).status, 400, 'Root 最多 2 人');
+      assert.deepEqual([(await sseOnce(ra)).min, (await sseOnce(ra)).max], [2, 4], 'Root 2 到 4 人');
       assert.equal((await post('faction', { ...ra, faction: 'marquise' })).status, 200);
       assert.equal((await post('faction', { ...rb, faction: 'marquise' })).status, 400, '兩人不能選同一個派系');
-      assert.equal((await post('faction', { ...rb, faction: 'vagabond' })).status, 400, '還沒做的派系不能選');
+      assert.equal((await post('faction', { ...rb, faction: 'no-such-faction' })).status, 400, '引擎沒登記的派系不能選');
       assert.equal((await post('faction', { ...rb, faction: 'eyrie' })).status, 200);
       assert.equal((await post('faction', { ...ra, faction: null })).status, 200, '可以改回隨機');
       assert.equal((await post('faction', { ...ra, faction: 'marquise' })).status, 200);
@@ -1546,8 +1547,6 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
       assert.equal((await post('act', { ...rb, action: { type: 'setup-keep', clearing: 1 } })).status, 400, '還沒輪到的人不能動');
       assert.equal((await post('act', { ...ra, action: { type: 'setup-keep', clearing: 1 } })).status, 200, '輪到的人選要塞');
 
-      const take = (g, f) => { const i = g.deck.findIndex(f); assert.ok(i >= 0, '牌堆裡找不到需要的牌（起始手牌可能已經發走了）'); return g.deck.splice(i, 1)[0]; }; // 找不到就大聲失敗；splice(-1) 會悄悄拿走最後一張
-      const reshelve = (g, ...ps) => { for (const p of ps) { g.deck.push(...p.hand.splice(0)); } }; // 把起始手牌放回牌堆，讓「牌堆裡一定有這張牌」這個前提永遠成立（鳥伏擊只有 2 張，有機會剛好都發進起始手牌）
       // 伏擊延遲：同一個局面，防守方「有伏擊牌」與「沒有」，答覆被處理的時間必須落在同一段隨機區間，攻擊方等待期間收到的快照要逐筆相同
       const duel = async (hasAmbush) => {
         const [a, b] = await mk(); await post('faction', { ...a, faction: 'marquise' }); await post('faction', { ...b, faction: 'eyrie' }); await post('start', a);
@@ -1596,6 +1595,149 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
       })();
       await late;
     } finally { RT.DECOY_MS[0] = saved[0]; RT.DECOY_MS[1] = saved[1]; }
+  }
+  { // Root 3–4 人：等待室規則、開局、座位與回合、斷線與離開（「一律問」的答覆在人多時的洩漏檢查在後面）
+    const RT = require('./root-game'), RTK = require('./root-testkit'), D = require('./root-data'), FK = Object.keys(RT.FACTIONS), nonManual = FK.filter((f) => !RT.FACTIONS[f].manual), manual = FK.filter((f) => RT.FACTIONS[f].manual);
+    const savedMs = [...RT.DECOY_MS]; RT.DECOY_MS[0] = 300; RT.DECOY_MS[1] = 500; // 測試縮短等待，邏輯不變；整個區塊共用，最後還原
+    try {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const rootTap = async (x, sink) => { // 連上 SSE，每筆快照記下到達時間；回傳關閉函式
+      const ac = new AbortController(), r = await fetch(`${base}/api/events?code=${x.code}&token=${x.token}`, { signal: ac.signal }), rd = r.body.getReader(), dec = new TextDecoder();
+      (async () => { let buf = ''; for (;;) { const { value, done } = await rd.read().catch(() => ({ done: true })); if (done) return; buf += dec.decode(value, { stream: true }); let i; while ((i = buf.indexOf('\n\n')) >= 0) { const m = buf.slice(0, i); buf = buf.slice(i + 2); if (m.startsWith('data: ')) sink.push({ ...JSON.parse(m.slice(6)), at: Date.now() }); } } })();
+      return () => ac.abort();
+    };
+    const rootRoom = async (picks) => { // picks[i] = 派系鍵或 null；回傳還沒開局的房間
+      const cs = [(await post('create', { name: 'O0', kind: 'root' })).json];
+      for (let i = 1; i < picks.length; i++) cs.push((await post('join', { code: cs[0].code, name: 'O' + i })).json);
+      for (const [i, f] of picks.entries()) if (f) assert.equal((await post('faction', { ...cs[i], faction: f })).status, 200, `第 ${i} 位選 ${f}`);
+      return { cs, room: server.rooms.get(cs[0].code) };
+    };
+    const tokOf = (room, pid) => ({ code: room.code, token: room.players.find((x) => x.id === pid).token });
+    const rootSetup = async (room) => { // 開局設定：每個待決定都經由 act 端點回答（內容用引擎的 auto，等於玩家按預設）
+      for (let i = 0; room.game.phase === 'setup'; i++) { assert.ok(i < 12, '開局設定沒有收斂'); const g = room.game, h = g.pending[0]; assert.equal((await post('act', { ...tokOf(room, h.who), action: RT.PENDING[h.kind].auto(g, h, g.players.find((x) => x.id === h.who)) })).status, 200); }
+    };
+    const seen = (v) => { const ids = []; JSON.stringify(v, (k, x) => { if (k === 'id' && typeof x === 'number') ids.push(x); return x; }); return ids; }; // 快照裡出現過的所有牌 id（玩家 id 是字串）
+    const privacy = async (room, cs) => { // 每個座位只看得到自己的手牌與支持者堆
+      const g = room.game;
+      for (const c of cs) {
+        const v = await sseOnce(c), me = g.players.find((x) => x.id === v.me), others = g.players.filter((x) => x !== me);
+        assert.deepEqual(v.game.hand.map((x) => x.id), me.hand.map((x) => x.id), '自己的手牌完整');
+        assert.ok(v.game.players.filter((x) => x.id !== me.id).every((x) => !('hand' in x) && !('supporters' in x) && x.handCount === others.find((o) => o.id === x.id).hand.length), '別人只有張數');
+        const allowed = new Set([...me.hand, ...(me.supporters ?? []), ...(me.shown ?? []).flatMap((s) => s.cards), ...g.discard, ...g.availableDominance].map((x) => x.id));
+        const secret = new Set(others.flatMap((o) => [...o.hand, ...(o.supporters ?? []), ...(o.shown ?? []).flatMap((s) => s.cards)].map((x) => x.id)));
+        assert.ok(seen(v.game).every((id) => allowed.has(id) || !secret.has(id)), `${me.faction} 的快照裡出現別人的牌`);
+        assert.equal(('supporters' in v.game), me.faction === 'alliance', '只有林地聯盟看得到支持者堆');
+      }
+    };
+    const v2keys = (v) => v.factions.map((f) => f.key);
+    const okTurn = (room) => { const g = room.game; assert.ok(g.players[g.active].in && g.players[g.turn].in, 'active 與 turn 都要是還在局內的座位'); assert.equal(RT.view(g, g.players[g.turn].id).turn, g.players[g.turn].id); };
+
+    { // 等待室：人數、派系清單、選與改、離開與被移出放掉、中途加入、換遊戲清掉
+      const { cs, room } = await rootRoom([null, null, null, null]);
+      assert.equal((await post('join', { code: cs[0].code, name: 'O5' })).status, 400, 'Root 最多 4 人');
+      const v = await sseOnce(cs[0]);
+      assert.deepEqual([v.min, v.max, v.players.length], [2, 4, 4]);
+      assert.deepEqual(v.factions, Object.entries(RT.FACTIONS).map(([key, f]) => ({ key, name: f.name ?? key, manual: !!f.manual })), '派系清單取自引擎登記的派系');
+      assert.ok(v.factions.every((f) => typeof f.name === 'string' && f.name) && v.factions.length === FK.length);
+      assert.ok(v.players.every((p) => p.faction === null), '中途加入的人一開始沒有派系');
+      const unreg = RTK.register(RT);
+      try { // 引擎多登記派系（流浪者將是這樣進來的）：清單與選擇馬上跟上，server 不必改
+        const keys = v2keys(await sseOnce(cs[0])); assert.ok(['test-a', 'test-b'].every((k) => keys.includes(k)), '新登記的派系出現在清單');
+        assert.equal((await post('faction', { ...cs[3], faction: 'test-b' })).status, 200); assert.equal((await post('faction', { ...cs[3], faction: null })).status, 200);
+      } finally { unreg(); }
+      assert.ok(!v2keys(await sseOnce(cs[0])).includes('test-a'), '派系取消登記後清單也跟著變');
+      assert.equal('factions' in (await sseOnce(host)), false, '只有 Root 的快照有派系清單');
+      assert.deepEqual(await (await fetch(`${base}/api/room/${cs[0].code}`)).json().then((r) => [r.min, r.max, r.full]), [2, 4, true]);
+      const [a, b, c, d] = cs, [f0, f1, f2] = FK;
+      assert.equal((await post('faction', { ...a, faction: f0 })).status, 200);
+      assert.equal((await post('faction', { ...b, faction: f0 })).status, 400, '不能選別人選走的');
+      for (const bad of [[f0], { f: f0 }, 5, true, '__proto__', 'constructor', 'toString', '']) assert.equal((await post('faction', { ...b, faction: bad })).status, 400, `亂填 ${JSON.stringify(bad)} 要被擋`);
+      assert.equal((await post('faction', { ...b, faction: f1 })).status, 200);
+      assert.equal((await post('faction', { ...a, faction: f2 })).status, 200, '開局前可以改選');
+      assert.equal((await post('faction', { ...c, faction: f0 })).status, 200, '剛放掉的派系別人可以選');
+      assert.equal((await post('faction', { ...c, faction: null })).status, 200, 'null = 隨機');
+      assert.deepEqual((await sseOnce(a)).players.map((p) => p.faction), [f2, f1, null, null]);
+      assert.equal((await post('faction', { ...d, faction: f1 })).status, 400);
+      assert.equal((await post('leave', b)).status, 200);
+      assert.equal((await post('faction', { ...d, faction: f1 })).status, 200, '離開的人放掉他選的派系');
+      const e = (await post('join', { code: a.code, name: 'O9' })).json; assert.equal((await sseOnce(a)).players.at(-1).faction, null, '中途加入：沒有派系');
+      assert.equal((await post('faction', { ...e, faction: f1 })).status, 400);
+      assert.equal((await post('kick', { ...a, id: room.players.find((x) => x.token === d.token).id })).status, 200);
+      assert.equal((await post('faction', { ...e, faction: f1 })).status, 200, '被移出的人放掉他選的派系');
+      assert.equal((await post('changeKind', { ...a, kind: 'phase10' })).status, 200); assert.equal((await post('changeKind', { ...a, kind: 'root' })).status, 200);
+      assert.ok(room.players.every((p) => p.faction === undefined), '換遊戲再換回來，舊的選擇不留著');
+      assert.equal((await post('addBot', a)).status, 400, 'Root 沒有電腦玩家');
+      const solo = (await post('create', { name: 'solo', kind: 'root' })).json;
+      assert.equal((await post('start', solo)).status, 400, '1 人不能開'); assert.equal(server.rooms.get(solo.code).game, null);
+    }
+    { // 3 人，各自明確選派系：座位順序照房間、開局設定照派系順序、每人只看得到自己的牌、輪到的人決定誰能動
+      const picks = ['alliance', 'marquise', 'eyrie'], { cs, room } = await rootRoom(picks);
+      let moved = false; for (let i = 0; i < 20 && !moved; i++) { assert.equal((await post('shuffle', cs[0])).status, 200); moved = room.players.map((x) => x.faction).join() !== picks.join(); }
+      assert.ok(moved, '座位被打亂（3 人洗 20 次都沒變的機率約 1e-9）');
+      const order = room.players.map((x) => x.id), facOf = Object.fromEntries(room.players.map((x) => [x.id, x.faction]));
+      assert.equal((await post('start', cs[0])).status, 200);
+      const g = room.game;
+      assert.deepEqual(g.players.map((x) => x.id), order, '座位 = 房間順序'); assert.deepEqual(g.players.map((x) => x.faction), order.map((id) => facOf[id]), '派系就是選的那個');
+      assert.equal(g.pending[0].kind, 'setup-keep', '設定從侯爵夫人開始（5.1.7），跟座位無關'); assert.equal(g.players[g.turn].id, g.pending[0].who);
+      assert.equal(g.players.find((x) => x.faction === 'marquise').id, g.pending[0].who);
+      assert.equal(g.deck.length + g.players.reduce((s, p) => s + p.hand.length, 0), D.buildDeck({ dominance: true }).length, '3 人以上牌堆有支配卡');
+      await privacy(room, cs);
+      const mar = g.players.find((x) => x.faction === 'marquise'), other = g.players.find((x) => x !== mar);
+      assert.equal((await post('act', { ...tokOf(room, other.id), action: { type: 'setup-keep', clearing: 1 } })).status, 400, '還沒輪到的人不能動');
+      assert.equal((await post('act', { ...tokOf(room, mar.id), action: { type: 'march' } })).status, 400, '待決定先答');
+      await rootSetup(room);
+      assert.notEqual(g.phase, 'setup'); assert.equal(g.status, 'play'); assert.equal(g.active, 0, '座位 0 先手（5.1.1，座位順序由房主排）'); okTurn(room);
+      for (const c of cs) { const v = await sseOnce(c); assert.equal(v.game.turn, g.players[0].id); assert.equal(v.game.active, g.players[0].id); }
+      await privacy(room, cs);
+    }
+    { // 斷線與倒數：只有一位真人連線，另外兩位的回合由計時器代打，桌子不卡；全員離線不計時；有人回來重新計時
+      const { cs, room } = await rootRoom(['marquise', 'eyrie', 'alliance']); room.settings.turn = 0.1;
+      const stop = await rootTap(cs[0], []); assert.equal((await post('start', cs[0])).status, 200);
+      const active = new Set(), t0 = Date.now(); while (active.size < 3 && Date.now() - t0 < 30000) { if (room.game.phase !== 'setup') active.add(room.game.active); await sleep(20); }
+      assert.equal(active.size, 3, '離線的真人被代打，每個座位都輪得到'); okTurn(room);
+      stop(); await sleep(250); const no = room.game.turnNo; assert.equal(room.dl, null, '全員離線不倒數'); await sleep(900); assert.equal(room.game.turnNo, no, '全員離線時計時器不跑');
+      const stop2 = await rootTap(cs[1], []); await sleep(1500); assert.ok(room.game.turnNo > no, '有人回來就重新計時'); stop2();
+    }
+    { // 人中途離開：回合交給下一位還在局內的人，座位 index 不亂；剩一人關房。3 人（設定中離開）與 4 人（用測試用的假派系湊人數；真的第 4 個派系進來後下一段會直接用它）
+      const unreg = RTK.register(RT);
+      try {
+        { const { cs, room } = await rootRoom(['marquise', 'eyrie', 'alliance']); assert.equal((await post('start', cs[0])).status, 200);
+          const g = room.game; assert.equal(g.pending[0].who, g.players[0].id);
+          assert.equal((await post('leave', cs[0])).status, 200); assert.ok(g.pending.every((p) => g.players.find((x) => x.id === p.who).in), '離開的人不再被問'); assert.equal(room.players.length, 2);
+          await rootSetup(room); okTurn(room); assert.equal(g.active, 1, '設定中離開：座位 0 不在了，先手是下一位');
+          assert.equal((await post('leave', cs[1])).status, 200); assert.ok(!server.rooms.has(cs[0].code), '剩 1 人 → 關房'); }
+        { const { cs, room } = await rootRoom(['marquise', 'eyrie', 'alliance', 'test-a']); assert.equal((await post('start', cs[0])).status, 200);
+          const g = room.game, bySeat = (i) => cs.find((c) => room.players.find((x) => x.token === c.token)?.id === g.players[i].id), live = () => g.players.filter((x) => x.in).length;
+          await rootSetup(room); okTurn(room); assert.equal(live(), 4);
+          const host0 = room.host; assert.equal(g.active, 0);
+          assert.equal((await post('leave', bySeat(0))).status, 200); okTurn(room); assert.equal(g.active, 1, '回合玩家離開：交給下一位'); assert.notEqual(room.host, host0, '房主離開，換人'); assert.equal(room.host, room.players[0].id);
+          assert.equal((await post('leave', bySeat(2))).status, 200); okTurn(room); assert.equal(g.active, 1, '非回合玩家離開不影響輪次'); assert.equal(live(), 2);
+          assert.equal((await post('leave', bySeat(1))).status, 200); assert.ok(!server.rooms.has(cs[0].code), '回合玩家離開後只剩 1 人 → 關房'); }
+        { const { cs, room } = await rootRoom(['marquise', 'eyrie', 'alliance', 'test-a']); assert.equal((await post('start', cs[0])).status, 200); // 5 步：離開兩位後仍有 2 位以上，輪次要跳過已離開的座位
+          const g = room.game, bySeat = (i) => cs.find((c) => room.players.find((x) => x.token === c.token)?.id === g.players[i].id);
+          await rootSetup(room); g.active = 1; g.players[1].in = true; RT.T.begin(g, 1); RT.settle(g);
+          assert.equal((await post('leave', bySeat(2))).status, 200); okTurn(room); assert.equal(g.active, 1);
+          assert.equal((await post('leave', bySeat(1))).status, 200); okTurn(room); assert.equal(g.active, 3, '回合玩家離開時跳過已離開的座位 2，交給座位 3');
+          assert.equal(g.players.filter((x) => x.in).length, 2); assert.equal(room.players.length, 2); assert.equal(g.players[g.turn].id, g.players[3].id); }
+      } finally { for (const [code, r] of server.rooms) if (r.players.some((x) => String(x.faction).startsWith('test-'))) { clearTimeout(r.timer); clearTimeout(r.botTimer); server.rooms.delete(code); } unreg(); }
+    }
+    { // 4 人局：選派系、洗座位、開局、每人只看得到自己的牌、設定順序照派系。先用假派系湊 4 人；真的有第 4 個派系（流浪者）時，同一段直接用真的，不改 server
+      const four = async (keys, label) => {
+        const { cs, room } = await rootRoom(keys);
+        for (let i = 0; i < 3; i++) assert.equal((await post('shuffle', cs[0])).status, 200);
+        const order = room.players.map((x) => x.id); assert.equal((await post('start', cs[0])).status, 200);
+        const g = room.game;
+        assert.deepEqual(g.players.map((x) => x.id), order, `${label}：座位 = 房間順序`); assert.deepEqual(g.players.map((x) => x.faction).sort(), [...keys].sort());
+        assert.equal(g.players[g.turn].id, g.pending[0].who); assert.equal(g.deck.length + g.players.reduce((s, p) => s + p.hand.length, 0), D.buildDeck({ dominance: true }).length);
+        await privacy(room, cs); await rootSetup(room); okTurn(room); await privacy(room, cs);
+        assert.ok(g.players.every((p) => p.in) && g.status === 'play');
+      };
+      const unreg = RTK.register(RT);
+      try { await four(['marquise', 'eyrie', 'alliance', 'test-a'], '4 人（含假派系）'); } finally { for (const [code, r] of server.rooms) if (r.players.some((x) => String(x.faction).startsWith('test-'))) { clearTimeout(r.timer); clearTimeout(r.botTimer); server.rooms.delete(code); } unreg(); } // 用到假派系的房間要先清掉：SSE 連線關閉會廣播一次快照，那時派系已經不存在
+      if (FK.length >= 4) await four(FK.slice(0, 4), `4 人（${FK.slice(0, 4)}）`);
+      else console.log('SKIPPED 4-player room test: no 4th faction in this branch');
+    }
+    } finally { RT.DECOY_MS[0] = savedMs[0]; RT.DECOY_MS[1] = savedMs[1]; }
   }
   { // 馬尼拉：人數 3–5、海盜踢人變體預設關且可切換、起始秘密股票不外洩
     const mDef = (await post('create', { name: 'M0', kind: 'manila' })).json;
