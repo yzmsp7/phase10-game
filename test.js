@@ -1813,6 +1813,8 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
         console.log(`  Root ${kind}：窗口 ${RT.DECOY_MS}ms；有牌 n=${out.real.length} 平均 ${mean(out.real)}ms、沒牌 n=${out.decoy.length} 平均 ${mean(out.decoy)}ms；KS D=${D.toFixed(3)}（門檻 ${crit.toFixed(3)}）`);
         for (const r of [...out.real, ...out.decoy]) assert.ok(r.ms >= RT.DECOY_MS[0] - 5 && r.ms <= RT.DECOY_MS[1] + 750, `${kind}：答覆要在窗口內才處理（實際 ${r.ms}ms，窗口 ${RT.DECOY_MS}）`);
         assert.ok(D < crit, `${kind}：有牌與沒牌的答覆時間分布要分不開（D=${D}）`);
+        const all = [...out.real, ...out.decoy].map((r) => r.ms).sort((x, y) => x - y), spread = all[all.length - 1] - all[0]; // 固定延遲也能讓有牌與沒牌分不開，但旁觀者看過一次就認得；延遲要真的在窗口內隨機分布
+        assert.ok(spread >= (RT.DECOY_MS[1] - RT.DECOY_MS[0]) * 0.6, `${kind}：延遲要散布在整個窗口裡，不是固定值（${all.length} 筆的範圍只有 ${spread}ms，窗口寬 ${RT.DECOY_MS[1] - RT.DECOY_MS[0]}ms）`);
         assert.ok([...out.real, ...out.decoy].every((r) => r.between.every((x) => x === 1)), `${kind}：收下答覆時不能多推一筆快照，旁觀者會量到答覆的時刻：${JSON.stringify([...out.real, ...out.decoy].map((r) => r.between))}`);
         for (const j of [0, 1]) {
           const [re, de] = ['real', 'decoy'].map((k) => new Set(out[k].flatMap((r) => r.views[j])));
