@@ -1,5 +1,5 @@
 'use strict';
-// Root（Leder Games）靜態資料：Autumn 地圖、50 張牌組、Marquise de Cat、Eyrie Dynasties 與 Woodland Alliance 陣營板。純資料 + 小工具，無 I/O、無亂數。
+// Root（Leder Games）靜態資料：Autumn 地圖、50 張牌組、Marquise de Cat、Eyrie Dynasties、Woodland Alliance 與 Vagabond 陣營板。純資料 + 小工具，無 I/O、無亂數。
 // 數字來自官方圖與牌庫；沒給的東西一律不補（骰面分佈、道具牌 text 等）。
 
 // ---- 地圖（Autumn，12 個空地）----
@@ -158,9 +158,49 @@ ALLIANCE.allianceCost = allianceCost;
 ALLIANCE.alliancePoints = alliancePoints;
 ALLIANCE.allianceDraw = allianceDraw;
 
+// ---- Vagabond（第 9 章與附錄 E，只含基本遊戲的三個角色）----
+// 森林（2.4）：Autumn 地圖有 7 個森林，各被一圈空地圍住（18 條道路 - 12 個空地 + 1 = 7，歐拉公式）。圍住的空地與相鄰的森林對照實體地圖，由使用者確認。
+const FOREST_CLEARINGS = { 1: [1, 2, 5, 10], 2: [1, 9, 10, 12], 3: [2, 6, 10, 11, 12], 4: [3, 7, 11, 12], 5: [3, 6, 11], 6: [4, 9, 12], 7: [4, 7, 8, 12] };
+const FOREST_LINKS = [[1, 2], [1, 3], [2, 3], [2, 6], [3, 4], [3, 5], [4, 5], [4, 7], [6, 7]]; // 2.4.1：只隔一條道路的兩個森林相鄰
+const FOREST_ADJ = {}, CLEARING_FORESTS = {};
+for (const f of Object.keys(FOREST_CLEARINGS)) FOREST_ADJ[f] = [];
+for (const [a, b] of FOREST_LINKS) { FOREST_ADJ[a].push(b); FOREST_ADJ[b].push(a); }
+for (const c of MAP.slice(1).map((x) => x.id)) CLEARING_FORESTS[c] = Object.keys(FOREST_CLEARINGS).filter((f) => FOREST_CLEARINGS[f].includes(c)).map(Number);
+for (const f of Object.keys(FOREST_ADJ)) FOREST_ADJ[f].sort((a, b) => a - b);
+
+// 道具共 23 個（附錄 B.1.2）；開局供應區只有 12 個（ITEM_SUPPLY），其餘是 4 個廢墟道具（R）與角色卡的起始道具（S）
+const ITEM_TOTAL = { boot: 4, sword: 4, bag: 4, hammer: 3, tea: 3, coins: 2, crossbow: 2, torch: 1 };
+const QUESTS = [ // [名稱, 花色, 兩個要消耗的道具]；牌面對照過 15 張圖
+  ['Errand', 'bunny', ['tea', 'boot']], ['Errand', 'fox', ['tea', 'boot']], ['Escort', 'mouse', ['boot', 'boot']],
+  ['Expel Bandits', 'bunny', ['sword', 'sword']], ['Expel Bandits', 'mouse', ['sword', 'sword']],
+  ['Fend off a Bear', 'bunny', ['torch', 'crossbow']], ['Fend off a Bear', 'mouse', ['torch', 'crossbow']],
+  ['Fundraising', 'fox', ['tea', 'coins']], ['Give a Speech', 'bunny', ['torch', 'tea']], ['Give a Speech', 'fox', ['torch', 'tea']],
+  ['Guard Duty', 'bunny', ['torch', 'sword']], ['Guard Duty', 'mouse', ['torch', 'sword']],
+  ['Logistics Help', 'fox', ['boot', 'bag']], ['Logistics Help', 'mouse', ['boot', 'bag']], ['Repair a Shed', 'fox', ['torch', 'hammer']],
+];
+const buildQuests = () => QUESTS.map(([name, suit, items], id) => ({ id, name, suit, items: [...items] })); // 每次回傳新物件，不洗牌
+const VAGABOND = {
+  trackCap: { tea: 3, coins: 3, bag: 3 }, // 9.3.5 I：T、X、B 各有一條軌道，每條最多 3 個
+  ruinItems: ['bag', 'boot', 'hammer', 'sword'], // 9.3.4：標 R 的四個道具
+  characters: { // E.1 到 E.3：起始道具（標 S）與特殊動作
+    thief: { name: 'Thief', items: ['boot', 'torch', 'tea', 'sword'], action: 'Steal' },
+    tinker: { name: 'Tinker', items: ['boot', 'torch', 'bag', 'hammer'], action: 'Day Labor' },
+    ranger: { name: 'Ranger', items: ['boot', 'torch', 'crossbow', 'sword'], action: 'Hideout' },
+  },
+  questsFaceUp: 3, // 9.3.3
+  refreshBase: 3, refreshPerTea: 2, // 9.4.1：每個面朝上的茶翻 2 個，再翻 3 個
+  itemLimit: 6, itemLimitPerBag: 2, // 9.6.4
+  restRepairs: 3, // E.3.2 Hideout
+  fullRemovalDamage: 3, // 9.2.2 I
+  questDraw: 2, // 9.5.5
+  // 9.2.9：關係軌道 = 冷漠（起點）+ 3 個升級格，最後一格是友好；另有獨立的敵對箱。下標 k = 從第 k 格升到第 k+1 格：同一回合要協助幾次、升上去得幾分（使用者對照實體板確認）
+  relations: { aids: [1, 2, 3], points: [1, 2, 2], allied: 3, alliedAidVp: 2 },
+};
+
 module.exports = {
   MAP, CORNERS, OPPOSITE, RIVER, openSlots,
   ITEM_SUPPLY, ITEM_VP, buildDeck,
   MARQUISE, marquiseDraw, EYRIE, eyrieScore, eyrieDraw, DECREE_ORDER, LEADERS, ALLIANCE, allianceCost, alliancePoints, allianceDraw,
+  VAGABOND, FOREST_CLEARINGS, FOREST_ADJ, CLEARING_FORESTS, ITEM_TOTAL, QUESTS, buildQuests,
   WIN_VP, DOMINANCE_VP, DOMINANCE_ID, HAND_LIMIT, START_HAND, MAX_ROLL,
 };

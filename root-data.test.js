@@ -203,6 +203,56 @@ assert.equal(E.disdainVp, 1);
   for (const bad of [-1, 4, 0.5]) assert.throws(() => R.allianceDraw(bad), RangeError);
 }
 
+// ---- Vagabond（9.2、9.3、附錄 E）----
+{
+  const V = R.VAGABOND, KINDS = Object.keys(R.ITEM_TOTAL);
+  // 森林（2.4）：7 個，由 18 條道路 - 12 個空地 + 1（歐拉公式）推出，圍住的空地與相鄰森林由使用者對照實體地圖確認
+  assert.equal(Object.keys(R.FOREST_CLEARINGS).length, 18 - 12 + 1, '森林數 = 道路 - 空地 + 1');
+  assert.deepEqual(R.FOREST_CLEARINGS, { 1: [1, 2, 5, 10], 2: [1, 9, 10, 12], 3: [2, 6, 10, 11, 12], 4: [3, 7, 11, 12], 5: [3, 6, 11], 6: [4, 9, 12], 7: [4, 7, 8, 12] });
+  assert.deepEqual(R.FOREST_ADJ, { 1: [2, 3], 2: [1, 3, 6], 3: [1, 2, 4, 5], 4: [3, 5, 7], 5: [3, 4], 6: [2, 7], 7: [4, 6] }, '相鄰森林（隔一條路）：1~2 1~3 2~3 2~6 3~4 3~5 4~5 4~7 6~7');
+  assert.deepEqual(R.CLEARING_FORESTS, { 1: [1, 2], 2: [1, 3], 3: [4, 5], 4: [6, 7], 5: [1], 6: [3, 5], 7: [4, 7], 8: [7], 9: [2, 6], 10: [1, 2, 3], 11: [3, 4, 5], 12: [2, 3, 4, 6, 7] }, '空地 → 森林');
+  for (const [f, cs] of Object.entries(R.FOREST_CLEARINGS)) { // 兩個方向一致
+    for (const c of cs) assert.ok(R.CLEARING_FORESTS[c].includes(+f), `森林 ${f} 圍住 ${c}，但 ${c} 的森林表沒有 ${f}`);
+    for (const g of R.FOREST_ADJ[f]) assert.ok(R.FOREST_ADJ[g].includes(+f), `森林鄰接不對稱 ${f}-${g}`);
+    assert.ok(cs.length >= 3, '一圈至少 3 個空地');
+    for (const i of cs.keys()) assert.ok(R.MAP[cs[i]].adj.some((n) => cs.includes(n)), `森林 ${f} 圍住的空地 ${cs[i]} 要和同一圈的另一個空地有路相連`);
+  }
+  for (const [c, fs] of Object.entries(R.CLEARING_FORESTS)) for (const f of fs) assert.ok(R.FOREST_CLEARINGS[f].includes(+c));
+  assert.equal(Object.values(R.CLEARING_FORESTS).reduce((n, a) => n + a.length, 0), Object.values(R.FOREST_CLEARINGS).reduce((n, a) => n + a.length, 0), '兩個方向的總邊數相同');
+  assert.equal(Object.values(R.FOREST_ADJ).reduce((n, a) => n + a.length, 0) / 2, 9, '9 對相鄰森林');
+  // 道具（附錄 B.1.2 共 23 個）：供應區 12 + 廢墟 4（R）+ 角色卡起始道具（S，全部角色的聯集）
+  assert.deepEqual(R.ITEM_TOTAL, { boot: 4, sword: 4, bag: 4, hammer: 3, tea: 3, coins: 2, crossbow: 2, torch: 1 });
+  assert.equal(Object.values(R.ITEM_TOTAL).reduce((a, b) => a + b, 0), 23);
+  const startUnion = {};
+  for (const ch of Object.values(V.characters)) for (const k of new Set(ch.items)) startUnion[k] = 1;
+  for (const k of KINDS) assert.equal((R.ITEM_SUPPLY[k] || 0) + V.ruinItems.filter((x) => x === k).length + (startUnion[k] || 0), R.ITEM_TOTAL[k], `${k}：供應 + 廢墟 + 起始 = 總數`);
+  assert.deepEqual([...V.ruinItems].sort(), ['bag', 'boot', 'hammer', 'sword'], '9.3.4：B、M、H、S 各一個');
+  assert.deepEqual(V.trackCap, { tea: 3, coins: 3, bag: 3 }, '9.3.5 I');
+  // 角色（附錄 E，對照三張角色卡）
+  assert.deepEqual(Object.keys(V.characters), ['thief', 'tinker', 'ranger']);
+  assert.deepEqual(V.characters.thief, { name: 'Thief', items: ['boot', 'torch', 'tea', 'sword'], action: 'Steal' });
+  assert.deepEqual(V.characters.tinker, { name: 'Tinker', items: ['boot', 'torch', 'bag', 'hammer'], action: 'Day Labor' });
+  assert.deepEqual(V.characters.ranger, { name: 'Ranger', items: ['boot', 'torch', 'crossbow', 'sword'], action: 'Hideout' });
+  for (const ch of Object.values(V.characters)) { assert.equal(ch.items.length, 4); assert.ok(ch.items.includes('torch') && ch.items.includes('boot')); assert.ok(ch.items.every((k) => KINDS.includes(k))); }
+  // 任務牌（15 張，逐張對照牌面）：總數與每花色張數，打錯一個字就會掉
+  const Q = R.buildQuests();
+  assert.equal(Q.length, 15); assert.deepEqual(Q.map((q) => q.id), [...Q.keys()]);
+  assert.deepEqual(count(Q, (q) => q.suit), { bunny: 5, fox: 5, mouse: 5 }, '每花色 5 張');
+  assert.deepEqual(count(Q, (q) => q.name), { Errand: 2, Escort: 1, 'Expel Bandits': 2, 'Fend off a Bear': 2, Fundraising: 1, 'Give a Speech': 2, 'Guard Duty': 2, 'Logistics Help': 2, 'Repair a Shed': 1 });
+  assert.deepEqual(Q.map((q) => `${q.name}/${q.suit}/${q.items.join('+')}`), [
+    'Errand/bunny/tea+boot', 'Errand/fox/tea+boot', 'Escort/mouse/boot+boot', 'Expel Bandits/bunny/sword+sword', 'Expel Bandits/mouse/sword+sword',
+    'Fend off a Bear/bunny/torch+crossbow', 'Fend off a Bear/mouse/torch+crossbow', 'Fundraising/fox/tea+coins', 'Give a Speech/bunny/torch+tea', 'Give a Speech/fox/torch+tea',
+    'Guard Duty/bunny/torch+sword', 'Guard Duty/mouse/torch+sword', 'Logistics Help/fox/boot+bag', 'Logistics Help/mouse/boot+bag', 'Repair a Shed/fox/torch+hammer']);
+  assert.equal(Q.filter((q) => q.items.includes('torch')).length, 7, '火把出現在 7 張任務');
+  assert.deepEqual(count(Q.flatMap((q) => q.items), (x) => x), { boot: 6, tea: 5, sword: 6, torch: 7, crossbow: 2, coins: 1, bag: 2, hammer: 1 }, '30 個要求的道具');
+  assert.ok(Q.every((q) => q.items.length === 2));
+  Q[0].items.push('x'); assert.equal(R.buildQuests()[0].items.length, 2, '每次回傳新物件');
+  // 關係軌道（9.2.9）：冷漠 + 3 個升級格，最後是友好；同回合協助 1、2、3 次，得 1、2、2 分；友好後每次協助 2 分
+  assert.deepEqual(V.relations, { aids: [1, 2, 3], points: [1, 2, 2], allied: 3, alliedAidVp: 2 });
+  assert.equal(V.relations.aids.length, V.relations.allied);
+  assert.deepEqual([V.questsFaceUp, V.refreshBase, V.refreshPerTea, V.itemLimit, V.itemLimitPerBag, V.restRepairs, V.fullRemovalDamage, V.questDraw], [3, 3, 2, 6, 2, 3, 3, 2]);
+}
+
 // ---- 其他常數 ----
 assert.equal(R.WIN_VP, 30);
 assert.equal(R.HAND_LIMIT, 5);
