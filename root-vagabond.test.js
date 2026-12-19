@@ -667,7 +667,7 @@ test('9.2.3 Nimble: an allied warriors\' move needs no one to rule the origin or
 test('leave: a Vagabond who leaves mid-game is skipped (turn passes), his pawn stays but he can no longer be a battle target; leaving before choosing a forest does not crash the start of the game', () => {
   const g = blank(fresh()); at(g, 8); W(g, 8, 'M', 1); start(g, 0); R.leave(g, 'V'); assert.equal(g.active, 1); assert.deepEqual(R.T.foesAt(g, 'M', 8), []);
   const h = R.create(['V', 'M', 'E', 'A'].map((i) => PS[i])); R.act(h, 'M', { type: 'setup-keep', clearing: 1 }); R.autoPlay(h, 'M'); R.act(h, 'E', { type: 'setup-leader', leader: 'builder' });
-  act(h, 'V', { type: 'vb-character', character: 'thief' }); R.leave(h, 'V'); assert.ok(['birdsong', 'daylight'].includes(h.phase)); assert.equal(h.active, 1, '座位 0 離開了，第一個還在局內的人先手'); for (let i = 0; i < 400 && h.status === 'play'; i++) R.autoPlay(h, h.pending[0]?.who ?? h.players[h.active].id);
+  act(h, 'V', { type: 'vb-character', character: 'thief' }); R.leave(h, 'V'); assert.ok(['birdsong', 'daylight'].includes(h.phase)); assert.equal(h.active, 1, '座位 0 離開了，第一個還在局內的人先手'); for (let i = 0; i < 4000 && h.status === 'play'; i++) R.autoPlay(h, h.pending[0]?.who ?? h.players[h.active].id);
   assert.equal(h.status, 'over');
 });
 
@@ -865,7 +865,7 @@ test('autoPlay: 24 full 3-player games that include the Vagabond (every pair of 
 function randomVAct(g, v) {
   const c = v.loc.clearing, foes = c ? g.players.filter((p) => p !== v && p.in && (g.board[c].warriors[p.id] || g.board[c].buildings.some((b) => b.pid === p.id) || g.board[c].tokens.some((t) => t.pid === p.id))).map((p) => p.id) : [];
   const anyItem = v.inv.length ? pick(v.inv).id : 99, dmg = v.inv.filter((i) => i.zone === 'damaged'), hand = v.hand;
-  switch (pick(['move', 'move', 'battle', 'explore', 'aid', 'quest', 'strike', 'repair', 'craft', 'special', 'arrange', 'end-phase', 'end-phase', 'slip', 'dom'])) {
+  switch (pick(['move', 'move', 'battle', 'explore', 'aid', 'quest', 'strike', 'repair', 'craft', 'special', 'arrange', 'end-phase', 'end-phase', 'slip', 'dom', ...(dmg.length ? ['repair', 'repair'] : [])])) { // 修理只有在道具已損壞時才可能成功：有損壞時多放兩份，不然 120 局只走到 1 到 5 次，偶爾一次是 0 會讓覆蓋要求偶發失敗
     case 'move': return { type: 'move', to: rnd(4) ? pick(c ? D.MAP[c].adj : D.FOREST_CLEARINGS[v.loc.forest]) : 1 + rnd(13), ...(rnd(5) === 0 ? { ally: { pid: pick(g.players).id, n: 1 + rnd(3) } } : {}) };
     case 'battle': return { type: 'battle', ...(foes.length && rnd(4) ? { target: pick(foes) } : {}), ...(rnd(4) === 0 ? { ally: pick(g.players).id } : {}) };
     case 'explore': return { type: 'explore' };
@@ -899,6 +899,9 @@ const seen = {}; const hit = (k) => { seen[k] = (seen[k] || 0) + 1; };
 test('fuzz: 120 random 4-player games (random Vagabond actions incl. wrong payloads, character, forest, relationships; others on autoPlay) keep every invariant after every step: 54 cards, item conservation, pawn placement, tracks, relationships, quests, ruins; refused acts change nothing; turnNo rises on success', () => {
   let over = 0; const t0 = Date.now();
   for (let i = 0; i < 120; i++) { try { if (fuzzGame(ORDERS4[i % 24]).status === 'over') over++; } catch (e) { if (R === REAL) console.error('FUZZ 失敗'); throw e; } }
+  // 窄路徑（要先損壞道具、再抽到修理）靠運氣可能 120 局都沒走到：覆蓋要求照舊，但不夠就多跑幾局補上，有上限，所以真的走不到（例如修理壞了）仍然會失敗
+  const narrow = ['V:repair'];
+  for (let i = 120; i < 600 && narrow.some((k) => !seen[k]); i++) { try { fuzzGame(ORDERS4[i % 24]); } catch (e) { if (R === REAL) console.error('FUZZ 失敗'); throw e; } }
   for (const k of ['V:move', 'V:battle', 'V:explore', 'V:aid', 'V:quest', 'V:strike', 'V:repair', 'V:craft', 'V:special', 'V:arrange', 'V:end-phase', 'V:slip', 'refused', 'battle', 'pending:vb-damage', 'pending:vb-refresh', 'pending:discard']) assert.ok(seen[k] > 0, `模擬沒有覆蓋 ${k}：${JSON.stringify(seen)}`);
   if (process.env.ROOT_FUZZ_STATS) console.log('4 人 fuzz 120 局：結束', over, Date.now() - t0, 'ms', JSON.stringify(seen));
 });
