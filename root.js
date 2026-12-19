@@ -12,6 +12,11 @@
 //   FACTIONS[f].guerrilla                            true = 防守時高低骰對調（8.2.2）　.held(p, type)：這種棋子有多少個不在地圖也不在供應區（林地同盟的軍官）
 //   FACTIONS[f].removed(g, p, c, gone, by)           p 的棋子 gone（[{type}]）在空地 c 被玩家 by 移除之後呼叫（基地、同情標記的連鎖）　.entered(g, p, c, mover)：別人的戰士移進空地 c 之後，對每個「不是移動者」的玩家呼叫（憤怒）
 //   FACTIONS[f].manual                               true = create 隨機補派系時不會抽到他，只有玩家明確指定才會出現（還沒開放給 2 人局的派系）
+//   漂泊者的掛鉤（9.2）：他的指示物不是戰士，所以這些都是選用的，沒定義就走原本的路徑，別的派系完全不變
+//   FACTIONS[f].pawn(p, c)                           p 的指示物（不是戰士）在不在空地 c：算「在空地裡」，可發動戰鬥、可被選為戰鬥對象（4.3、9.2.2）
+//   FACTIONS[f].cap(g, p, b)                         戰鬥中 p 的最大擲骰命中（預設 = 空地裡的戰士數）；0 同時代表毫無防備（4.3.2 III、9.2.4）
+//   FACTIONS[f].hits = { ask(g, p, b, n), apply(g, p, b) }  受擊方式不是移除戰士與建築（9.2.7 損壞道具）：ask 在需要選擇時自己排待決定，apply 結算並回傳 { warriors, pieces, log? }
+//   FACTIONS[f].dealt(g, p, q, c, r)                 p 在空地 c 移除了 q 的棋子 r = { warriors, pieces } 之後呼叫（strike 是唯一出口）　.swept(g, p, c)：「移除空地裡所有敵方棋子」波及 p（9.2.2 I）　.battleEnd(g, p, b)　.gain(g, p, item)：製作的道具放哪（預設進製作道具箱 p.items）
 // 例：R.ACT.march = (g, p, a) => R.move(g, p.id, a.from, a.to, a.n);
 //     R.PENDING['decree-resolve'] = { respond(g, pend, p, a) { /* 驗證 */ }, auto: (g, pend, p) => ({ type: 'decree-resolve', ... }), view: (g, pend, p) => ({ options: [...] }) };
 //     R.DRIVERS.push((g) => { if (g.phase !== 'birdsong' || g.step) return false; /* 自動做鳥鳴 */ g.phase = 'daylight'; return true; });
@@ -43,6 +48,8 @@ const FACTIONS = {
   eyrie: { name: '林地王朝', setupOrder: 2, setup: eyrieSetup, total: { warrior: EYRIE.supply.warriors, roost: EYRIE.supply.roosts }, craft: 'roost', init: (g, p) => { p.leader = null; } },
   // 林地聯盟（8.x）：回合在 root-alliance.js。軍官（officers）是在軍官箱的戰士：不在地圖也不在供應區，所以 held 把它從供應區扣掉。manual：還沒開放給 2 人局，隨機補派系不會抽到
   alliance: { name: '林地聯盟', setupOrder: 3, total: { warrior: ALLIANCE.supply.warriors, base: ALLIANCE.supply.bases, sympathy: ALLIANCE.supply.sympathy }, craft: 'sympathy', guerrilla: true, manual: true, held: (p, type) => (type === 'warrior' ? p.officers : 0), init: (g, p) => { p.supporters = []; p.officers = 0; } },
+  // 漂泊者（第 9 章）：回合與規則在 root-vagabond.js。沒有戰士、建築、標記（指示物在 p.loc，道具在 p.inv），所以 total 是空的；不走核心的建築製作（craft: null）。manual：只有玩家明確指定才會出現
+  vagabond: { name: '漂泊者', setupOrder: 4, total: {}, craft: null, manual: true },
 };
 const PRIVATE = ['hand'];
 
@@ -126,7 +133,7 @@ function placeError(g, pid, c, type) {
   if (type === 'keep') return '要塞標記只能在開局放置';
   if (p.faction !== 'marquise' && keepClearing(g) === c) return '只有侯爵夫人能在要塞所在的空地放置棋子';
   if (supply(g, pid, type) < 1) return '供應區沒有這種棋子了';
-  if (BUILDINGS.has(type) && openSlots(c) - g.board[c].buildings.length < 1) return '這個空地沒有空格位';
+  if (BUILDINGS.has(type) && MAP[c].slots - (g.ruins.includes(c) ? 1 : 0) - g.board[c].buildings.length < 1) return '這個空地沒有空格位'; // 廢墟會被漂泊者的探索移除，所以看 g.ruins 不看 MAP
   return null;
 }
 const canPlace = (g, pid, c, type) => !placeError(g, pid, c, type);
@@ -141,6 +148,8 @@ function place(g, pid, c, type, n = 1) {
 // 依序移除 hits 個棋子：戰士先、再建築與標記（chosen 指定種類，沒指定就取前面的）。回傳 { warriors, pieces }
 // 敵方棋子被移除的唯一出口（戰鬥、Favor、起義都走這裡）：by = 動手的玩家 id；有建築或標記被移除就叫受害派系的 removed 掛鉤（基地被拆、同情標記被拆的連鎖，8.2.4 / 8.2.6）
 function strike(g, c, pid, hits, chosen, by) {
+  const vq = byId(g, pid), custom = FACTIONS[vq.faction].hits;
+  if (custom && g.battle?.take?.[pid]) return custom.apply(g, vq, g.battle, hits); // 漂泊者的受擊是損壞道具（9.2.7），不是移除棋子；只有戰鬥的結算會走這裡（sweep 對他是 0 個棋子，走下面的原路）
   const cell = g.board[c], w = Math.min(hits, warriors(g, c, pid));
   addW(g, c, pid, -w);
   const gone = [];
@@ -151,15 +160,18 @@ function strike(g, c, pid, hits, chosen, by) {
     }
   }
   if (gone.length) { const q = byId(g, pid); FACTIONS[q.faction].removed?.(g, q, c, gone, by); }
+  const dealer = by == null ? null : byId(g, by);
+  if (dealer && (w || gone.length)) FACTIONS[dealer.faction].dealt?.(g, dealer, byId(g, pid), c, { warriors: w, pieces: gone }); // 9.2.9 III：漂泊者移除戰士就讓對方變敵對
   return { warriors: w, pieces: gone };
 }
 // 移除空地 c 的所有敵方棋子（Favor、林地聯盟的起義）：每個建築或標記給 p 1 分（3.2.1）。回傳被移除的侯爵夫人戰士數：野戰醫院由呼叫端在全部移除完後才問
 function sweep(g, c, p, why) {
   let lost = 0;
-  for (const q of g.players.filter((x) => x !== p)) {
+  for (const q of g.players.filter((x) => x !== p && x.coalition !== p.id && p.coalition !== x.id)) { // 2.7 結盟的人不是敵人（9.2.8）
     const r = strike(g, c, q.id, warriors(g, c, q.id) + piecesAt(g, c, q.id).length, undefined, p.id);
     score(g, p.id, r.pieces.length, why);
     if (q.faction === 'marquise') lost += r.warriors;
+    FACTIONS[q.faction].swept?.(g, q, c);
   }
   return lost;
 }
@@ -183,6 +195,13 @@ function move(g, pid, from, to, n) {
   log(g, `${byId(g, pid).name} 把 ${n} 個戰士從 ${from} 移到 ${to}`);
   for (const q of g.players) if (q.id !== pid && q.in) FACTIONS[q.faction].entered?.(g, q, to, byId(g, pid)); // 8.2.6 憤怒：別人的戰士移進他的同情空地
 }
+// 漂泊者帶著盟友的戰士走（9.2.9 II.b）：不檢查統治（輕盈），戰士是 pid 的、動手搬的是 mover，所以憤怒找 mover（8.2.6 的「他們」是移動的人，1.1.4）
+function shift(g, pid, from, to, n, mover) {
+  addW(g, from, pid, -n);
+  addW(g, to, pid, n); // 6.2.2：可以移進要塞空地，只有「放置」被禁止
+  log(g, `${byId(g, mover).name} 帶著 ${byId(g, pid).name} 的 ${n} 個戰士從 ${from} 移到 ${to}`);
+  for (const q of g.players) if (q.id !== mover && q.in) FACTIONS[q.faction].entered?.(g, q, to, byId(g, mover));
+}
 
 // ---- 戰鬥（4.3）----
 // g.battle = { clearing, attacker, defender, step, ambush, foil, roll, hit, armor, take, choice, next, despot }
@@ -193,15 +212,17 @@ const ambushCards = (g, pid, c) => byId(g, pid).hand.filter((x) => x.kind === 'a
 const hospitalCards = (m, c) => m.hand.filter((x) => fits(x, MAP[c].suit));
 const die = (g) => (g.forceDice?.length ? g.forceDice.shift() : randomInt(MAX_ROLL + 1)); // forceDice：測試用
 
-function startBattle(g, aid, c, did) {
+const pawn = (g, pid, c) => !!FACTIONS[byId(g, pid).faction].pawn?.(byId(g, pid), c);
+// extra = 併進 g.battle 的欄位（漂泊者的 ally）
+function startBattle(g, aid, c, did, extra) {
   const a = byId(g, aid), d = byId(g, did);
   if (!a?.in || !d?.in) err('玩家不存在');
   if (aid === did) err('不能攻擊自己');
   if (g.battle) err('已經有戰鬥正在進行');
   if (!MAP[c]) err('空地不存在');
-  if (!warriors(g, c, aid)) err('你在那個空地沒有戰士，不能發動戰鬥');
-  if (!warriors(g, c, did) && !piecesAt(g, c, did).length) err('防守方在那個空地沒有任何棋子');
-  g.battle = { clearing: c, attacker: aid, defender: did, step: 'ambush', ambush: null, foil: null, roll: null, hit: null, armor: {}, take: null, choice: {}, next: null, despot: {} };
+  if (!warriors(g, c, aid) && !pawn(g, aid, c)) err('你在那個空地沒有戰士，不能發動戰鬥');
+  if (!warriors(g, c, did) && !piecesAt(g, c, did).length && !pawn(g, did, c)) err('防守方在那個空地沒有任何棋子');
+  g.battle = { clearing: c, attacker: aid, defender: did, step: 'ambush', ambush: null, foil: null, roll: null, hit: null, armor: {}, take: null, choice: {}, next: null, despot: {}, ...extra };
   log(g, `${a.name} 在空地 ${c} 對 ${d.name} 發動戰鬥`);
   settle(g); // 推到第一個需要人決定的地方（也可能整場自動打完）
 }
@@ -251,9 +272,10 @@ const STEP = {
   },
   foiled(g, b) { b.step = b.foil != null ? 'roll' : 'strike'; },
   strike(g, b) { dealHits(g, b, { [b.attacker]: 2 }, 'struck'); log(g, `${byId(g, b.defender).name} 的伏擊造成 2 個命中`); },
-  struck(g, b) { b.step = warriors(g, b.clearing, b.attacker) ? 'roll' : 'end'; }, // 4.3.1：攻擊方戰士全沒了就立刻結束
+  struck(g, b) { b.step = warriors(g, b.clearing, b.attacker) || pawn(g, b.attacker, b.clearing) ? 'roll' : 'end'; }, // 4.3.1：攻擊方戰士與指示物全沒了就立刻結束（指示物移除不掉）
   roll(g, b) { // 4.3.2：高的給攻擊方、低的給防守方；擲骰命中不超過己方戰士數，額外命中不受限
-    const [d1, d2] = [die(g), die(g)], aw = warriors(g, b.clearing, b.attacker), dw = warriors(g, b.clearing, b.defender);
+    const cap = (pid) => FACTIONS[byId(g, pid).faction].cap?.(g, byId(g, pid), b) ?? warriors(g, b.clearing, pid); // 漂泊者：最大命中 = 未損壞的劍（9.2.6），0 = 毫無防備（9.2.4）
+    const [d1, d2] = [die(g), die(g)], aw = cap(b.attacker), dw = cap(b.defender);
     const atk = byId(g, b.attacker), hi = Math.max(d1, d2), lo = Math.min(d1, d2), inv = FACTIONS[byId(g, b.defender).faction].guerrilla; // 8.2.2：防守方是林地聯盟時，高骰給防守方、低骰給攻擊方
     b.roll = [d1, d2];
     b.hit = {
@@ -276,6 +298,8 @@ const STEP = {
   choose(g, b) {
     b.step = 'apply';
     for (const pid of [b.attacker, b.defender]) {
+      const q = byId(g, pid), hits = FACTIONS[q.faction].hits;
+      if (hits) { if (b.take[pid]) hits.ask(g, q, b, b.take[pid]); continue; } // 漂泊者：損壞道具，要不要選自己判斷
       const rem = (b.take[pid] ?? 0) - warriors(g, b.clearing, pid);
       if (needsChoice(g, b.clearing, pid, rem)) ask(g, pid, 'hits', { n: rem });
     }
@@ -287,14 +311,14 @@ const STEP = {
       const r = got[pid];
       if (!r) continue;
       const dealer = byId(g, other(b, pid)), n = r.pieces.length;
-      log(g, `${byId(g, pid).name} 失去 ${r.warriors} 個戰士${n ? `、${n} 個建築或標記（${r.pieces.map((x) => x.type).join('、')}）` : ''}`);
+      log(g, r.log ?? `${byId(g, pid).name} 失去 ${r.warriors} 個戰士${n ? `、${n} 個建築或標記（${r.pieces.map((x) => x.type).join('、')}）` : ''}`);
       score(g, dealer.id, n, '移除敵方建築或標記'); // 3.2.1
       if (n && dealer.faction === 'eyrie' && dealer.leader === 'despot' && !b.despot[dealer.id]) { b.despot[dealer.id] = true; score(g, dealer.id, 1, 'Despot'); } // 7.8.4 每場戰鬥一次
     }
     for (const pid of [b.attacker, b.defender]) if (got[pid] && byId(g, pid).faction === 'marquise') hospital(g, c, got[pid].warriors);
     b.step = b.next;
   },
-  end(g) { g.battle = null; },
+  end(g, b) { for (const pid of [b.attacker, b.defender]) { const q = byId(g, pid); FACTIONS[q.faction].battleEnd?.(g, q, b); } g.battle = null; }, // 9.2.9 II.d 帶盟友打仗，戰鬥結束才算他是否變敵對
 };
 const battleDriver = (g) => { if (!g.battle) return false; STEP[g.battle.step](g, g.battle); return true; };
 
@@ -304,7 +328,7 @@ const CRAFT = {
   item: {
     check: (g, p, card) => g.itemSupply[card.item] > 0 || err('道具供應區已經沒有這個道具，不能製作'), // 4.1.2
     apply(g, p, card) {
-      g.itemSupply[card.item]--; p.items.push(card.item);
+      g.itemSupply[card.item]--; (FACTIONS[p.faction].gain ?? ((g2, q, item) => q.items.push(item)))(g, p, card.item); // 漂泊者直接放進背包（9.2.1）
       score(g, p.id, p.faction === 'eyrie' && p.leader !== 'builder' ? EYRIE.disdainVp : card.vp, `製作 ${card.name}`); // 3.2.2；7.2.3 Disdain for Trade、7.8.1 Builder 例外
       toDiscard(g, card);
     },
@@ -505,7 +529,7 @@ const DRIVERS = [battleDriver, setupDriver];
 const START = []; // 開局設定全部完成後呼叫一次 (g) => {}
 
 // 3.1：到 30 分立刻獲勝；同時到的人，輪到回合的人贏
-function win(g, pid, msg) { g.status = 'over'; g.winners = [pid]; g.pending = []; g.battle = null; log(g, msg); }
+function win(g, pid, msg) { g.status = 'over'; g.winners = [pid, ...g.players.filter((q) => q.coalition === pid).map((q) => q.id)]; g.pending = []; g.battle = null; log(g, msg); } // 9.2.8 漂泊者結盟的對象贏了，他也贏
 function checkWin(g) {
   if (g.status !== 'play') return;
   const top = g.players.filter((p) => p.in && p.vp >= WIN_VP);
@@ -545,7 +569,7 @@ function create(players) {
     players: players.map(({ id, name }, i) => ({ id, name, faction: facs[i], vp: 0, hand: [], persistent: [], items: [], in: true, dominance: null, noScore: false })),
     board: Object.fromEntries(CLEARINGS.map((c) => [c, { warriors: {}, buildings: [], tokens: [] }])),
     deck: shuffle(buildDeck({ dominance: players.length >= 3 })), discard: [], availableDominance: [], itemSupply: { ...ITEM_SUPPLY }, // 5.1.3 發牌（2 人局移除支配卡）、5.1.4 廢墟（地圖資料已含）、5.1.5 道具供應
-    pending: [], battle: null, crafted: [],
+    pending: [], battle: null, crafted: [], ruins: CLEARINGS.filter((c) => MAP[c].ruin), // 廢墟會被漂泊者移除，所以狀態在 g 不在 MAP
     setup: { q: setupSeats(facs).map((i) => players[i].id), said: [] },
   };
   for (const p of g.players) { draw(g, p.id, START_HAND); FACTIONS[p.faction].init?.(g, p); }
@@ -610,7 +634,7 @@ function view(g, pid) {
     active: g.players[g.active].id, turn: g.players[g.turn].id,
     players: g.players.map(pub),
     hand: me ? [...me.hand] : [],
-    board: g.board, ruins: CLEARINGS.filter((c) => MAP[c].ruin),
+    board: g.board, ruins: [...g.ruins],
     supply: Object.fromEntries(g.players.map((p) => [p.id, Object.fromEntries(Object.keys(FACTIONS[p.faction].total).map((t) => [t, supply(g, p.id, t)]))])),
     itemSupply: g.itemSupply, deck: g.deck.length, discard: g.discard, availableDominance: g.availableDominance, log: g.log.slice(-30),
     pending: head ? { who: head.who, kind: head.kind, ...own } : null,
@@ -621,6 +645,6 @@ function view(g, pid) {
 module.exports = {
   create, act, leave, autoPlay, view, settle, decoy, DECOY_MS,
   ruler, canMove, move, canPlace, place, supply, keepClearing,
-  startBattle, craft, resetCrafting, draw, discardDownTo, score, ask, toDiscard, win, sweep, hospital,
+  startBattle, craft, resetCrafting, draw, discardDownTo, score, ask, toDiscard, win, sweep, hospital, shift, strike, CRAFT,
   ACT, PENDING, DRIVERS, START, FACTIONS, PRIVATE,
 };

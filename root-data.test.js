@@ -248,7 +248,7 @@ assert.equal(E.disdainVp, 1);
   assert.ok(Q.every((q) => q.items.length === 2));
   Q[0].items.push('x'); assert.equal(R.buildQuests()[0].items.length, 2, '每次回傳新物件');
   // 關係軌道（9.2.9）：冷漠 + 3 個升級格，最後是友好；同回合協助 1、2、3 次，得 1、2、2 分；友好後每次協助 2 分
-  assert.deepEqual(V.relations, { aids: [1, 2, 3], points: [1, 2, 2], allied: 3, alliedAidVp: 2 });
+  assert.deepEqual(V.relations, { aids: [1, 2, 3], points: [1, 2, 2], allied: 3, alliedAidVp: 2, hostile: -1 });
   assert.equal(V.relations.aids.length, V.relations.allied);
   assert.deepEqual([V.questsFaceUp, V.refreshBase, V.refreshPerTea, V.itemLimit, V.itemLimitPerBag, V.restRepairs, V.fullRemovalDamage, V.questDraw], [3, 3, 2, 6, 2, 3, 3, 2]);
 }

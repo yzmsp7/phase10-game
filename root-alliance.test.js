@@ -615,7 +615,7 @@ test('fuzz: 150 random 3-player games (random Alliance, Marquise and answers; Ey
 function loadMutant(patches) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'root-alliance-mut-'));
   try {
-    for (const f of ['root.js', 'root-game.js', 'root-marquise.js', 'root-eyrie.js', 'root-alliance.js', 'root-data.js']) {
+    for (const f of ['root.js', 'root-game.js', 'root-marquise.js', 'root-eyrie.js', 'root-alliance.js', 'root-vagabond.js', 'root-data.js']) {
       let src = fs.readFileSync(path.join(__dirname, f), 'utf8');
       for (const [from, to] of patches[f] ?? []) { assert.equal(src.split(from).length - 1, 1, `突變來源要剛好出現一次（${f}）：${from}`); src = src.replace(from, to); }
       fs.writeFileSync(path.join(tmp, f), src.replaceAll("require('./game')", `require('${path.join(__dirname, 'game')}')`));

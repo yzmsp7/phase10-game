@@ -194,7 +194,7 @@ const VAGABOND = {
   fullRemovalDamage: 3, // 9.2.2 I
   questDraw: 2, // 9.5.5
   // 9.2.9：關係軌道 = 冷漠（起點）+ 3 個升級格，最後一格是友好；另有獨立的敵對箱。下標 k = 從第 k 格升到第 k+1 格：同一回合要協助幾次、升上去得幾分（使用者對照實體板確認）
-  relations: { aids: [1, 2, 3], points: [1, 2, 2], allied: 3, alliedAidVp: 2 },
+  relations: { aids: [1, 2, 3], points: [1, 2, 2], allied: 3, alliedAidVp: 2, hostile: -1 }, // hostile = 關係標記在敵對箱（不在軌道上）的記號值
 };
 
 module.exports = {

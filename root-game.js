@@ -1,7 +1,7 @@
 'use strict';
 // Root 可玩的引擎入口：回合骨架 + 共用持續效果 + 派系回合的登記處。server 之後 require('./root-game')。
 // 它把一切裝進 root.js 的 module 物件（掛鉤 + 包過的 view / autoPlay）並原樣匯出，所以 create / act / leave / autoPlay / view 的介面不變。
-// 侯爵夫人的回合在 root-marquise.js，林地王朝的在 root-eyrie.js，林地聯盟的在 root-alliance.js。
+// 侯爵夫人的回合在 root-marquise.js，林地王朝的在 root-eyrie.js，林地聯盟的在 root-alliance.js，漂泊者的在 root-vagabond.js。
 //
 // ---- 回合狀態 ----
 // g.phase = 'birdsong' | 'daylight' | 'evening'；g.active = 回合玩家的座位 index（每個傍晚後換下一位還在局內的人，換人時 turnNo 一定遞增）。
@@ -52,6 +52,7 @@ const FIRST = { birdsong: 'bank', daylight: 'warren', evening: 'cobbler' };
 
 const byId = (g, pid) => g.players.find((p) => p.id === pid);
 const enemies = (g, pid) => g.players.filter((q) => q.id !== pid && q.in); // 離開的人不再是合法對象
+const foe = (g, pid) => (q) => q.coalition !== pid && byId(g, pid).coalition !== q.id; // 2.7：敵人 = 沒有和你結盟的另一位玩家（9.2.8）。只有牌面寫「敵人」的效果用它；戰鬥與 Codebreakers 寫的是「另一位玩家」，不用
 const has = (p, name) => p.persistent.some((c) => c.name === name);
 const log = (g, m) => { g.log.push(m); if (g.log.length > 50) g.log.shift(); };
 const onMap = (g, pid, type) => R.FACTIONS[byId(g, pid).faction].total[type] - R.supply(g, pid, type);
@@ -65,9 +66,10 @@ const TURNS = {}, HANDLERS = {};
 const targetWhy = (given, cands) => (given == null ? (cands.length === 1 ? null : cands.length ? '請選擇對象' : '沒有合法的對象') : cands.includes(given) ? null : '這個對象現在不能選');
 const pickTarget = (given, cands) => { const bad = targetWhy(given, cands); if (bad) err(bad); return given ?? cands[0]; };
 const choice = (key, cands) => (cands.length > 1 ? { [key]: cands } : {}); // view 只在「真的有得選」（2 個以上合法對象）時給名單，所以 2 人局的 view 形狀不變
-const piecesOf = (g, c, pid) => wAt(g, c, pid) || [...g.board[c].buildings, ...g.board[c].tokens].some((x) => x.pid === pid);
-// 戰鬥的合法對象：該空地有你的戰士、且他有棋子的敵人
-const foesAt = (g, pid, c) => (wAt(g, c, pid) ? enemies(g, pid).filter((q) => piecesOf(g, c, q.id)).map((q) => q.id) : []);
+const pawn = (g, c, pid) => !!R.FACTIONS[byId(g, pid).faction].pawn?.(byId(g, pid), c); // 漂泊者的指示物不是戰士（9.2.2），但算「在空地裡」：能發動戰鬥，也能被當成戰鬥對象（4.3）
+const piecesOf = (g, c, pid) => wAt(g, c, pid) || pawn(g, c, pid) || [...g.board[c].buildings, ...g.board[c].tokens].some((x) => x.pid === pid);
+// 戰鬥的合法對象：該空地有你的戰士（或指示物）、且他有棋子（或指示物）的敵人
+const foesAt = (g, pid, c) => (wAt(g, c, pid) || pawn(g, c, pid) ? enemies(g, pid).filter((q) => piecesOf(g, c, q.id)).map((q) => q.id) : []);
 // 沒有任何合法對象時，把第一位敵人交給 startBattle，讓核心丟出原本的錯誤（沒有戰士 / 沒有棋子）
 const battleTarget = (g, p, c, given) => { const foes = foesAt(g, p.id, c); return foes.length ? pickTarget(given, foes) : given ?? enemies(g, p.id)[0]?.id; };
 const T = { CL, byId, enemies, foesAt, targetWhy, pickTarget, battleTarget, has, log, onMap, clearing, turns: TURNS, idle: new Set(['free', 'play', 'craft', 'actions']) }; // idle = 「在等玩家」的 step，只有這些 step 能 end-phase；派系自己的等人 step 要加進來
@@ -105,7 +107,8 @@ const nextTurn = (g) => {
 const battles = (g, p) => CL.filter((c) => foesAt(g, p.id, c).length); // Command Warren：有我的戰士、且敵人有東西的空地
 const moves = (g, p) => CL.flatMap((from) => (wAt(g, from, p.id) ? D.MAP[from].adj.filter((to) => R.canMove(g, p.id, from, to, 1)).map((to) => ({ from, to, max: wAt(g, from, p.id) })) : []));
 const withCards = (g, pid) => enemies(g, pid).filter((q) => q.hand.length > 0).map((q) => q.id); // Stand and Deliver! 的合法對象：手牌張數是公開的（1.2.1），不看內容
-const freeLeft = (g, p) => (has(p, 'Stand and Deliver!') && !g.ts.once.standAndDeliver && withCards(g, p.id).length > 0)
+const takeFrom = (g, pid) => withCards(g, pid).filter((id) => foe(g, pid)(byId(g, id))); // Stand and Deliver! 的「敵人」不含結盟的人
+const freeLeft = (g, p) => (has(p, 'Stand and Deliver!') && !g.ts.once.standAndDeliver && takeFrom(g, p.id).length > 0)
   || (has(p, 'Royal Claim') && CL.some((c) => R.ruler(g, c) === p.id));
 
 // 每一步：推進了或排了待決定就回傳 true；在等人就回傳 false
@@ -142,11 +145,11 @@ R.START.push((g) => T.begin(g, g.active));
 
 // ---- 共用的待決定（持續效果的開頭選用效果；回覆 type = kind，放棄永遠合法）----
 R.PENDING['burrow-bank'] = { // 4.1.3 Better Burrow Bank：我抽 1，選一位敵人也抽 1（3 人以上要給 target）
-  view: (g, pend, p) => choice('targets', enemies(g, p.id).map((q) => q.id)),
+  view: (g, pend, p) => choice('targets', enemies(g, p.id).filter(foe(g, p.id)).map((q) => q.id)),
   auto: () => ({ type: 'burrow-bank', use: false }),
   respond(g, pend, p, a) {
     if (a.use !== true) return;
-    const e = byId(g, pickTarget(a.target, enemies(g, p.id).map((q) => q.id))); // 先驗證再動手
+    const e = byId(g, pickTarget(a.target, enemies(g, p.id).filter(foe(g, p.id)).map((q) => q.id))); // 先驗證再動手
     R.draw(g, p.id, 1); R.draw(g, e.id, 1);
     log(g, `${p.name} 使用 Better Burrow Bank，與 ${e.name} 各抽 1 張`);
   },
@@ -175,7 +178,7 @@ T.act('end-phase', { phase: ['birdsong', 'daylight'] }, (g) => {
 });
 T.act('stand-and-deliver', { phase: 'birdsong' }, (g, p, a) => { // 從一位敵人手上隨機拿一張，他得 1 分
   need(p, 'Stand and Deliver!'); first(g, 'standAndDeliver');
-  const cands = withCards(g, p.id);
+  const cands = takeFrom(g, p.id);
   if (!cands.length) err('對手沒有手牌');
   const e = byId(g, pickTarget(a.target, cands));
   p.hand.push(...e.hand.splice(randomInt(e.hand.length), 1));
@@ -261,6 +264,7 @@ R.autoPlay = (g, pid) => {
 require('./root-marquise').install(R, T);
 require('./root-eyrie').install(R, T);
 require('./root-alliance').install(R, T);
+require('./root-vagabond').install(R, T);
 
 R.T = T;
 module.exports = R;
