@@ -1558,7 +1558,7 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
         g.board[5].warriors[M.id] = 3; g.board[5].warriors[E.id] = 2; reshelve(g, M, E);
         E.hand.push(take(g, (c) => (hasAmbush ? c.kind === 'ambush' && c.suit === 'bird' : c.kind === 'item'))); // 手牌張數相同（公開資訊），只差內容
         RT.startBattle(g, M.id, 5, E.id); RT.settle(g); const tw = Date.now(); await post('react', { code: a.code, token: a.token, e: '😮' }); // 廣播一次，讓 watch() 掛上計時器；窗口從這之後才開始算，所以從 tw 起量
-        await new Promise((r) => setTimeout(r, 60)); seen.length = 0;
+        await new Promise((r) => setTimeout(r, 60)); const question = seen.map((s) => s.at); seen.length = 0; // 題目出現時收到的快照（含窗口開始的那一筆）不算「等待期間」
         const head = g.pending[0], no = g.turnNo, owner = room.players.find((x) => x.id === head.who), t0 = Date.now();
         assert.equal(head.kind, 'ambush');
         assert.equal((await post('act', { code: a.code, token: owner.token, action: { type: 'ambush', card: 99999 } })).status, 400, '亂填的牌馬上被拒，不會被收下再默默代打');
@@ -1567,14 +1567,14 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
         assert.equal((await post('act', { code: a.code, token: owner.token, action: { type: 'ambush', card: null } })).status, 400, '同一題不能重複答');
         while (g.turnNo === no && Date.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 10));
         const applied = Date.now(), ms = applied - tw; // 到點處理的時刻：它之前收到的才算「等待期間」
-        // 等待期間收到幾筆快照取決於 SSE 到達的時機（兩種情況的筆數分布實測相同），所以比「內容」：去重後的集合要相同；最後一筆是到點處理後的結果，不算等待期間
+        // 收下答覆不廣播，所以等待期間（題目出現之後、到點處理之前）攻擊方一筆快照都不該收到：多一筆就量得到防守方在第幾毫秒答的。有收到才比內容（去重後的集合要相同），最後一筆是到點處理後的結果，不算等待期間
         const waiting = [...new Set(seen.filter((s) => s.at < applied - 30).map((s) => JSON.stringify({ p: s.game.pending, h: s.game.players.map((x) => x.handCount), l: s.game.log.slice(-2), d: s.game.discard })).map((s) => s.replace(/"who":"[0-9a-f]{8}"/g, '"who":"_"')))];
-        return { ms, waiting };
+        return { ms, waiting, question: question.length };
       };
       const real = await duel(true), decoy = await duel(false);
       for (const d of [real, decoy]) assert.ok(d.ms >= RT.DECOY_MS[0] - 5 && d.ms <= RT.DECOY_MS[1] + 750, `答覆在隨機延遲區間內才處理（實際 ${d.ms}ms，窗口 ${RT.DECOY_MS}）`); // 下限是窗口真正的下限（-5ms 容許計時器取整），不是放寬過的數字；上限多留 750ms 給負載
-      assert.ok(real.waiting.length > 0 && decoy.waiting.length > 0, '等待期間至少要收到一筆快照，不然比對是空的');
-      assert.deepEqual(real.waiting, decoy.waiting, '等待期間攻擊方收到的快照，不因防守方有沒有伏擊牌而不同');
+      assert.ok(real.question > 0 && decoy.question > 0, '題目出現時攻擊方有收到快照（連線是通的，沒收到不是因為斷線）');
+      assert.deepEqual([real.waiting, decoy.waiting], [[], []], '防守方答覆之後、到點之前，攻擊方收不到任何快照：答覆本身不能推出一筆');
       // 真的有牌可選的真人不能被默默剝奪：窗口過了才答仍然打得出伏擊；一直不答才由回合倒數代打（這裡把窗口縮到最短，不必等 60 秒）
       const late = await (async () => {
         const [a, b] = await mk(); await post('faction', { ...a, faction: 'marquise' }); await post('faction', { ...b, faction: 'eyrie' }); await post('start', a);
@@ -1752,6 +1752,113 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
       try { await four(['marquise', 'eyrie', 'alliance', 'test-a'], '4 人（含假派系）'); } finally { for (const [code, r] of server.rooms) if (r.players.some((x) => String(x.faction).startsWith('test-'))) { clearTimeout(r.timer); clearTimeout(r.botTimer); server.rooms.delete(code); } unreg(); } // 用到假派系的房間要先清掉：SSE 連線關閉會廣播一次快照，那時派系已經不存在
       if (FK.length >= 4) await four(FK.slice(0, 4), `4 人（${FK.slice(0, 4)}）`);
       else console.log('SKIPPED 4-player room test: no 4th faction in this branch');
+    }
+    { // 「一律問」的答覆（憤怒、伏擊）：3 人局，旁觀者比單一攻擊方多，而且多了「憤怒」這個一律問的題目
+      RT.DECOY_MS[0] = 400; RT.DECOY_MS[1] = 700; // 比上面的測試寬一點：被問的人答覆之後、旁觀者的表情之前，窗口不能剛好到點
+      const until = async (f, ms = 4000) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await sleep(4); return f(); };
+      const ks = (a, b) => { let d = 0; for (const x of [...a, ...b]) d = Math.max(d, Math.abs(a.filter((v) => v <= x).length / a.length - b.filter((v) => v <= x).length / b.length)); return d; }; // 兩個樣本的 Kolmogorov–Smirnov 距離
+      const rootBlank = (g) => { // 乾淨盤面：所有牌回牌堆、棋盤清空（同 root-alliance.test.js 的 blank）
+        for (const p of g.players) { g.deck.push(...p.hand.splice(0), ...p.persistent.splice(0), ...(p.supporters?.splice(0) ?? [])); p.items.length = 0; p.vp = 0; if (p.faction === 'alliance') { p.officers = 0; p.shown = []; } }
+        g.deck.push(...g.discard.splice(0));
+        for (const c of Object.keys(g.board)) g.board[c] = { warriors: {}, buildings: [], tokens: [] };
+        g.crafted = []; g.pending = []; g.battle = null; g.log = [];
+      };
+      // 局面：3 人（貓、鷹、聯盟），手牌手動排好。real = 被問的人手上真的有牌可選；兩種情況每個人的手牌張數都一樣（公開資訊），只差內容
+      const holdSetup = async (kind, real) => {
+        const { cs, room } = await rootRoom(['marquise', 'eyrie', 'alliance']); assert.equal((await post('start', cs[0])).status, 200);
+        const sinks = cs.map(() => []), stops = []; for (const [i, c] of cs.entries()) stops.push(await rootTap(c, sinks[i]));
+        await rootSetup(room);
+        const g = room.game, by = (f) => g.players.find((x) => x.faction === f), M = by('marquise'), E = by('eyrie'), A = by('alliance');
+        rootBlank(g);
+        const item = (suit) => take(g, (c) => c.kind === 'item' && c.suit === suit);
+        let owner, trigger, answer, cards = [];
+        if (kind === 'outrage') { // 貓把戰士移進聯盟的同情空地 8（狐狸花色）：被問的是動手的貓
+          g.board[7].warriors[M.id] = 3; g.board[8].tokens.push({ pid: A.id, type: 'sympathy' });
+          cards = real ? [item('fox'), item('fox'), item('bunny')] : [item('bunny'), item('mouse'), item('bunny')]; M.hand.push(...cards); E.hand.push(item('mouse'), item('mouse'), item('bunny'));
+          owner = M; trigger = { type: 'march', from: 7, to: 8, n: 1 }; answer = { type: 'outrage', card: real ? cards[0].id : null };
+        } else { // 貓在空地 5（兔子）攻擊鷹：被問的是鷹（防守方）
+          g.board[5].warriors[M.id] = 3; g.board[5].warriors[E.id] = 2; M.hand.push(item('mouse'), item('mouse'), item('bunny'));
+          cards = real ? [take(g, (c) => c.kind === 'ambush' && c.suit === 'bird'), item('bunny'), item('bunny')] : [item('mouse'), item('bunny'), item('bunny')]; E.hand.push(...cards);
+          owner = E; trigger = { type: 'battle', clearing: 5 }; answer = { type: 'ambush', card: real ? cards[0].id : null };
+        }
+        RT.T.begin(g, g.players.indexOf(M)); RT.settle(g);
+        return { cs, room, g, M, E, A, owner, trigger, answer, cards, sinks, stops, tok: (p) => tokOf(room, p.id) };
+      };
+      const holdRun = async (kind, real) => {
+        const s = await holdSetup(kind, real), { g, room, owner, M, E, A } = s, watchers = [M, E, A].filter((p) => p !== owner), reactor = kind === 'outrage' ? E : A, sinkOf = (p) => s.sinks[g.players.indexOf(p)];
+        await sleep(60); const tw = Date.now();
+        assert.equal((await post('act', { ...s.tok(M), action: s.trigger })).status, 200);
+        assert.equal(g.pending[0].kind, kind, '題目出現'); assert.equal(g.pending[0].who, owner.id); const no = g.turnNo;
+        assert.ok(await until(() => watchers.every((p) => sinkOf(p).some((x) => x.game?.pending?.kind === kind))), '旁觀者收到題目出現的快照');
+        assert.equal((await post('act', { ...s.tok(owner), action: s.answer })).status, 200);
+        assert.equal(g.turnNo, no, '答覆被收下，但還沒處理');
+        assert.equal((await post('act', { ...s.tok(reactor), action: s.answer })).status, 400, '不是被問的人，不能替他答');
+        assert.equal((await post('react', { ...s.tok(reactor), e: '😮' })).status, 200); // 窗口中途別人觸發一次廣播：這筆快照反映伺服器當下所有看得到的狀態
+        assert.ok(await until(() => g.turnNo !== no), '到點處理了'); const applied = Date.now();
+        s.stops.forEach((f) => f());
+        const ids = room.players.map((x) => x.id);
+        // 比對前拿掉：turnLeft（剩餘毫秒的倒數，每筆本來就不同）、rx（測試自己送的表情，用來在窗口中途觸發一次廣播）、本人的私有欄位、隨機的玩家 id（換成座位號）；其餘一個字都要相同
+        const norm = (x) => { const t = JSON.parse(JSON.stringify(x)); delete t.at; delete t.code; delete t.turnLeft; delete t.rx; for (const k of ['hand', 'supporters', 'shown', 'peek']) delete t.game[k]; let str = JSON.stringify(t); ids.forEach((id, i) => { str = str.split(id).join('S' + i); }); return JSON.stringify(sorted(JSON.parse(str))); }; // 玩家 id 是亂數，換成座位號之後物件的鍵順序要重排（supply 是以 id 為鍵），不然同樣的內容會因為亂數排序不同而被當成不同的快照
+        const sorted = (o) => (Array.isArray(o) ? o.map(sorted) : o && typeof o === 'object' ? Object.fromEntries(Object.keys(o).sort().map((k) => [k, sorted(o[k])])) : o); // 拿掉本人的私有欄位與隨機的 id，其餘一個字都要相同
+        return {
+          ms: applied - tw,
+          between: watchers.map((p) => { const k = sinkOf(p); return k.findIndex((x) => x.rx?.length) - k.findIndex((x) => x.game?.pending?.kind === kind); }), // 題目出現到別人的表情之間，這個旁觀者收到幾筆快照；答覆自己不能推出一筆，所以每個人都是 1（只有表情那筆）
+          views: watchers.map((p) => [...new Set(sinkOf(p).filter((x) => x.game?.pending?.kind === kind).map(norm))]), // 題目還懸著（pending 還在）的每一筆快照；到點處理之後的結果本來就會因為有沒有牌而不同（他的手牌張數、log），不在這裡比
+        };
+      };
+      const holdMany = async (kind, per) => {
+        const out = { real: [], decoy: [] };
+        for (let i = 0; i < per * 2; i += 32) for (const [real, r] of await Promise.all(Array.from({ length: 32 }, (_, j) => holdRun(kind, j % 2 === 0).then((x) => [j % 2 === 0, x])))) out[real ? 'real' : 'decoy'].push(r);
+        const D = ks(out.real.map((r) => r.ms), out.decoy.map((r) => r.ms)), n = Math.min(out.real.length, out.decoy.length), mean = (a) => Math.round(a.reduce((t, x) => t + x.ms, 0) / a.length), crit = 2.22 * Math.sqrt(2 / n); // 2.22 = 偽陽性 1e-4 的門檻係數
+        console.log(`  Root ${kind}：窗口 ${RT.DECOY_MS}ms；有牌 n=${out.real.length} 平均 ${mean(out.real)}ms、沒牌 n=${out.decoy.length} 平均 ${mean(out.decoy)}ms；KS D=${D.toFixed(3)}（門檻 ${crit.toFixed(3)}）`);
+        for (const r of [...out.real, ...out.decoy]) assert.ok(r.ms >= RT.DECOY_MS[0] - 5 && r.ms <= RT.DECOY_MS[1] + 750, `${kind}：答覆要在窗口內才處理（實際 ${r.ms}ms，窗口 ${RT.DECOY_MS}）`);
+        assert.ok(D < crit, `${kind}：有牌與沒牌的答覆時間分布要分不開（D=${D}）`);
+        assert.ok([...out.real, ...out.decoy].every((r) => r.between.every((x) => x === 1)), `${kind}：收下答覆時不能多推一筆快照，旁觀者會量到答覆的時刻：${JSON.stringify([...out.real, ...out.decoy].map((r) => r.between))}`);
+        for (const j of [0, 1]) {
+          const [re, de] = ['real', 'decoy'].map((k) => new Set(out[k].flatMap((r) => r.views[j])));
+          assert.ok(re.size >= 1 && de.size >= 1 && out.real.every((r) => r.views[j].length >= 1) && out.decoy.every((r) => r.views[j].length >= 1), `${kind}：每一輪旁觀者 ${j} 窗口內都要收到題目的快照，不然比對是空的`);
+          assert.deepEqual([...re].sort(), [...de].sort(), `${kind}：旁觀者 ${j} 在窗口內收到的每一筆快照，不因被問的人有沒有牌而不同`);
+        }
+      };
+      await holdMany('outrage', 64); // (a)(b)(c)：憤怒真的被遮蔽（maskable 認得 empty 是函式的種類），而且旁觀者分不出真假
+      await holdMany('ambush', 64);  // 同樣的檢查，伏擊在 3 位玩家（旁觀者 2 位）的桌子上重做
+
+      // (d) 真人手上有相符的牌：窗口過了不會被默默代答（那等於替他拿走一張牌）；他自己選的牌照樣被處理；一直不答才由整局的回合倒數代打
+      { const s = await holdSetup('outrage', true), { g, room, M, A } = s; await sleep(60);
+        assert.equal((await post('act', { ...s.tok(M), action: s.trigger })).status, 200); const before = M.hand.map((c) => c.id).sort(), no = g.turnNo;
+        assert.ok(await until(() => room.held?.expired), '窗口到點'); await sleep(150);
+        assert.equal(g.turnNo, no); assert.equal(g.pending[0]?.kind, 'outrage', '窗口過了，真人的選擇還在'); assert.deepEqual(M.hand.map((c) => c.id).sort(), before, '沒有牌被默默拿走'); assert.equal(A.supporters.length, 0);
+        assert.equal((await post('act', { ...s.tok(M), action: { type: 'outrage', card: 99999 } })).status, 400, '窗口過後亂填的牌也被拒');
+        assert.equal((await post('act', { ...s.tok(M), action: { type: 'outrage' } })).status, 400, '有兩張相符的牌，不能不指定（不能被當成放棄）');
+        assert.equal((await post('act', { ...s.tok(M), action: { type: 'outrage', card: s.cards[1].id } })).status, 200);
+        assert.deepEqual(A.supporters.map((c) => c.id), [s.cards[1].id], '他自己選的那張交出去了'); assert.equal(M.hand.length, 2); s.stops.forEach((f) => f()); }
+      { const s = await holdSetup('outrage', true), { g, room, M, A } = s; room.settings.turn = 0.8; await sleep(60);
+        assert.equal((await post('act', { ...s.tok(M), action: s.trigger })).status, 200); const no = g.turnNo;
+        assert.ok(await until(() => room.held?.expired), '窗口到點'); const te = Date.now();
+        assert.equal(g.pending[0]?.kind, 'outrage', '到點不代答'); assert.equal(A.supporters.length, 0);
+        assert.ok(await until(() => g.turnNo !== no), '一直不答：整局的回合倒數逾時才代打'); const tf = Date.now() - te;
+        assert.ok(tf >= 800 - 60, `代打發生在回合倒數（0.8 秒）之後，不是窗口到點那一刻（${tf}ms）`);
+        assert.ok(A.supporters.length === 1 && M.hand.length === 2, '代打替他交了一張相符的牌，沒有變成沒牌（不會展示手牌）'); assert.equal(A.shown.length, 0); s.stops.forEach((f) => f()); }
+      // 沒牌的真人（誘餌）一直不答：窗口到點由伺服器放棄，不必等整局倒數；規則本身的結果（展示手牌）才發生
+      { const s = await holdSetup('outrage', false), { g, M, A } = s; await sleep(60); const tw = Date.now();
+        assert.equal((await post('act', { ...s.tok(M), action: s.trigger })).status, 200); assert.equal(RT.decoy(g), true); const no = g.turnNo;
+        assert.ok(await until(() => g.turnNo !== no)); const ms = Date.now() - tw;
+        assert.ok(ms >= RT.DECOY_MS[0] - 5 && ms <= RT.DECOY_MS[1] + 750, `誘餌也等到窗口才處理（${ms}ms）`); assert.equal(M.hand.length, 3); assert.equal(A.supporters.length, 1); assert.equal(A.shown.length, 1); s.stops.forEach((f) => f()); }
+      // 收下答覆時 room.held 還掛著上一題（上一題已逾時被別的方式結案）：答覆要掛在這一題上，重新有人連線後照窗口處理，不能被默默丟掉
+      { const s = await holdSetup('outrage', true), { g, room, M, A } = s; await sleep(60);
+        assert.equal((await post('act', { ...s.tok(M), action: s.trigger })).status, 200); const no1 = g.turnNo; assert.equal(room.held?.no, no1);
+        assert.ok(await until(() => room.held?.expired)); s.stops.forEach((f) => f()); await sleep(80); // 沒人連線了
+        RT.act(g, M.id, { type: 'outrage', card: s.cards[0].id }); assert.ok(g.turnNo > no1); assert.equal(room.held?.no, no1, '前一題的遮蔽答覆還掛在房間上（沒人連線，watch 不會換掉它）');
+        assert.equal((await post('act', { ...s.tok(M), action: { type: 'march', from: 7, to: 8, n: 1 } })).status, 200, '行軍的第二次移動（免費），再次移進同情空地');
+        assert.equal(g.pending[0].kind, 'outrage'); const no2 = g.turnNo; assert.notEqual(no2, no1);
+        assert.equal((await post('act', { ...s.tok(M), action: { type: 'outrage', card: s.cards[1].id } })).status, 200, '沒人連線也收得下答覆');
+        const stop = await rootTap(s.cs[1], []);
+        assert.ok(await until(() => g.turnNo !== no2), '重新連線後，答覆照窗口處理，沒有掛在上一題而被丟掉'); stop();
+        assert.deepEqual(A.supporters.map((c) => c.id).sort(), s.cards.slice(0, 2).map((c) => c.id).sort(), '兩次都是交出他自己選的那張'); }
+      // 開新局時，上一局留下的遮蔽答覆要清掉：turnNo 會重新從 0 數，留著的舊答覆可能剛好對上新局的題目
+      { const { cs, room } = await rootRoom(['marquise', 'eyrie', 'alliance']); assert.equal((await post('start', cs[0])).status, 200);
+        room.held = { no: 3, at: 0, action: null, expired: true }; room.game.status = 'over';
+        assert.equal((await post('back', cs[0])).status, 200); assert.equal((await post('start', cs[0])).status, 200); assert.equal(room.held, null, '新局沒有舊局的遮蔽答覆'); }
     }
     } finally { RT.DECOY_MS[0] = savedMs[0]; RT.DECOY_MS[1] = savedMs[1]; }
   }
