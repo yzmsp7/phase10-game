@@ -367,7 +367,7 @@ function install(R, T) {
       if (!c) { if (damaged(p).length) return false; return go({ type: 'move', to: pick(D.FOREST_CLEARINGS[p.loc.forest]) }); }
       const ruin = g.ruins.includes(c), foes = withPieces(g, p, c), mine = p.hand.filter((x) => fits(x, suitOf(c)));
       if (ruin && go({ type: 'explore' })) return true;
-      for (const q of p.questsUp) if (go({ type: 'quest', quest: q.id, reward: randomInt(2) ? 'vp' : 'cards' })) return true;
+      for (const q of p.questsUp) if (go({ type: 'quest', quest: q.id, reward: 'vp' })) return true; // 機器人只拿分；抽 2 張的路徑由 fuzz 的隨機動作蓋到
       for (const x of p.hand) if (go({ type: 'craft', card: x.id })) return true;
       if (mine.length > 1 && foes.length) for (const it of [...p.inv].reverse()) { const q = byId(g, pick(foes)); if (go({ type: 'aid', target: q.id, card: mine[0].id, item: it.id, take: q.items[0] ?? null })) return true; }
       for (const it of damaged(p)) if (go({ type: 'repair', item: it.id })) return true;
