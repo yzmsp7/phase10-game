@@ -1616,7 +1616,8 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
     const rootSetup = async (room) => { // 開局設定：每個待決定都經由 act 端點回答（內容用引擎的 auto，等於玩家按預設）
       for (let i = 0; room.game.phase === 'setup'; i++) { assert.ok(i < 12, '開局設定沒有收斂'); const g = room.game, h = g.pending[0]; assert.equal((await post('act', { ...tokOf(room, h.who), action: RT.PENDING[h.kind].auto(g, h, g.players.find((x) => x.id === h.who)) })).status, 200); }
     };
-    const seen = (v) => { const ids = []; JSON.stringify(v, (k, x) => { if (k === 'id' && typeof x === 'number') ids.push(x); return x; }); return ids; }; // 快照裡出現過的所有牌 id（玩家 id 是字串）
+    const isCard = (x) => x && typeof x === 'object' && typeof x.id === 'number' && ['name', 'suit', 'kind', 'cost'].every((k) => k in x); // 牌物件的完整形狀。流浪者的道具（id,kind,up,zone）和任務（id,suit,items…）也有數字 id，但編號和牌各自獨立、而且本來就公開，只看「叫 id 的數字」會因為數字撞上別人的牌而誤報
+    const seen = (v) => { const ids = []; JSON.stringify(v, (k, x) => { if (isCard(x)) ids.push(x.id); return x; }); return ids; }; // 快照裡出現過的所有牌 id（玩家 id 是字串）
     const privacy = async (room, cs) => { // 每個座位只看得到自己的手牌與支持者堆
       const g = room.game;
       for (const c of cs) {
