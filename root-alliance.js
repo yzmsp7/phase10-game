@@ -1,5 +1,5 @@
 'use strict';
-// 林地聯盟的回合（規則書 8.2 到 8.6）。install(R, T)：R = root.js 的 module 物件，T = root-game.js 回合骨架的工具與登記處。
+// 森林聯盟的回合（規則書 8.2 到 8.6）。install(R, T)：R = root.js 的 module 物件，T = root-game.js 回合骨架的工具與登記處。
 // 狀態：p.supporters（支持者堆，8.2.3，私有）、p.officers（軍官箱裡的戰士數，公開）、p.shown（最近幾次被憤怒展示給他的手牌，私有）。基地、同情標記、戰士都在地圖上（board）；
 //   基地箱 = 還沒蓋到地圖上的花色（基地花色 = 它所在空地的花色）；軍官不在地圖也不在供應區（root.js 的 FACTIONS.alliance.held 把它從供應區扣掉）。
 // 每回合進度在 g.ts（公開）：鳥鳴 'revolt'（8.4.1，可重複）→ 第一次擴散同情後變 'spread'（8.4.2，之後不能再起義，照 8.4「依序兩步」字面）；白天 'play'（8.5 任意順序）；
@@ -75,7 +75,7 @@ function install(R, T) {
     if (sympathetic(g, p, c)) err('一個空地只能有一個同情標記');
     const sym = CL.filter((x) => sympathetic(g, p, x));
     if (sym.length && !sym.some((x) => MAP[x].adj.includes(c))) err('要選和同情空地相鄰的空地（一個同情空地都沒有時才能選任何空地）');
-    if (!R.canPlace(g, p.id, c, 'sympathy')) err('要塞所在的空地只有侯爵夫人能放置棋子（6.2.2）');
+    if (!R.canPlace(g, p.id, c, 'sympathy')) err('要塞所在的空地只有貓咪貴族能放置棋子（6.2.2）');
     return { c, k, cards: pay(p, MAP[c].suit, D.allianceCost(k) + (martial(g, p, c) ? 1 : 0), a.cards) };
   }
   T.act('spread', { phase: 'birdsong', steps: ['revolt', 'spread'], faction: 'alliance' }, (g, p, a) => {
@@ -145,7 +145,7 @@ function install(R, T) {
         if (!wAt(g, c, p.id)) err('那個空地沒有你的戰士');
         if (sympathetic(g, p, c)) err('一個空地只能有一個同情標記');
         if (R.supply(g, p.id, 'sympathy') < 1) err('同情標記已經全部放到地圖上了');
-        if (!R.canPlace(g, p.id, c, 'sympathy')) err('要塞所在的空地只有侯爵夫人能放置棋子（6.2.2）');
+        if (!R.canPlace(g, p.id, c, 'sympathy')) err('要塞所在的空地只有貓咪貴族能放置棋子（6.2.2）');
         const w = g.board[c].warriors; if (!--w[p.id]) delete w[p.id]; // 移除自己的 1 個戰士（回供應區）；不花支持者、不受戒嚴影響
         R.place(g, p.id, c, 'sympathy');
         R.score(g, p.id, D.alliancePoints(k), '組織');

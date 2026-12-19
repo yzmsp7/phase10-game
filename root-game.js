@@ -1,7 +1,7 @@
 'use strict';
 // Root 可玩的引擎入口：回合骨架 + 共用持續效果 + 派系回合的登記處。server 之後 require('./root-game')。
 // 它把一切裝進 root.js 的 module 物件（掛鉤 + 包過的 view / autoPlay）並原樣匯出，所以 create / act / leave / autoPlay / view 的介面不變。
-// 侯爵夫人的回合在 root-marquise.js，林地王朝的在 root-eyrie.js，林地聯盟的在 root-alliance.js，漂泊者的在 root-vagabond.js。
+// 貓咪貴族的回合在 root-marquise.js，飛鷹王朝的在 root-eyrie.js，森林聯盟的在 root-alliance.js，神秘遊俠的在 root-vagabond.js。
 //
 // ---- 回合狀態 ----
 // g.phase = 'birdsong' | 'daylight' | 'evening'；g.active = 回合玩家的座位 index（每個傍晚後換下一位還在局內的人，換人時 turnNo 一定遞增）。
@@ -66,7 +66,7 @@ const TURNS = {}, HANDLERS = {};
 const targetWhy = (given, cands) => (given == null ? (cands.length === 1 ? null : cands.length ? '請選擇對象' : '沒有合法的對象') : cands.includes(given) ? null : '這個對象現在不能選');
 const pickTarget = (given, cands) => { const bad = targetWhy(given, cands); if (bad) err(bad); return given ?? cands[0]; };
 const choice = (key, cands) => (cands.length > 1 ? { [key]: cands } : {}); // view 只在「真的有得選」（2 個以上合法對象）時給名單，所以 2 人局的 view 形狀不變
-const pawn = (g, c, pid) => !!R.FACTIONS[byId(g, pid).faction].pawn?.(byId(g, pid), c); // 漂泊者的指示物不是戰士（9.2.2），但算「在空地裡」：能發動戰鬥，也能被當成戰鬥對象（4.3）
+const pawn = (g, c, pid) => !!R.FACTIONS[byId(g, pid).faction].pawn?.(byId(g, pid), c); // 神秘遊俠的指示物不是戰士（9.2.2），但算「在空地裡」：能發動戰鬥，也能被當成戰鬥對象（4.3）
 const piecesOf = (g, c, pid) => wAt(g, c, pid) || pawn(g, c, pid) || [...g.board[c].buildings, ...g.board[c].tokens].some((x) => x.pid === pid);
 // 戰鬥的合法對象：該空地有你的戰士（或指示物）、且他有棋子（或指示物）的敵人
 const foesAt = (g, pid, c) => (wAt(g, c, pid) || pawn(g, c, pid) ? enemies(g, pid).filter((q) => piecesOf(g, c, q.id)).map((q) => q.id) : []);
@@ -242,6 +242,14 @@ const view0 = R.view;
 R.view = (g, pid) => {
   const v = view0(g, pid), me = byId(g, pid);
   v.ts = g.ts ? { phase: g.phase, ...structuredClone(g.ts) } : null;
+  v.turnNo = g.turnNo;
+  v.rulers = Object.fromEntries(CL.map(c => [c, R.ruler(g, c)]));
+  if (me) {
+    v.spentCraft = g.crafted.filter(x => x.pid === pid).map(x => x.clearing);
+    v.moves = moves(g, me);
+    v.foes = Object.fromEntries(CL.map(c => [c, foesAt(g, pid, c)]));
+    v.canEnd = T.idle.has(g.ts?.step) && ['birdsong', 'daylight'].includes(g.phase);
+  }
   if (me?.peek) v.peek = structuredClone(me.peek);
   return v;
 };

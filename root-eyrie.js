@@ -1,5 +1,5 @@
 'use strict';
-// 林地王朝的回合（規則書 7.2 到 7.8）。install(R, T)：R = root.js 的 module 物件，T = root-game.js 回合骨架的工具與登記處。
+// 飛鷹王朝的回合（規則書 7.2 到 7.8）。install(R, T)：R = root.js 的 module 物件，T = root-game.js 回合骨架的工具與登記處。
 // 狀態：命令表跨回合保留，所以放玩家物件（全公開，牌面朝上）：p.decree = { recruit: [牌], move: [], battle: [], build: [] }（欄名見 D.DECREE_ORDER）、
 //   p.leader（目前領袖；動亂選新領袖的空檔是 null）、p.deposed（已廢黜、蓋住的領袖）。Loyal Vizier 是 vizier: true 的鳥牌，id 接在 50 張牌後面，不在牌堆裡。
 // 每回合進度在 g.ts（公開）：g.ts.done = 這回合已執行的命令表牌 id。「目前是哪一欄」是衍生值：由左到右第一個還有沒執行的牌的欄，每次現算（front）。

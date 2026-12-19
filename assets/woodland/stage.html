@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>秋境林地 · 四派 3D 試作</title>
+<link rel="stylesheet" href="/assets/woodland/stage.css">
+</head>
+<body>
+<main id="app" data-view="camp">
+  <canvas id="scene" aria-label="林地 3D 場景"></canvas>
+  <div class="edge"></div>
+  <div id="labels"></div>
+  <header>
+    <a href="/?game=root" title="回遊戲大廳" class="brand">
+      <svg viewBox="0 0 44 50"><path fill="currentColor" d="M22 0 37 19H30L43 34H26V44L22 49 18 44V34H1L14 19H7ZM22 10 15 20H19L11 29H20V23H24V29H33L25 20H29Z"/></svg>
+      <div>秋境林地<small>ROOT　/　3D 試作</small></div>
+    </a>
+    <nav aria-label="切換場景">
+      <button data-view="camp"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0114 0v2M2 17l2-4M22 17l-2-4"/></svg>角色</button>
+      <button data-view="map"><svg viewBox="0 0 24 24"><path d="M2 5 9 2 16 5 22 2V19L16 22 9 19 2 22ZM9 2V19M16 5V22"/></svg>地圖</button>
+      <button data-view="fight"><svg viewBox="0 0 24 24"><path d="M2 2 7 3 18 16 16 18 3 7ZM16 11 21 6 22 2 18 3 13 8M3 21 9 15M3 14 10 21M14 21 21 14M17 17 21 21"/></svg>交戰</button>
+    </nav>
+    <div class="tools">
+      <button id="pause" aria-label="暫停動畫" title="暫停動畫"><svg viewBox="0 0 24 24"><path d="M8 5V19M16 5V19" stroke-width="4"/></svg></button>
+      <button id="reset" aria-label="重置場景" title="重置場景"><svg viewBox="0 0 24 24"><path d="M4 5V11H10M5 10A8 8 0 1120 15 8 8 0 018 19"/></svg></button>
+    </div>
+  </header>
+  <div id="hint" aria-live="polite"></div>
+  <footer>
+    <div class="bio">
+      <button id="prev" aria-label="上一個角色">‹</button>
+      <div><small id="role"></small><h1 id="hero"></h1></div>
+      <button id="next" aria-label="下一個角色">›</button>
+    </div>
+    <p id="desc"></p>
+    <div class="actions"><button id="secondary"></button><button id="primary"></button></div>
+  </footer>
+  <div id="load" role="status">正在進入林地…</div>
+</main>
+<script src="/assets/woodland/layout.js"></script>
+<script type="module" src="/assets/woodland/stage.js"></script>
+</body>
+</html>

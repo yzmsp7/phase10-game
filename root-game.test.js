@@ -1,5 +1,5 @@
 'use strict';
-// root-game.js（回合骨架 + 共用持續效果）與 root-marquise.js（侯爵夫人回合）的測試 + 隨機模擬 + 突變檢查。node root-game.test.js，沒框架。
+// root-game.js（回合骨架 + 共用持續效果）與 root-marquise.js（貓咪貴族回合）的測試 + 隨機模擬 + 突變檢查。node root-game.test.js，沒框架。
 // 測試名稱開頭是規則書條號（Law of Root, Oct 2020）；核心（root.js）的規則測試在 root.test.js，不重複。
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -8,7 +8,7 @@ const { randomInt } = require('node:crypto');
 const D = require('./root-data');
 const { shuffle } = require('./game');
 
-// 骨架測試用自己的 Eyrie 回合（只有傍晚 7.6，沒有命令表）：骨架與侯爵夫人的測試不必受真的 Eyrie（root-eyrie.js，測試在 root-eyrie.test.js）影響
+// 骨架測試用自己的 Eyrie 回合（只有傍晚 7.6，沒有命令表）：骨架與貓咪貴族的測試不必受真的 Eyrie（root-eyrie.js，測試在 root-eyrie.test.js）影響
 const testEyrie = (R) => ({ enter: { evening(g, p) { const n = R.T.onMap(g, p.id, 'roost'); R.score(g, p.id, D.eyrieScore(n), 'test'); R.draw(g, p.id, D.eyrieDraw(n)); } } });
 const useTestEyrie = (M) => { M.T.turn('eyrie', testEyrie(M)); return M; };
 let R = useTestEyrie(require('./root-game')); // 突變檢查時會暫時換成被改壞的副本
@@ -39,7 +39,7 @@ function blank(g) {
   return g;
 }
 const start = (g, seat = 0) => { g.pending = []; g.battle = null; R.T.begin(g, seat); R.settle(g); return g; }; // 以目前盤面開始 seat 的新回合，自動跑到第一個停點
-const day = (setup = () => {}, o = {}) => { const g = blank(fresh(o)); start(g); setup(g); return g; }; // 乾淨盤面、侯爵夫人（座位 0）的白天；盤面在開始後才擺，鳥鳴的木頭不會干擾
+const day = (setup = () => {}, o = {}) => { const g = blank(fresh(o)); start(g); setup(g); return g; }; // 乾淨盤面、貓咪貴族（座位 0）的白天；盤面在開始後才擺，鳥鳴的木頭不會干擾
 const W = (g, c, pid, n) => { g.board[c].warriors[pid] = n; };
 const B = (g, c, pid, type) => g.board[c].buildings.push({ pid, type });
 const TK = (g, c, pid, type, n = 1) => { for (let i = 0; i < n; i++) g.board[c].tokens.push({ pid, type }); };
@@ -141,7 +141,7 @@ test('1.5 / 5.1.7 both seat orders: the Eyrie in seat 0 plays the stub turn firs
   const g = fresh({ order: ['eyrie', 'marquise'] });
   assert.equal(g.active, 0); assert.equal(g.players[0].faction, 'eyrie'); assert.equal(g.ts.step, 'play'); assert.ok(!('actionsLeft' in g.ts));
   assert.equal(wood(g, 1), 0);
-  end(g, 'E'); assert.equal(g.active, 1); assert.equal(g.ts.actionsLeft, 3); assert.equal(wood(g, 1), 1, '侯爵夫人鳥鳴：鋸木廠放木頭（要塞在 1 號，起始鋸木廠自動放在那）');
+  end(g, 'E'); assert.equal(g.active, 1); assert.equal(g.ts.actionsLeft, 3); assert.equal(wood(g, 1), 1, '貓咪貴族鳥鳴：鋸木廠放木頭（要塞在 1 號，起始鋸木廠自動放在那）');
   const m = fresh({ keep: 3, order: ['marquise', 'eyrie'] });
   assert.equal(m.active, 0); assert.equal(m.players[0].faction, 'marquise'); assert.equal(woodTotal(m), 1);
 });
@@ -291,7 +291,7 @@ test('6.5.4 I-II build: you must rule the clearing, and it needs an open slot (r
   const g = buildAt('sawmill', 1); W(g, 8, 'E', 3);
   refuse(g, 'M', { type: 'build', building: 'sawmill', clearing: 8, wood: { 8: 1 } }, /統治/);
   refuse(g, 'M', { type: 'build', building: 'sawmill', clearing: 9, wood: { 8: 1 } }, /統治/); // 空地沒人統治
-  W(g, 8, 'E', 1); // M 1 vs E 1：並列，林地王朝統治
+  W(g, 8, 'E', 1); // M 1 vs E 1：並列，飛鷹王朝統治
   refuse(g, 'M', { type: 'build', building: 'sawmill', clearing: 8, wood: { 8: 1 } }, /統治/);
   delete g.board[8].warriors.E;
   W(g, 1, 'M', 1); // 1 號只有 1 格，已有鋸木廠
@@ -464,7 +464,7 @@ test('Tax Collector: once in Daylight remove one of your own warriors from the m
   g = setup(); give(g, 'M', 'Anvil'); onTop(g, 'Root Tea', 'mouse'); act(g, 'M', { type: 'tax-collector', clearing: 8 }); act(g, 'M', { type: 'field-hospital', card: null }); assert.equal(w(g, 1, 'M'), 0);
   g = setup(); g.board[1].tokens = []; give(g, 'M', 'Anvil'); onTop(g, 'Foxfolk Steel'); act(g, 'M', { type: 'tax-collector', clearing: 8 }); assert.deepEqual(g.pending, [], '要塞已移除：不問');
   g = blank(fresh({ order: ['eyrie', 'marquise'] })); perm(g, 'E', 'Tax Collector'); W(g, 8, 'E', 1); TK(g, 1, 'M', 'keep'); give(g, 'M', 'Anvil'); start(g); onTop(g, 'Foxfolk Steel');
-  act(g, 'E', { type: 'tax-collector', clearing: 8 }); assert.equal(w(g, 8, 'E'), 0); assert.equal(pl(g, 'E').hand.length, 1); assert.deepEqual(g.pending, [], 'Eyrie 移除自己的戰士不會觸發侯爵夫人的野戰醫院');
+  act(g, 'E', { type: 'tax-collector', clearing: 8 }); assert.equal(w(g, 8, 'E'), 0); assert.equal(pl(g, 'E').hand.length, 1); assert.deepEqual(g.pending, [], 'Eyrie 移除自己的戰士不會觸發貓咪貴族的野戰醫院');
   g = setup(); W(g, 8, 'M', 5); onTop(g, 'Root Tea', 'mouse'); act(g, 'M', { type: 'tax-collector', clearing: 8 }); assert.equal(w(g, 8, 'M'), 4); assert.equal(g.ts.once.taxCollector, true);
   const nope = blank(fresh()); start(nope); W(nope, 8, 'M', 1); refuse(nope, 'M', { type: 'tax-collector', clearing: 8 }, /你沒有 Tax Collector/);
 });
@@ -531,7 +531,7 @@ test('scripted: setup via autoPlay, then a full Marquise turn (wood, craft, buil
   act(g, 'M', { type: 'recruit' }); assert.equal(w(g, 5, 'M'), 2); assert.equal(g.ts.actionsLeft, 0); assert.equal(g.ts.marchLeft, 0);
   end(g);
   assert.equal(m.hand.length, 1, '傍晚：1 個招募所在地圖上，抽 1 張'); assert.equal(g.active, 1); assert.equal(g.phase, 'daylight'); assert.equal(g.turn, 1);
-  // 林地王朝的 stub 回合：什麼戰略動作都不能做，只能結束；傍晚 1 個棲木 = 0 分、抽 1 張
+  // 飛鷹王朝的 stub 回合：什麼戰略動作都不能做，只能結束；傍晚 1 個棲木 = 0 分、抽 1 張
   const e = pl(g, 'E'), eHand = e.hand.length;
   refuse(g, 'E', { type: 'march', from: 3, to: 6, n: 1 }, /不能做這個動作/); refuse(g, 'E', { type: 'recruit' }, /不能做這個動作/);
   end(g, 'E');
@@ -607,7 +607,7 @@ test('plug-in: a faction turn replaces another through T.turn / T.act / T.idle w
     T.idle.add('decree');
     T.act('decree-add', { phase: 'birdsong', steps: ['decree-add'], faction: 'eyrie' }, (g, p, a) => { g.ts.decree.push(a.card); g.ts.step = 'free'; });
     T.act('decree-go', { phase: 'daylight', steps: ['decree'], faction: 'eyrie' }, (g) => { g.ts.step = 'resolving'; });
-    T.act('craft', { phase: 'daylight', steps: ['decree'], faction: 'eyrie' }, (g, p, a) => R.craft(g, p.id, a.card, a.clearings)); // 同名動作：侯爵夫人的 craft 照舊，Eyrie 用自己登記的
+    T.act('craft', { phase: 'daylight', steps: ['decree'], faction: 'eyrie' }, (g, p, a) => R.craft(g, p.id, a.card, a.clearings)); // 同名動作：貓咪貴族的 craft 照舊，Eyrie 用自己登記的
     R.PENDING['decree-resolve'] = { respond() { resolved++; }, auto: () => ({ type: 'decree-resolve' }) };
     const g = blank(fresh({ order: ['eyrie', 'marquise'] })); log.length = 0; start(g); // fresh() 已經用新登記開過第一個回合，記錄清掉重來
     assert.equal(g.phase, 'birdsong'); assert.equal(g.ts.step, 'decree-add'); assert.deepEqual(g.ts.decree, []);
@@ -616,13 +616,13 @@ test('plug-in: a faction turn replaces another through T.turn / T.act / T.idle w
     assert.equal(g.ts.step, 'decree'); refuse(g, 'E', { type: 'decree-add', card: 7 }, /現在不是鳥鳴/);
     B(g, 7, 'E', 'roost'); const tea = give(g, 'E', 'Root Tea', 'mouse'); act(g, 'E', { type: 'craft', card: tea.id, clearings: [7] }); assert.deepEqual(pl(g, 'E').items, ['tea'], '同名的 craft 登記給 Eyrie（7 號是老鼠）');
     act(g, 'E', { type: 'decree-go' }); assert.deepEqual(kinds(g), ['decree-resolve']); assert.equal(g.turn, 0); act(g, 'E', { type: 'decree-resolve' });
-    assert.equal(resolved, 1); assert.equal(g.active, 1, '傍晚自己跑完，換侯爵夫人');
-    assert.equal(pl(g, 'E').hand.length, 2); assert.deepEqual(log, ['birdsong', 'daylight', 'evening']); assert.equal(g.ts.actionsLeft, 3, '換成侯爵夫人的回合');
+    assert.equal(resolved, 1); assert.equal(g.active, 1, '傍晚自己跑完，換貓咪貴族');
+    assert.equal(pl(g, 'E').hand.length, 2); assert.deepEqual(log, ['birdsong', 'daylight', 'evening']); assert.equal(g.ts.actionsLeft, 3, '換成貓咪貴族的回合');
     end(g); assert.equal(g.active, 0); assert.equal(g.ts.step, 'decree-add', '下一個 Eyrie 回合重建 ts');
     const hand = pl(g, 'E').hand.length; R.autoPlay(g, 'E'); assert.equal(g.phase, 'daylight', 'end-phase 被拒絕時，autoPlay 硬推進下一階段，計時器推得動'); assert.equal(pl(g, 'E').hand.length, hand);
     act(g, 'E', { type: 'decree-go' }); R.autoPlay(g, 'E'); assert.equal(g.pending.length, 0); assert.equal(g.active, 1);
     end(g); autoOn = true; R.autoPlay(g, 'E'); assert.deepEqual(g.ts.decree, [0], 'auto 掛鉤替他做了必做的步驟'); assert.equal(g.phase, 'daylight');
-    assert.equal(T.turns.eyrie === stub, false); assert.ok(T.turns.marquise, '侯爵夫人的登記沒被動到');
+    assert.equal(T.turns.eyrie === stub, false); assert.ok(T.turns.marquise, '貓咪貴族的登記沒被動到');
     T.turn('eyrie', stub); // 契約：登記一行，換回去也一行
     const back = blank(fresh({ order: ['eyrie', 'marquise'] })); start(back); assert.equal(back.ts.step, 'decree-add', '換回原本的登記（真的 Eyrie：鳥鳴先加命令）');
   } finally { R = real; }

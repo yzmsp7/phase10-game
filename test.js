@@ -1523,6 +1523,56 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
   }
   const take = (g, f) => { const i = g.deck.findIndex(f); assert.ok(i >= 0, '牌堆裡找不到需要的牌（起始手牌可能已經發走了）'); return g.deck.splice(i, 1)[0]; }; // Root 測試共用：找不到就大聲失敗；splice(-1) 會悄悄拿走最後一張
   const reshelve = (g, ...ps) => { for (const p of ps) { g.deck.push(...p.hand.splice(0)); } }; // 把起始手牌放回牌堆，讓「牌堆裡一定有這張牌」這個前提永遠成立（鳥伏擊只有 2 張，有機會剛好都發進起始手牌）
+  { // Root 正式盤面與四派練習
+    // 免開房的試作頁只需要公開的地圖與派系資料。
+    const demo = await fetch(base + '/woodland');
+    assert.equal(demo.status, 200);
+    assert.match(await demo.text(), /assets\/woodland\/stage\.js/);
+    const world = await (await fetch(base + '/assets/woodland/world.json')).json();
+    const data = require('./root-data');
+    assert.deepEqual(world.map, data.MAP.slice(1));
+    assert.deepEqual(world.river, data.RIVER);
+    assert.deepEqual(world.factions.map(f => f.id), ['marquise', 'eyrie', 'alliance', 'vagabond']);
+    for (const file of ['three.js','stage.js','models.js','forest.js','stage.css','layout.js','catalog.js','choices.js','live.js','table.js','table.css']) {
+      const r = await fetch(base + '/assets/woodland/' + file);
+      assert.equal(r.status, 200);
+      assert.match(r.headers.get('content-type'), file.endsWith('.css') ? /css/ : /javascript/);
+      await r.arrayBuffer();
+    }
+    assert.equal((await fetch(base + '/assets/woodland/server.js')).status, 404);
+
+    const {catalog,botPlay}=require('./root-table');
+    const {draft}=require('./assets/woodland/choices');
+    const names=['貓咪貴族','飛鷹王朝','森林聯盟','神秘遊俠'];
+    assert.deepEqual(world.factions.map(f=>f.name),names);
+    assert.deepEqual(catalog.factions.map(f=>f.name),names);
+    assert.equal((await post('create',{kind:'root',name:'測試',practice:'unknown'})).status,400);
+    for(const {key} of catalog.factions) {
+      const a=(await post('create',{kind:'root',name:'測試',practice:key,pub:true})).json;
+      const room=server.rooms.get(a.code), g=room.game, first=await sseOnce(a);
+      assert.equal(first.pub,false);
+      assert.equal(first.players.filter(p=>p.bot).length,3);
+      assert.equal(first.players.find(p=>!p.bot).faction,key);
+      assert.equal(first.turnLeft,null);
+      assert.equal((await post('act',{code:a.code,token:null,action:{}})).status,404);
+      if(key==='marquise') {
+        const v=first.game, path=[0], action=draft(v,catalog,path).action;
+        assert.deepEqual(action,{type:'setup-keep',clearing:1});
+        assert.equal(draft(v,catalog,[]).options.length,4);
+        assert.equal((await post('act',{...a,version:v.turnNo-1,action})).status,400);
+        assert.equal((await post('act',{...a,version:v.turnNo,action})).status,200);
+        const buildingView=(await sseOnce(a)).game;
+        assert.equal(draft(buildingView,catalog,[0]).options.some(o=>o.loc==='c1'),false);
+      }
+      for(let i=0;i<100 && g.status==='play';i++) {
+        const no=g.turnNo;
+        botPlay(g,g.players[g.turn].id);
+        assert.ok(g.turnNo>no||g.status==='over','練習對局每步都會前進');
+      }
+      assert.equal((await post('leave',a)).status,200);
+      assert.ok(!server.rooms.has(a.code));
+    }
+  }
   { // Root：2 人、等待室選派系（不重複）、開局各看各的、伏擊「一律問」的答覆由 server 統一延遲（不然秒回 = 沒牌）
     const RT = require('./root-game'), saved = [...RT.DECOY_MS]; RT.DECOY_MS[0] = 250; RT.DECOY_MS[1] = 450; // 測試縮短等待，邏輯不變
     try {
@@ -1616,7 +1666,7 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
     const rootSetup = async (room) => { // 開局設定：每個待決定都經由 act 端點回答（內容用引擎的 auto，等於玩家按預設）
       for (let i = 0; room.game.phase === 'setup'; i++) { assert.ok(i < 12, '開局設定沒有收斂'); const g = room.game, h = g.pending[0]; assert.equal((await post('act', { ...tokOf(room, h.who), action: RT.PENDING[h.kind].auto(g, h, g.players.find((x) => x.id === h.who)) })).status, 200); }
     };
-    const isCard = (x) => x && typeof x === 'object' && typeof x.id === 'number' && ['name', 'suit', 'kind'].every((k) => k in x); // 牌物件的形狀：完整的牌（id,name,suit,kind,cost…）和聯盟展示過的精簡牌（id,name,suit,kind）。流浪者的道具（id,kind,up,zone：沒有 name 與 suit）和任務（id,name,suit,items：沒有 kind）也有數字 id，但編號和牌各自獨立、而且本來就公開，只看「叫 id 的數字」會因為數字撞上別人的牌而誤報
+    const isCard = (x) => x && typeof x === 'object' && typeof x.id === 'number' && ['name', 'suit', 'kind'].every((k) => k in x); // 牌物件的形狀：完整的牌（id,name,suit,kind,cost…）和聯盟展示過的精簡牌（id,name,suit,kind）。神秘遊俠的道具（id,kind,up,zone：沒有 name 與 suit）和任務（id,name,suit,items：沒有 kind）也有數字 id，但編號和牌各自獨立、而且本來就公開，只看「叫 id 的數字」會因為數字撞上別人的牌而誤報
     const seen = (v) => { const ids = []; JSON.stringify(v, (k, x) => { if (isCard(x)) ids.push(x.id); return x; }); return ids; }; // 快照裡出現過的所有牌 id（玩家 id 是字串）
     const privacy = async (room, cs) => { // 每個座位只看得到自己的手牌與支持者堆
       const g = room.game;
@@ -1627,7 +1677,7 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
         const allowed = new Set([...me.hand, ...(me.supporters ?? []), ...(me.shown ?? []).flatMap((s) => s.cards), ...g.discard, ...g.availableDominance].map((x) => x.id));
         const secret = new Set(others.flatMap((o) => [...o.hand, ...(o.supporters ?? []), ...(o.shown ?? []).flatMap((s) => s.cards)].map((x) => x.id)));
         assert.ok(seen(v.game).every((id) => allowed.has(id) || !secret.has(id)), `${me.faction} 的快照裡出現別人的牌`);
-        assert.equal(('supporters' in v.game), me.faction === 'alliance', '只有林地聯盟看得到支持者堆');
+        assert.equal(('supporters' in v.game), me.faction === 'alliance', '只有森林聯盟看得到支持者堆');
       }
     };
     const v2keys = (v) => v.factions.map((f) => f.key);
@@ -1642,7 +1692,7 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
       assert.ok(v.factions.every((f) => typeof f.name === 'string' && f.name) && v.factions.length === FK.length);
       assert.ok(v.players.every((p) => p.faction === null), '中途加入的人一開始沒有派系');
       const unreg = RTK.register(RT);
-      try { // 引擎多登記派系（流浪者將是這樣進來的）：清單與選擇馬上跟上，server 不必改
+      try { // 引擎多登記派系（神秘遊俠將是這樣進來的）：清單與選擇馬上跟上，server 不必改
         const keys = v2keys(await sseOnce(cs[0])); assert.ok(['test-a', 'test-b'].every((k) => keys.includes(k)), '新登記的派系出現在清單');
         assert.equal((await post('faction', { ...cs[3], faction: 'test-b' })).status, 200); assert.equal((await post('faction', { ...cs[3], faction: null })).status, 200);
       } finally { unreg(); }
@@ -1667,7 +1717,7 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
       assert.equal((await post('faction', { ...e, faction: f1 })).status, 200, '被移出的人放掉他選的派系');
       assert.equal((await post('changeKind', { ...a, kind: 'phase10' })).status, 200); assert.equal((await post('changeKind', { ...a, kind: 'root' })).status, 200);
       assert.ok(room.players.every((p) => p.faction === undefined), '換遊戲再換回來，舊的選擇不留著');
-      assert.equal((await post('addBot', a)).status, 400, 'Root 沒有電腦玩家');
+      assert.equal((await post('addBot', a)).status, 400, '一般 Root 房間不開放練習對手');
       const solo = (await post('create', { name: 'solo', kind: 'root' })).json;
       assert.equal((await post('start', solo)).status, 400, '1 人不能開'); assert.equal(server.rooms.get(solo.code).game, null);
     }
@@ -1695,7 +1745,7 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
       assert.equal((await post('start', cs[0])).status, 200);
       const g = room.game;
       assert.deepEqual(g.players.map((x) => x.id), order, '座位 = 房間順序'); assert.deepEqual(g.players.map((x) => x.faction), order.map((id) => facOf[id]), '派系就是選的那個');
-      assert.equal(g.pending[0].kind, 'setup-keep', '設定從侯爵夫人開始（5.1.7），跟座位無關'); assert.equal(g.players[g.turn].id, g.pending[0].who);
+      assert.equal(g.pending[0].kind, 'setup-keep', '設定從貓咪貴族開始（5.1.7），跟座位無關'); assert.equal(g.players[g.turn].id, g.pending[0].who);
       assert.equal(g.players.find((x) => x.faction === 'marquise').id, g.pending[0].who);
       assert.equal(g.deck.length + g.players.reduce((s, p) => s + p.hand.length, 0), D.buildDeck({ dominance: true }).length, '3 人以上牌堆有支配卡');
       await privacy(room, cs);
@@ -1738,7 +1788,7 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
           assert.equal(g.players.filter((x) => x.in).length, 2); assert.equal(room.players.length, 2); assert.equal(g.players[g.turn].id, g.players[3].id); }
       } finally { for (const [code, r] of server.rooms) if (r.players.some((x) => String(x.faction).startsWith('test-'))) { clearTimeout(r.timer); clearTimeout(r.botTimer); server.rooms.delete(code); } unreg(); }
     }
-    { // 4 人局：選派系、洗座位、開局、每人只看得到自己的牌、設定順序照派系。先用假派系湊 4 人；真的有第 4 個派系（流浪者）時，同一段直接用真的，不改 server
+    { // 4 人局：選派系、洗座位、開局、每人只看得到自己的牌、設定順序照派系。先用假派系湊 4 人；真的有第 4 個派系（神秘遊俠）時，同一段直接用真的，不改 server
       const four = async (keys, label) => {
         const { cs, room } = await rootRoom(keys);
         for (let i = 0; i < 3; i++) assert.equal((await post('shuffle', cs[0])).status, 200);

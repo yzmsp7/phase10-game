@@ -12,6 +12,7 @@ const M = require('./manila');
 const MA = require('./magical');
 const NJ = require('./ninja');
 const RT = require('./root-game');
+const rootTable = require('./root-table');
 
 const TURN_SEC = 60; // 每回合預設秒數；建房時可改（10–600），手機切去 LINE 回訊息再回來要來得及，所以下限不能太短
 const KINDS = { phase10: { eng: G, min: 2, max: 6 }, fuji: { eng: F, min: 3, max: 8 }, cats: { eng: C, min: 3, max: 6 }, manila: { eng: M, min: 3, max: 5 }, magical: { eng: MA, min: 2, max: 6 }, ninja: { eng: NJ, min: 4, max: 11 }, root: { eng: RT, min: 2, max: 4 } }; // 遊戲種類：規則引擎（同一組介面 create/act/leave/autoPlay/view）與人數；新增遊戲在這裡加一行
@@ -89,7 +90,7 @@ function snapshot(room, pid) {
     code: room.code, kind: room.kind, pub: !!room.pub, min: K(room).min, max: K(room).max, me: pid, host: room.host, settings: room.settings,
     turnLeft: room.dl && Math.max(0, room.dl.at - Date.now()), // 剩餘毫秒（不傳絕對時間，免得被手機時鐘誤差影響）
     players: room.players.map((p) => ({ id: p.id, name: p.name, bot: !!p.bot, online: online(room, p.id), ...(room.kind === 'root' ? { faction: p.faction ?? null } : {}) })),
-    ...(room.kind === 'root' ? { factions: Object.entries(RT.FACTIONS).map(([key, f]) => ({ key, name: f.name ?? key, manual: !!f.manual })) } : {}), // 等待室的派系選單：永遠讀引擎登記的派系，新增派系（例如流浪者）不必改 server；manual = 不會被隨機發到，只有自己選才玩得到
+    ...(room.kind === 'root' ? { factions: rootTable.catalog.factions } : {}), // 等待室的派系選單：永遠讀引擎登記的派系，新增派系（例如神秘遊俠）不必改 server；manual = 不會被隨機發到，只有自己選才玩得到
     rx: room.rx, // 最近 5 筆表情；seq 遞增，前端只播自己沒看過的
     game: room.game ? K(room).eng.view(room.game, pid) : null,
   };
@@ -205,19 +206,21 @@ function watch(room) {
   }
 
   // 輪到電腦玩家時自動執行 AI 決策（留出足夠閱讀其他玩家動作大通知與 3D 擲骰、逐格移動動畫的時間）
-  if (isBot(room, cur) && K(room).eng.botPlay && !(room.kind === 'magical' && g.stage === 'select')) {
+  const botPlay = room.settings.practice ? rootTable.botPlay : K(room).eng.botPlay;
+  if (isBot(room, cur) && botPlay && !(room.kind === 'magical' && g.stage === 'select')) {
     room.dl = null;
     const maDelay = g.stage === 'race' ? Math.min(5500, Math.max(1800, (g.lastAnimMs || 0) + 650)) : 950;
     const baseDelay = room.settings.botDelay ?? (room.kind === 'magical' ? maDelay + twistMs : (g.ev?.kind === 'roll' ? 3400 : 1350));
     room.botTimer = setTimeout(() => {
       if (room.game !== g || g.status !== 'play' || g.turnNo !== no) return;
-      try { K(room).eng.botPlay(g, cur); } catch (e) { console.error(e); try { K(room).eng.autoPlay(g, cur); } catch {} }
+      try { botPlay(g, cur); } catch (e) { console.error(e); try { K(room).eng.autoPlay(g, cur); } catch {} }
       broadcast(room);
     }, baseDelay);
     room.botTimer.unref();
     return;
   }
 
+  if (room.settings.practice) { room.dl = null; return; }
   if (room.dl?.no !== no) room.dl = { no, at: Date.now() + room.settings.turn * 1000 + twistMs };
   room.timer = setTimeout(() => {
     if (room.game !== g || g.status !== 'play' || g.turnNo !== no) return;
@@ -348,6 +351,7 @@ const actions = {
   },
   act(room, p, b) {
     if (!room.game) G.err('遊戲還沒開始');
+    if (room.kind === 'root' && b.version != null && b.version !== room.game.turnNo) G.err('局勢已改變，請重新選擇');
     const mk = maskable(room);
     if (mk && mk.who === p.id) { // 遮蔽題：先檢查是不是在回答這一題，再存起來等計時器；不立刻改狀態，也不立刻廣播
       const a = b.action ?? {};
@@ -371,6 +375,7 @@ const actions = {
     if (room.host !== p.id) G.err('只有房主可以操作');
     if (room.game?.status !== 'over') G.err('遊戲還沒結束');
     room.game = null;
+    if (room.settings.practice) actions.start(room, p);
   },
   leave(room, p) {
     const playing = room.game && room.game.status !== 'over';
@@ -399,13 +404,31 @@ function body(req) {
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
 const findAuth = (code, token) => {
   const room = rooms.get(String(code ?? '').toUpperCase());
-  const p = room?.players.find((x) => x.token === token);
+  const p = room?.players.find((x) => !x.bot && x.token === token);
   return p ? { room, p } : null;
 };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    if (req.method === 'GET' && url.pathname === '/assets/woodland/catalog.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' });
+      return res.end('const RootCatalog=' + JSON.stringify(rootTable.catalog) + ';');
+    }
+    // Standalone art preview. Only public static data, no rooms, hands or game actions.
+    if (req.method === 'GET' && url.pathname === '/assets/woodland/world.json') {
+      const { MAP, RIVER } = require('./root-data');
+      const factions = Object.entries(RT.FACTIONS).sort((a,b) => a[1].setupOrder - b[1].setupOrder)
+        .map(([id, { name }]) => ({ id, name }));
+      return json(res, 200, { map: MAP.slice(1), river: RIVER, factions });
+    }
+    if (req.method === 'GET' && (url.pathname === '/woodland' ||
+        /^\/assets\/woodland\/(?:(?:layout|table|choices|live)\.js|table\.css|three\.js|models\.js|forest\.js|stage\.js|stage\.css|THREE-LICENSE\.txt)$/.test(url.pathname))) {
+      const file = url.pathname === '/woodland' ? 'stage.html' : path.basename(url.pathname);
+      const mime = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.txt': 'text/plain' };
+      res.writeHead(200, { 'content-type': mime[path.extname(file)] + '; charset=utf-8', 'cache-control': 'no-cache' });
+      return res.end(fs.readFileSync(path.join(__dirname, 'assets', 'woodland', file)));
+    }
     if (req.method === 'GET' && url.pathname === '/second-wind-data.js') {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
       return res.end(fs.readFileSync(path.join(__dirname, 'second-wind-data.js')));
@@ -467,7 +490,11 @@ const server = http.createServer(async (req, res) => {
           const turn = b.turn ?? TURN_SEC;
           if (!Number.isInteger(turn) || turn < 10 || turn > 600) G.err('每回合秒數要在 10–600 之間');
           const extra = defaultExtra(kind, b);
-          room = newRoom(kind, turn, extra, b.pub === true);
+          if (kind === 'root' && b.practice != null) {
+            if (typeof b.practice !== 'string' || !Object.hasOwn(RT.FACTIONS, b.practice)) G.err('請選擇練習派系');
+            extra.practice = true;
+          }
+          room = newRoom(kind, turn, extra, !extra.practice && b.pub === true);
         } else {
           room = rooms.get(String(b.code ?? '').toUpperCase());
           if (!room) G.err('找不到這個房間');
@@ -476,6 +503,17 @@ const server = http.createServer(async (req, res) => {
         }
         let p;
         try { p = addPlayer(room, b.name); } catch (e) { if (!room.players.length) rooms.delete(room.code); throw e; }
+        if (name === 'create' && room.settings.practice) {
+          p.faction = b.practice;
+          for (const { key, name: factionName } of rootTable.catalog.factions) {
+            if (key === p.faction) continue;
+            pushBot(room);
+            const bot = room.players.at(-1);
+            bot.faction = key;
+            bot.name = (p.name === factionName + '電腦' ? '對手' : '') + factionName + '電腦';
+          }
+          actions.start(room, p);
+        }
         if (name === 'create' && Number.isInteger(b.bots) && b.bots > 0 && (room.kind === 'manila' || room.kind === 'magical')) {
           const cnt = Math.min(b.bots, K(room).max - room.players.length);
           for (let i = 0; i < cnt; i++) pushBot(room);

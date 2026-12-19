@@ -1,5 +1,5 @@
 'use strict';
-// root-eyrie.js（林地王朝的回合：鳥鳴加命令、白天製作與逐欄執行、動亂、傍晚）的測試 + 隨機模擬 + 突變檢查。node root-eyrie.test.js，沒框架。
+// root-eyrie.js（飛鷹王朝的回合：鳥鳴加命令、白天製作與逐欄執行、動亂、傍晚）的測試 + 隨機模擬 + 突變檢查。node root-eyrie.test.js，沒框架。
 // 測試名稱開頭是規則書條號（Law of Root, Oct 2020）；核心（root.js）與骨架（root-game.js）的規則測試在 root.test.js / root-game.test.js，不重複。
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -84,7 +84,7 @@ const real = (g, col) => E(g).decree[col].filter((x) => !x.vizier); // 命令表
 const run = (g, card, params) => act(g, 'E', { type: 'decree', card: card.id, ...params });
 const go = (g) => act(g, 'E', { type: 'decree-go' });
 const addCards = (...pairs) => ({ type: 'decree-add', cards: pairs.map(([card, col]) => ({ card: card.id, col })) });
-const end = (g) => act(g, 'M', { type: 'end-phase' }); // 侯爵夫人（座位 1）結束階段
+const end = (g) => act(g, 'M', { type: 'end-phase' }); // 貓咪貴族（座位 1）結束階段
 
 // ======== 開局 7.3.3 / 7.3.4 ========
 test('7.3.4 Loyal Viziers: 2 bird cards (outside the 50-card deck) tucked into the chosen leader\'s columns, public; 7.3.3 leader slot filled, nobody deposed (every leader, both seat orders)', () => {
@@ -359,7 +359,7 @@ test('7.4 / 7.5 / 7.6 a whole turn through the real turn flow: birdsong add, cra
   refuse(g, 'E', { type: 'decree', card: vb.id, clearing: 1 }, /先把「移動」欄/);
   run(g, anvil, { from: 1, to: 5, n: 1 }); assert.deepEqual([w(g, 1, 'E'), w(g, 5, 'E')], [2, 1]);
   dice(g, 0, 0); run(g, vb, { clearing: 1 }); clearDecoys(g); assert.deepEqual([g.battle, g.pending], [null, []]);
-  assert.equal(g.active, 1, '傍晚自己跑完，換侯爵夫人'); assert.equal(E(g).vp, 1 + D.eyrieScore(2)); assert.equal(E(g).hand.length, D.eyrieDraw(2));
+  assert.equal(g.active, 1, '傍晚自己跑完，換貓咪貴族'); assert.equal(E(g).vp, 1 + D.eyrieScore(2)); assert.equal(E(g).hand.length, D.eyrieDraw(2));
   end(g); assert.equal(g.active, 0); assert.equal(g.phase, 'birdsong'); assert.deepEqual(g.ts.done, [], '新回合的進度重來');
   assert.deepEqual([real(g, 'move')[0].id, E(g).decree.recruit.length, E(g).decree.battle.length], [anvil.id, 1, 1], '命令表跨回合保留（Anvil 與兩張 Vizier 都還在）');
   const next = E(g).hand[0]; act(g, 'E', addCards([next, 'build'])); go(g);

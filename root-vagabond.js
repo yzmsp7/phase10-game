@@ -1,5 +1,5 @@
 'use strict';
-// 漂泊者的回合（規則書第 9 章與附錄 E.1 到 E.3，只含基本遊戲的三個角色）。install(R, T)：R = root.js 的 module 物件，T = root-game.js 回合骨架的工具與登記處。
+// 神秘遊俠的回合（規則書第 9 章與附錄 E.1 到 E.3，只含基本遊戲的三個角色）。install(R, T)：R = root.js 的 module 物件，T = root-game.js 回合骨架的工具與登記處。
 // 狀態都在玩家物件 p（公開，只有 questDeck 私有）：p.character、p.loc = { clearing } | { forest }（指示物不是戰士，9.2.2）、p.inv = [{ id, kind, up, zone }]（zone = satchel | track | damaged；up = false 是已耗盡）、
 //   p.rel = { 玩家 id: 0..3 | -1 }（0 冷漠、1 到 2 升級格、3 友好、-1 敵對箱）、p.questsUp（3 張面朝上）/ p.questsDone / p.questDeck（牌序是祕密，連他自己也不知道，9.3.3）、p.coalition（9.2.8 結盟的對象）。
 //   廢墟：g.ruins（核心，公開：哪些空地還有廢墟）、g.ruinItems = { 空地: [道具] }（祕密：只有引擎知道，探索時才揭露，9.3.4）。製作道具箱就是每個玩家的 p.items（4.1.2），協助（9.5.4）從那裡拿。
@@ -66,7 +66,7 @@ function install(R, T) {
 
   // ---- 開局（9.3）：角色 → 森林，其餘（任務、廢墟、道具、關係）在選完森林後一次結算 ----
   F.init = (g, p) => {
-    const ruinItems = shuffle([...V.ruinItems]); // 9.3.4：祕密洗牌，連漂泊者自己也不知道哪個在哪
+    const ruinItems = shuffle([...V.ruinItems]); // 9.3.4：祕密洗牌，連神秘遊俠自己也不知道哪個在哪
     g.ruinItems = Object.fromEntries(g.ruins.map((c, i) => [c, [ruinItems[i]]]));
     Object.assign(p, { character: null, loc: null, inv: [], nextItem: 0, rel: Object.fromEntries(g.players.filter((q) => q !== p).map((q) => [q.id, 0])), questDeck: shuffle(D.buildQuests()), questsUp: [], questsDone: [], coalition: null, gone: [] }); // gone = 9.6.4 永久移除的道具（公開）
   };
@@ -134,7 +134,7 @@ function install(R, T) {
   });
   dayAct('battle', (g, p, a) => { // 9.5.2：一個劍；4.3 的「有戰士或指示物」由核心的 pawn 掛鉤接
     const c = needClearing(p);
-    if (a.clearing != null && a.clearing !== c) err('漂泊者只能在自己所在的空地戰鬥');
+    if (a.clearing != null && a.clearing !== c) err('神秘遊俠只能在自己所在的空地戰鬥');
     if (!canSpend(p, ['sword'])) err('沒有可用的劍（要面朝上、沒損壞）');
     const target = T.pickTarget(a.target, T.foesAt(g, p.id, c));
     let ally;
@@ -259,7 +259,7 @@ function install(R, T) {
     run();
   });
 
-  // ---- 9.2.8 支配卡與結盟：4 人以上，漂泊者啟動支配卡改成跟分數最少的玩家結盟 ----
+  // ---- 9.2.8 支配卡與結盟：4 人以上，神秘遊俠啟動支配卡改成跟分數最少的玩家結盟 ----
   T.act('activate-dominance', { phase: 'daylight', faction: 'vagabond' }, (g, p, a) => {
     if (p.dominance) err('你已經啟動了一張支配卡，不能換成別張');
     if (p.vp < D.DOMINANCE_VP) err(`要至少 ${D.DOMINANCE_VP} 分才能啟動支配卡`);
@@ -299,7 +299,7 @@ function install(R, T) {
       const ch = b.choice[p.id] ?? { items: autoDamage(p, n).map((i) => i.id), ally: 0 };
       const its = ch.items.map((id) => p.inv.find((i) => i.id === id));
       damageItems(p, its);
-      if (ch.ally) { R.strike(g, b.clearing, b.ally, ch.ally, [], opponent(b, p.id)); if (byId(g, b.ally).faction === 'marquise') R.hospital(g, b.clearing, ch.ally); } // 動手的是敵人，所以不算漂泊者移除盟友（9.2.9 II.d 蓋過 III）
+      if (ch.ally) { R.strike(g, b.clearing, b.ally, ch.ally, [], opponent(b, p.id)); if (byId(g, b.ally).faction === 'marquise') R.hospital(g, b.clearing, ch.ally); } // 動手的是敵人，所以不算神秘遊俠移除盟友（9.2.9 II.d 蓋過 III）
       b.dmg = (b.dmg ?? 0) + its.length; b.allyLost = (b.allyLost ?? 0) + ch.ally;
       return { warriors: ch.ally, pieces: [], log: `${p.name} 損壞了 ${its.length} 個道具${ch.ally ? `，盟友失去 ${ch.ally} 個戰士` : ''}` };
     },
@@ -320,7 +320,7 @@ function install(R, T) {
     auto: (g, pend, p) => ({ type: 'vb-sweep', items: autoDamage(p, pend.n).map((i) => i.id) }),
     respond(g, pend, p, a) { damageItems(p, pickIds(intact(p), a.items ?? [], Math.min(pend.n, intact(p).length), '沒損壞的道具')); slog(g, `${p.name} 損壞了 ${Math.min(pend.n, a.items?.length ?? 0)} 個道具`); },
   };
-  F.swept = (g, p, c) => { // 規則沒說誰挑，照 9.2.7 由漂泊者自己挑；不夠三個壞就全壞，不必問
+  F.swept = (g, p, c) => { // 規則沒說誰挑，照 9.2.7 由神秘遊俠自己挑；不夠三個壞就全壞，不必問
     if (p.loc?.clearing !== c) return;
     const u = intact(p), n = V.fullRemovalDamage;
     if (u.length <= n) { damageItems(p, u); slog(g, `${p.name} 受到全面移除，損壞 ${u.length} 個道具`); } else R.ask(g, p.id, 'vb-sweep', { n });

@@ -141,7 +141,7 @@ test('2.8 ruler: most warriors + buildings; tokens do not count', () => {
   const g = blank(fresh());
   assert.equal(R.ruler(g, 5), null, '空地沒人統治');
   W(g, 5, 'M', 2); W(g, 5, 'E', 1); assert.equal(R.ruler(g, 5), 'M');
-  B(g, 5, 'E', 'roost'); assert.equal(R.ruler(g, 5), 'E', '2 vs 2 並列：林地王朝統治（7.2.2）');
+  B(g, 5, 'E', 'roost'); assert.equal(R.ruler(g, 5), 'E', '2 vs 2 並列：飛鷹王朝統治（7.2.2）');
   T(g, 5, 'M', 'wood'); T(g, 5, 'M', 'wood'); T(g, 5, 'M', 'keep'); B(g, 5, 'M', 'sawmill'); assert.equal(R.ruler(g, 5), 'M', '建築算、標記不算：3 vs 2');
   W(g, 9, 'M', 1); W(g, 9, 'E', 1); T(g, 9, 'M', 'wood');
   assert.equal(R.ruler(g, 9), 'E', '並列時 Eyrie 統治，標記不改變');
@@ -1030,7 +1030,7 @@ test('mutation: deliberately broken copies of the engine make the matching tests
 const LEAKS = [
   ["if (has(byId(g, b.attacker), 'Scouting Party')) return;", "if (has(byId(g, b.attacker), 'Scouting Party') || !ambushCards(g, b.defender, b.clearing).length) return;", /^indistinguishable: ambush/, '防守方沒有可打的伏擊就不問'],
   ["else { ask(g, b.attacker, 'foil'); b.step = 'foiled'; }", "else if (ambushCards(g, b.attacker, b.clearing).length) { ask(g, b.attacker, 'foil'); b.step = 'foiled'; } else b.step = 'strike';", /^indistinguishable: foil/, '攻擊方沒有反制牌就不問'],
-  ['stale: (g) => !keepClearing(g),', 'stale: (g, pend) => !keepClearing(g) || !hospitalCards(byId(g, pend.who), pend.clearing).length,', /^indistinguishable: field hospital/, '侯爵夫人沒有可用的牌就不問醫院'],
+  ['stale: (g) => !keepClearing(g),', 'stale: (g, pend) => !keepClearing(g) || !hospitalCards(byId(g, pend.who), pend.clearing).length,', /^indistinguishable: field hospital/, '貓咪貴族沒有可用的牌就不問醫院'],
   ['pending: head ? { who: head.who, kind: head.kind, ...own } : null,', 'pending: head ? { who: head.who, kind: head.kind, ...(decoy(g) ? { empty: true } : {}), ...own } : null,', /^indistinguishable: (ambush|foil|field hospital)/, 'empty 放進公開的那一半'],
   ['if (!card) return; // 放棄不寫 log', "if (!card) { if (ambushCards(g, p.id, b.clearing).length) log(g, `${p.name} 放棄伏擊`); return; } // 放棄不寫 log", /^indistinguishable: ambush/, '真的放棄才寫 log（誘餌不寫）'],
   ["if (has(byId(g, b.attacker), 'Scouting Party')) return;", "if (has(byId(g, b.attacker), 'Scouting Party') || !byId(g, b.defender).hand.some((x) => x.kind === 'ambush')) return;", /^indistinguishable: ambush/, '防守方手上完全沒有伏擊牌（任何花色）才不問'],

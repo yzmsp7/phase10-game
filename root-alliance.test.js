@@ -1,5 +1,5 @@
 'use strict';
-// root-alliance.js（林地聯盟：8.2 到 8.6）與核心三個掛鉤（游擊戰、憤怒、基地被移除）的測試 + 3 人局模擬 + 暗中資訊 + 突變檢查。node root-alliance.test.js，沒框架。
+// root-alliance.js（森林聯盟：8.2 到 8.6）與核心三個掛鉤（游擊戰、憤怒、基地被移除）的測試 + 3 人局模擬 + 暗中資訊 + 突變檢查。node root-alliance.test.js，沒框架。
 // 測試名稱開頭是規則書條號（Law of Root, Oct 2020）。核心與骨架的規則測試在 root.test.js / root-game.test.js，不重複。
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

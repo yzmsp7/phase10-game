@@ -1,5 +1,5 @@
 'use strict';
-// root-vagabond.js（漂泊者：第 9 章與附錄 E.1 到 E.3）與核心掛鉤（指示物、損壞道具、敵對、全面移除、結盟）的測試 + 4 人局模擬 + 暗中資訊 + 突變檢查。node root-vagabond.test.js，沒框架。
+// root-vagabond.js（神秘遊俠：第 9 章與附錄 E.1 到 E.3）與核心掛鉤（指示物、損壞道具、敵對、全面移除、結盟）的測試 + 4 人局模擬 + 暗中資訊 + 突變檢查。node root-vagabond.test.js，沒框架。
 // 測試名稱開頭是規則書條號（Law of Root, Oct 2020）。核心與骨架的規則測試在 root.test.js / root-game.test.js，不重複。
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -20,7 +20,7 @@ const runSome = (re) => tests.filter(([n]) => re.test(n)).flatMap(([n, fn]) => {
 
 // ---- 場景工具 ----
 const PS = { M: { id: 'M', name: '貓', faction: 'marquise' }, E: { id: 'E', name: '鳥', faction: 'eyrie' }, A: { id: 'A', name: '盟', faction: 'alliance' }, V: { id: 'V', name: '浪', faction: 'vagabond' } };
-// 4 人局，開局設定跑完（貓放要塞與建築、鳥選領袖、聯盟抽 3 張進支持者堆、漂泊者選角色與森林）。order = 座位順序，預設漂泊者在座位 0
+// 4 人局，開局設定跑完（貓放要塞與建築、鳥選領袖、聯盟抽 3 張進支持者堆、神秘遊俠選角色與森林）。order = 座位順序，預設神秘遊俠在座位 0
 function fresh(order = ['V', 'M', 'E', 'A'], { character = 'thief', forest = 1, keep = 1, leader = 'builder' } = {}) {
   const g = R.create(order.map((i) => PS[i]));
   R.act(g, 'M', { type: 'setup-keep', clearing: keep });
@@ -30,7 +30,7 @@ function fresh(order = ['V', 'M', 'E', 'A'], { character = 'thief', forest = 1, 
   R.act(g, 'V', { type: 'vb-forest', forest });
   return g;
 }
-// 乾淨盤面：所有牌回牌堆、棋盤清空、供應回滿；漂泊者的關係、已完成任務、被移除的道具歸零，道具保持開局的樣子（測試自己用 setInv）
+// 乾淨盤面：所有牌回牌堆、棋盤清空、供應回滿；神秘遊俠的關係、已完成任務、被移除的道具歸零，道具保持開局的樣子（測試自己用 setInv）
 function blank(g) {
   for (const p of g.players) {
     g.deck.push(...p.hand.splice(0), ...p.persistent.splice(0), ...(p.supporters?.splice(0) ?? [])); p.items.length = 0; p.vp = 0; delete p.peek; p.dominance = null; p.noScore = false;
@@ -77,13 +77,13 @@ const at = (g, c) => { Vg(g).loc = { clearing: c }; };
 const inForest = (g, f) => { Vg(g).loc = { forest: f }; };
 const setQuests = (g, ...qs) => { const v = Vg(g), all = D.buildQuests(); v.questsUp = qs.map((i) => all[i]); v.questDeck = shuffle(all.filter((q) => !qs.includes(q.id))); v.questsDone = []; return v.questsUp; };
 const rel = (g, pid, r) => { Vg(g).rel[pid] = r; };
-// 白天 / 傍晚：從漂泊者的鳥鳴出發，照真實流程 end-phase 過去
+// 白天 / 傍晚：從神秘遊俠的鳥鳴出發，照真實流程 end-phase 過去
 const toDay = (g) => { act(g, 'V', { type: 'end-phase' }); assert.equal(g.phase, 'daylight'); return g; };
 const toEve = (g) => { toDay(g); act(g, 'V', { type: 'end-phase' }); return g; };
 const day0 = (setup = () => {}) => { const g = blank(fresh()); setup(g); start(g, 0); return toDay(g); };
 const birdsong = (setup = () => {}) => { const g = blank(fresh()); setup(g); start(g, 0); return g; };
 const evening = (setup = () => {}, post = () => {}) => { const g = day0(setup); post(g); act(g, 'V', { type: 'end-phase' }); return g; };
-// 貓、鳥、聯盟的待決定用 autoPlay 清掉，直到輪到漂泊者或沒有待決定
+// 貓、鳥、聯盟的待決定用 autoPlay 清掉，直到輪到神秘遊俠或沒有待決定
 const others = (g) => { for (let i = 0; i < 30 && g.pending.length && g.pending[0].who !== 'V'; i++) R.autoPlay(g, g.pending[0].who); return g; };
 const vs = (g) => { const v = Vg(g); return `${v.vp}`; };
 
@@ -112,9 +112,9 @@ test('9.3.5 starting items of each character (appendix E.1 to E.3): Thief M F T 
 });
 test('5.1.7 / 9.3 setup order: the Vagabond sets up last (order 4, after Marquise 1, Eyrie 2, Alliance 3); he is never dealt at random (manual) but can be named; the table can be 4 players', () => {
   assert.equal(R.FACTIONS.vagabond.setupOrder, 4); assert.equal(R.FACTIONS.vagabond.manual, true); assert.deepEqual(R.FACTIONS.vagabond.total, {}); assert.equal(R.FACTIONS.vagabond.craft, null);
-  for (let i = 0; i < 20; i++) assert.ok(!R.create([PS.M, PS.E, { id: 'x', name: 'x' }].slice(0, 2)).players.some((p) => p.faction === 'vagabond'), '隨機補位不會發漂泊者');
+  for (let i = 0; i < 20; i++) assert.ok(!R.create([PS.M, PS.E, { id: 'x', name: 'x' }].slice(0, 2)).players.some((p) => p.faction === 'vagabond'), '隨機補位不會發神秘遊俠');
   const g = R.create(['V', 'A', 'E', 'M'].map((i) => PS[i]));
-  assert.deepEqual(g.setup.q, ['E', 'A', 'V'], '照 setupOrder 排：貓（已經在設定了）、鳥、聯盟、漂泊者'); assert.equal(g.pending[0].who, 'M');
+  assert.deepEqual(g.setup.q, ['E', 'A', 'V'], '照 setupOrder 排：貓（已經在設定了）、鳥、聯盟、神秘遊俠'); assert.equal(g.pending[0].who, 'M');
   assert.equal(g.players.length, 4); assert.equal(g.deck.length + g.players.reduce((n, p) => n + p.hand.length, 0), 54, '4 人局有 4 張支配卡，54 張');
   assert.equal(g.ruins.length, 4);
 });
@@ -125,7 +125,7 @@ test('2.8 / 9.2.2 the pawn is not a warrior: it never rules a clearing and never
   const g = blank(fresh()); at(g, 8);
   assert.equal(R.ruler(g, 8), null, '只有指示物 = 沒人統治');
   W(g, 8, 'M', 1); assert.equal(R.ruler(g, 8), 'M', '貓 1 個戰士，指示物不能攔著不讓他統治');
-  W(g, 8, 'E', 1); assert.equal(R.ruler(g, 8), 'E', '貓與鳥並列：林地王朝的並列例外照舊（指示物不當第三個人）');
+  W(g, 8, 'E', 1); assert.equal(R.ruler(g, 8), 'E', '貓與鳥並列：飛鷹王朝的並列例外照舊（指示物不當第三個人）');
   W(g, 8, 'E', 0); W(g, 8, 'A', 1); assert.equal(R.ruler(g, 8), null, '兩個非鳥的玩家並列，沒人統治；指示物不改變');
   B(g, 8, 'M', 'sawmill'); assert.equal(R.ruler(g, 8), 'M');
 });
@@ -222,7 +222,7 @@ test('9.2.2 / 8.2.6 contrast: a warrior of another player moving into the same s
 });
 
 // ======== 4.3 / 9.2.4 / 9.2.6 / 9.2.7 戰鬥 ========
-// 漂泊者（座位 0）在 8 號（狐）攻擊貓：貓有 mw 個戰士，骰 d = [高, 低]。回傳 g，貓的伏擊等待已用 autoPlay 清掉
+// 神秘遊俠（座位 0）在 8 號（狐）攻擊貓：貓有 mw 個戰士，骰 d = [高, 低]。回傳 g，貓的伏擊等待已用 autoPlay 清掉
 function brawl(inv0, { mw = 3, ew = 0, d = [0, 0], c = 8, target = 'M', ally, extra } = {}) {
   const g = day0((x) => { at(x, c); W(x, c, 'M', mw); if (ew) W(x, c, 'E', ew); extra?.(x); });
   setInv(g, ...inv0); dice(g, ...d);
@@ -275,7 +275,7 @@ test('4.3 a clearing with only the pawn (no warriors, buildings, tokens) is a le
   W(g, 8, 'M', 2); dice(g, 1, 1); act(g, 'M', { type: 'battle', clearing: 8, target: 'V' }); assert.equal(g.battle.defender, 'V');
   const h = blank(fresh()); inForest(h, 3); W(h, 8, 'M', 2); start(h, 1); assert.deepEqual(R.T.foesAt(h, 'M', 8), [], '森林裡的指示物不在任何空地');
   const k = blank(fresh()); at(k, 8); W(k, 8, 'M', 2); W(k, 8, 'E', 1); start(k, 1); assert.deepEqual(R.T.foesAt(k, 'M', 8).sort(), ['E', 'V'], '指示物也是戰鬥的對象之一（4.3），不是只有有棋子的人');
-  refuse(k, 'M', { type: 'battle', clearing: 8 }, /請選擇對象/); // E 與漂泊者都在：要自己選
+  refuse(k, 'M', { type: 'battle', clearing: 8 }, /請選擇對象/); // E 與神秘遊俠都在：要自己選
 });
 test('9.2.9 III Hostile: removing a warrior of a non-Hostile player in battle moves their marker to Hostile at once; infamy: later removals score 1 each on his turn, but not the warrior that made them Hostile; buildings and tokens score 1 (3.2.1) + 1 (infamy)', () => {
   const g = brawl(['sword', 'sword-', 'boot', 'tea', 'torch'], { mw: 3, d: [2, 0], extra: (x) => { B(x, 8, 'M', 'sawmill'); } });
@@ -365,7 +365,7 @@ test('9.5.3 Explore: needs an untouched torch, a clearing (not a forest) and a r
 });
 
 // ======== 9.5.4 協助與 9.2.9 關係 ========
-// 漂泊者在 8 號（狐），貓在 8 號有 1 個戰士；他手上 n 張狐牌、一堆靴子（耗盡用）
+// 神秘遊俠在 8 號（狐），貓在 8 號有 1 個戰士；他手上 n 張狐牌、一堆靴子（耗盡用）
 function aidWorld(n = 7, mItems = []) {
   const g = day0((x) => { at(x, 8); W(x, 8, 'M', 1); pl(x, 'M').items.push(...mItems); }); setInv(g, 'boot', 'boot', 'boot', 'boot', 'boot', 'boot', 'sword');
   const cards = give(g, 'V', ...Array(n).fill('fox')); return { g, cards };
@@ -610,7 +610,7 @@ test('9.2.8 Coalition (4+ players): activating a dominance card forms a coalitio
   const { g, d } = domG(); refuse(g, 'V', { type: 'activate-dominance', card: d.id }, /請從分數最少/); refuse(g, 'V', { type: 'activate-dominance', card: d.id, target: 'M' }, /請從分數最少/); // E 與 A 並列最少
   act(g, 'V', { type: 'activate-dominance', card: d.id, target: 'A' }); assert.equal(Vg(g).coalition, 'A'); assert.equal(Vg(g).noScore, true); assert.equal(Vg(g).dominance.id, d.id);
   R.score(g, 'V', 5, 'x'); assert.equal(Vg(g).vp, 12, '之後不再得分'); refuse(g, 'V', { type: 'activate-dominance', card: d.id }, /已經啟動/);
-  pl(g, 'A').vp = 29; R.score(g, 'A', 1, 'x'); R.settle(g); assert.equal(g.status, 'over'); assert.deepEqual(g.winners, ['A', 'V'], '被結盟的人贏，漂泊者也贏');
+  pl(g, 'A').vp = 29; R.score(g, 'A', 1, 'x'); R.settle(g); assert.equal(g.status, 'over'); assert.deepEqual(g.winners, ['A', 'V'], '被結盟的人贏，神秘遊俠也贏');
 });
 test('9.2.8 Coalition: a single lowest player is chosen automatically; one who already activated a dominance card cannot be chosen; fewer than 10 VP or no dominance card cannot activate; with fewer than 4 players it activates without a coalition (3.3.1)', () => {
   const { g, d } = domG(); pl(g, 'E').vp = 1; act(g, 'V', { type: 'activate-dominance', card: d.id }); assert.equal(Vg(g).coalition, 'E');
@@ -626,8 +626,8 @@ test('9.2.8 / 3.3.1 with 3 players the Vagabond can activate a dominance card bu
 test('2.7 / 9.2.8 a coalition partner is not an enemy: "remove all enemy pieces" effects (Favor, Revolt) skip him, Stand and Deliver! and Better Burrow Bank do not target him; battle still can ("another player"); and a Hostile partner returns to Indifferent (9.2.9 III.d)', () => {
   const { g, d } = domG(); pl(g, 'E').vp = 1; rel(g, 'E', -1); act(g, 'V', { type: 'activate-dominance', card: d.id }); assert.equal(Vg(g).rel.E, 0, '敵對的結盟對象回到冷漠');
   W(g, 8, 'E', 2); B(g, 8, 'E', 'roost'); W(g, 8, 'M', 2); at(g, 8); setInv(g, 'boot', 'sword', 'tea', 'torch', 'hammer');
-  R.sweep(g, 8, pl(g, 'A'), 'x'); assert.equal(w(g, 8, 'E'), 0, '聯盟的敵人包括鳥（鳥只和漂泊者結盟）'); assert.deepEqual(kinds(g), ['vb-sweep'], '漂泊者對聯盟也是敵人');
-  R.autoPlay(g, 'V'); W(g, 8, 'M', 2); R.sweep(g, 8, pl(g, 'E'), 'x'); assert.equal(w(g, 8, 'M'), 0); assert.deepEqual(kinds(g), [], '鳥的「移除所有敵方棋子」對結盟的漂泊者不算：他不用損壞道具'); assert.equal(Vg(g).inv.filter((i) => i.zone === 'damaged').length, 3, '只有上一次的 3 個');
+  R.sweep(g, 8, pl(g, 'A'), 'x'); assert.equal(w(g, 8, 'E'), 0, '聯盟的敵人包括鳥（鳥只和神秘遊俠結盟）'); assert.deepEqual(kinds(g), ['vb-sweep'], '神秘遊俠對聯盟也是敵人');
+  R.autoPlay(g, 'V'); W(g, 8, 'M', 2); R.sweep(g, 8, pl(g, 'E'), 'x'); assert.equal(w(g, 8, 'M'), 0); assert.deepEqual(kinds(g), [], '鳥的「移除所有敵方棋子」對結盟的神秘遊俠不算：他不用損壞道具'); assert.equal(Vg(g).inv.filter((i) => i.zone === 'damaged').length, 3, '只有上一次的 3 個');
   assert.deepEqual(R.T.enemies(g, 'V').map((q) => q.id).sort(), ['A', 'E', 'M'], '戰鬥對象仍是另一位玩家');
 });
 test('3.3.1 / 9.2.8 the pawn cannot win by his own dominance (he never rules a clearing): the Birdsong dominance check does not fire for him', () => {
@@ -655,7 +655,7 @@ test('9.2.9 II.b Moving with Ally: when he moves (Move or Slip into a clearing) 
   const g = day0((x) => { at(x, 8); W(x, 8, 'M', 3); W(x, 8, 'E', 2); rel(x, 'M', 3); TK(x, 4, 'A', 'sympathy'); give(x, 'V', 'bunny'); }); setInv(g, 'boot', 'boot', 'boot');
   refuse(g, 'V', { type: 'move', to: 4, ally: { pid: 'E', n: 1 } }, /友好/); refuse(g, 'V', { type: 'move', to: 4, ally: { pid: 'M', n: 4 } }, /沒有這麼多/); refuse(g, 'V', { type: 'move', to: 4, ally: { pid: 'M', n: 0 } }, /沒有這麼多/); refuse(g, 'V', { type: 'move', to: 4, ally: { pid: 'V', n: 1 } }, /友好/);
   act(g, 'V', { type: 'move', to: 4, ally: { pid: 'M', n: 2 } }); assert.deepEqual([w(g, 8, 'M'), w(g, 4, 'M'), w(g, 8, 'E')], [1, 2, 2]); assert.deepEqual(Vg(g).loc, { clearing: 4 }); assert.deepEqual(inv(g), ['boot', 'boot', 'boot-']);
-  assert.deepEqual(kinds(g), ['outrage']); assert.equal(g.pending[0].who, 'V', '憤怒問的是動手搬的漂泊者');
+  assert.deepEqual(kinds(g), ['outrage']); assert.equal(g.pending[0].who, 'V', '憤怒問的是動手搬的神秘遊俠');
   const h = birdsong((x) => { inForest(x, 1); W(x, 5, 'M', 2); rel(x, 'M', 3); }); refuse(h, 'V', { type: 'slip', clearing: 5, ally: { pid: 'M', n: 1 } }, /森林裡沒有戰士/);
   const k = birdsong((x) => { at(x, 5); W(x, 5, 'M', 2); rel(x, 'M', 3); }); act(k, 'V', { type: 'slip', clearing: 1, ally: { pid: 'M', n: 2 } }); assert.deepEqual([w(k, 5, 'M'), w(k, 1, 'M')], [0, 2], 'Slip 也是移動');
 });
@@ -740,7 +740,7 @@ test('1.2.1 property: two worlds that differ ONLY in the identities of a player\
   }
 });
 
-// ======== 4 人局真實回合骨架：漂泊者的一整輪 ========
+// ======== 4 人局真實回合骨架：神秘遊俠的一整輪 ========
 test('turn cycle (4 players, through R.act only): Birdsong (Refresh answered, Slip), Daylight (Move, Aid, Explore, Quest, Strike, Craft, Special), Evening (draw, discard, item limit) in a clearing; then the others play a full round; his next turn: Slip into a forest, Repair, and the Evening rest restores everything', () => {
   const g = blank(fresh(['V', 'M', 'E', 'A'], { character: 'ranger', forest: 3 })); const v = Vg(g); // 開局設定是真的；盤面與道具是佈置的
   TK(g, 1, 'M', 'keep'); W(g, 10, 'M', 2); W(g, 4, 'E', 1); B(g, 12, 'A', 'base'); pl(g, 'M').items.push('tea');
@@ -764,7 +764,7 @@ test('turn cycle (4 players, through R.act only): Birdsong (Refresh answered, Sl
   while (g.pending[0]?.kind === 'vb-trim') act(g, 'V', { type: 'vb-trim', items: R.view(g, 'V').pending.items.slice(0, R.view(g, 'V').pending.n) });
   assert.equal(Vg(g).inv.filter((i) => i.zone !== 'track').length <= 6 + 2 * Vg(g).inv.filter((i) => i.kind === 'bag' && i.zone === 'track').length, true);
   // ---- 其他人一整輪 ----
-  for (let i = 0; i < 400 && g.active !== 0 && g.status === 'play'; i++) R.autoPlay(g, g.pending[0]?.who ?? g.players[g.active].id); assert.equal(g.active, 0, '一圈之後回到漂泊者');
+  for (let i = 0; i < 400 && g.active !== 0 && g.status === 'play'; i++) R.autoPlay(g, g.pending[0]?.who ?? g.players[g.active].id); assert.equal(g.active, 0, '一圈之後回到神秘遊俠');
   // ---- 第二個回合：躲進森林休息 ----
   assert.equal(g.phase, 'birdsong'); for (const it of Vg(g).inv.slice(0, 2)) it.zone = 'damaged';
   while (g.pending[0]?.kind === 'vb-refresh') act(g, 'V', { type: 'vb-refresh', items: R.view(g, 'V').pending.items.slice(0, R.view(g, 'V').pending.n) });
@@ -816,7 +816,7 @@ function totalCards(g) { return [...g.deck, ...g.discard, ...g.availableDominanc
 function invariants(g, items0) {
   const v = Vg(g); if (!v) return;
   const cards = totalCards(g), n = g.players.length >= 3 ? 54 : 50; assert.equal(cards.length, n, `牌總數 ${cards.length}`); assert.equal(new Set(cards.map((c) => c.id)).size, n, '牌 id 重複');
-  assert.deepEqual(ITEMS_AT_START(g), items0, '道具守恆：供應 + 廢墟 + 製作道具箱 + 漂泊者的板 + 永久移除 = 開局');
+  assert.deepEqual(ITEMS_AT_START(g), items0, '道具守恆：供應 + 廢墟 + 製作道具箱 + 神秘遊俠的板 + 永久移除 = 開局');
   for (const k of Object.keys(D.ITEM_TOTAL)) assert.ok(ITEMS_AT_START(g)[k] <= D.ITEM_TOTAL[k], `${k} 超過總數`);
   if (v.loc) { assert.ok((v.loc.clearing != null) !== (v.loc.forest != null), '指示物不是在空地就是在森林'); if (v.loc.clearing != null) assert.ok(CL.includes(v.loc.clearing)); else assert.ok(D.FOREST_CLEARINGS[v.loc.forest]); }
   for (const c of CL) assert.equal(g.board[c].warriors.V, undefined, '指示物不是戰士'); assert.ok(g.board && !CL.some((c) => g.board[c].buildings.concat(g.board[c].tokens).some((x) => x.pid === 'V')));
@@ -852,16 +852,16 @@ test('autoPlay: 48 full 4-player games (all 24 seat orders twice, all four seats
   assert.ok(cap <= 2, `最多 2 局（機器人太弱、牌堆耗盡）撞到回合上限，實際 ${cap}；每一步都有進展、沒有例外、沒有卡死`); assert.equal(won + cap, 48); if (process.env.ROOT_FUZZ_STATS) console.log('4 人 autoPlay 48 局：結束', won, '回合上限', cap, JSON.stringify(by));
 });
 test('autoPlay: 24 full 3-player games that include the Vagabond (every pair of the other three, both seatings, three characters) progress and end; plus 6 two-player games with him', () => {
-  let won = 0, capped = 0; const combos = [['V', 'M', 'E'], ['V', 'M', 'A'], ['V', 'E', 'A']]; let n = 0; // ponytail: 貓的機器人不會玩（0 分），聯盟與漂泊者互相偷牌、協助，牌堆耗盡後可以繞到 700 回合上限都沒人到 30 分；autoRun 每一步都要求狀態改變，所以「沒結束」只是機器人太弱，不是卡死
+  let won = 0, capped = 0; const combos = [['V', 'M', 'E'], ['V', 'M', 'A'], ['V', 'E', 'A']]; let n = 0; // ponytail: 貓的機器人不會玩（0 分），聯盟與神秘遊俠互相偷牌、協助，牌堆耗盡後可以繞到 700 回合上限都沒人到 30 分；autoRun 每一步都要求狀態改變，所以「沒結束」只是機器人太弱，不是卡死
   for (let i = 0; i < 24; i++) {
     const base = combos[i % 3], order = i % 2 ? [...base].reverse() : base, g = R.create(order.map((x) => PS[x])); let guard = 0;
     while (g.phase === 'setup' && guard++ < 50) R.autoPlay(g, g.pending[0].who); const items0 = ITEMS_AT_START(g);
     const r = autoRun(g, items0); if (r === 'over') won++; else capped++; n++;
   }
-  assert.equal(won + capped, 24); assert.ok(won >= 12, `3 人局至少一半要結束：${won}`); if (process.env.ROOT_FUZZ_STATS) console.log('3 人（含漂泊者）autoPlay 24 局：結束', won, '回合上限', capped);
+  assert.equal(won + capped, 24); assert.ok(won >= 12, `3 人局至少一半要結束：${won}`); if (process.env.ROOT_FUZZ_STATS) console.log('3 人（含神秘遊俠）autoPlay 24 局：結束', won, '回合上限', capped);
   for (let i = 0; i < 6; i++) { const g = R.create([PS.V, i % 2 ? PS.M : PS.E].map((x) => x)); let guard = 0; while (g.phase === 'setup' && guard++ < 50) R.autoPlay(g, g.pending[0].who); autoRun(g, ITEMS_AT_START(g)); assert.ok(g.status === 'over' || g.turnNo > 100); } // 2 人局：只要求一路動得下去、不變量成立
 });
-// 隨機動作：漂泊者每一步隨機挑一個動作（payload 有時合法有時亂寫），其他人 autoPlay。被拒絕的動作不能動到狀態；成功的動作 turnNo 遞增
+// 隨機動作：神秘遊俠每一步隨機挑一個動作（payload 有時合法有時亂寫），其他人 autoPlay。被拒絕的動作不能動到狀態；成功的動作 turnNo 遞增
 function randomVAct(g, v) {
   const c = v.loc.clearing, foes = c ? g.players.filter((p) => p !== v && p.in && (g.board[c].warriors[p.id] || g.board[c].buildings.some((b) => b.pid === p.id) || g.board[c].tokens.some((t) => t.pid === p.id))).map((p) => p.id) : [];
   const anyItem = v.inv.length ? pick(v.inv).id : 99, dmg = v.inv.filter((i) => i.zone === 'damaged'), hand = v.hand;
@@ -906,7 +906,7 @@ test('fuzz: 120 random 4-player games (random Vagabond actions incl. wrong paylo
   if (process.env.ROOT_FUZZ_STATS) console.log('4 人 fuzz 120 局：結束', over, Date.now() - t0, 'ms', JSON.stringify(seen));
 });
 
-// ======== 突變檢查：故意弄壞漂泊者的程式與核心掛鉤（副本寫到系統暫存目錄），對應的測試必須失敗 ========
+// ======== 突變檢查：故意弄壞神秘遊俠的程式與核心掛鉤（副本寫到系統暫存目錄），對應的測試必須失敗 ========
 function loadMutant(patches) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'root-vagabond-mut-'));
   try {

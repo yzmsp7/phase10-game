@@ -1,5 +1,5 @@
 'use strict';
-// 侯爵夫人貓的回合（規則書 6.4 鳥鳴、6.5 白天、6.6 傍晚）。install(R, T)：R = root.js 的 module 物件，T = root-game.js 回合骨架的工具與登記處。
+// 貓咪貴族的回合（規則書 6.4 鳥鳴、6.5 白天、6.6 傍晚）。install(R, T)：R = root.js 的 module 物件，T = root-game.js 回合骨架的工具與登記處。
 // 白天的 ts.step：'craft'（6.5 開頭：可製作任意張）→ 第一個行動做完就變 'actions'，之後製作會被拒絕。
 // 每個行動：先驗證（丟錯 = 沒動、不扣行動數），最後才結算並扣 1。spend-bird 不是行動，不扣也不結束製作。
 const D = require('./root-data');

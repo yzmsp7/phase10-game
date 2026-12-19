@@ -1,6 +1,6 @@
 'use strict';
 // Root（Leder Games）規則引擎核心（純邏輯，無 I/O）：棋盤、統治、移動、戰鬥狀態機、製作、牌堆、支配卡、view。介面同 ninja.js（create / act / leave / autoPlay / view）。
-// 秋季地圖，2 到 4 人（3 人以上牌堆加入 4 張支配卡，5.1.3）。目前登記的派系只有侯爵夫人貓與林地王朝，所以實際只能開 2 人局；新派系只要登記進 FACTIONS 就能開 3、4 人局。回合流程（侯爵夫人的鳥鳴/白天/傍晚、林地王朝的詔令/動亂）不在這裡，之後的單元用下面的掛鉤接上來，不必改本檔：
+// 秋季地圖，2 到 4 人（3 人以上牌堆加入 4 張支配卡，5.1.3）。目前登記的派系只有貓咪貴族與飛鷹王朝，所以實際只能開 2 人局；新派系只要登記進 FACTIONS 就能開 3、4 人局。回合流程（貓咪貴族的鳥鳴/白天/傍晚、飛鷹王朝的詔令/動亂）不在這裡，之後的單元用下面的掛鉤接上來，不必改本檔：
 //   ACT[type] = (g, p, a) => {}                      自由動作。只有 g.active 的玩家、且沒有待決定時才會被叫到；要扣行動數就在這裡呼叫 move / startBattle / craft
 //   PENDING[kind] = { respond, auto, view, stale?, empty? }  待決定。玩家的回覆動作 type 就是 kind；respond 要先驗證再改狀態（丟錯 = 沒動），act 會在 respond 成功後把它從佇列移除；stale 回傳 true = 排到它時已無意義，settle 直接丟掉（只能看公開資訊）；empty(g, pend, p) 回傳 true = 本人沒有任何合法的非放棄回覆（誘餌，見下）
 //   DRIVERS.push((g) => bool)                        pending 清空時輪詢；推進了就回傳 true。核心的戰鬥 driver 排第一，所以戰鬥中不會跑到階段流程
@@ -12,7 +12,7 @@
 //   FACTIONS[f].guerrilla                            true = 防守時高低骰對調（8.2.2）　.held(p, type)：這種棋子有多少個不在地圖也不在供應區（林地同盟的軍官）
 //   FACTIONS[f].removed(g, p, c, gone, by)           p 的棋子 gone（[{type}]）在空地 c 被玩家 by 移除之後呼叫（基地、同情標記的連鎖）　.entered(g, p, c, mover)：別人的戰士移進空地 c 之後，對每個「不是移動者」的玩家呼叫（憤怒）
 //   FACTIONS[f].manual                               true = create 隨機補派系時不會抽到他，只有玩家明確指定才會出現（還沒開放給 2 人局的派系）
-//   漂泊者的掛鉤（9.2）：他的指示物不是戰士，所以這些都是選用的，沒定義就走原本的路徑，別的派系完全不變
+//   神秘遊俠的掛鉤（9.2）：他的指示物不是戰士，所以這些都是選用的，沒定義就走原本的路徑，別的派系完全不變
 //   FACTIONS[f].pawn(p, c)                           p 的指示物（不是戰士）在不在空地 c：算「在空地裡」，可發動戰鬥、可被選為戰鬥對象（4.3、9.2.2）
 //   FACTIONS[f].cap(g, p, b)                         戰鬥中 p 的最大擲骰命中（預設 = 空地裡的戰士數）；0 同時代表毫無防備（4.3.2 III、9.2.4）
 //   FACTIONS[f].hits = { ask(g, p, b, n), apply(g, p, b) }  受擊方式不是移除戰士與建築（9.2.7 損壞道具）：ask 在需要選擇時自己排待決定，apply 結算並回傳 { warriors, pieces, log? }
@@ -24,7 +24,7 @@
 //     R.PRIVATE.push('supporters');
 // 約定：g.turn 是座位 index（server.js 用 g.players[g.turn].id）；g.active 是回合玩家的座位 index；pending[0] 是唯一能被回答的決定；棋子供應量由 board 現算，不存。
 // ponytail: 製作點用「空地 + 序號」計次，被打掉後同空地重蓋的新建築仍算「已用過」（正版是新棋子可再啟動）。要精確就給每棟建築 id。
-// 暗中資訊（1.2.1 手牌只有張數是公開的）：伏擊、反制、野戰醫院「每次都問」，要不要問只看公開資訊（攻擊方有沒有 Scouting Party、有沒有真的打出伏擊、要塞還在不在、有沒有侯爵夫人戰士被移除），不看手牌。
+// 暗中資訊（1.2.1 手牌只有張數是公開的）：伏擊、反制、野戰醫院「每次都問」，要不要問只看公開資訊（攻擊方有沒有 Scouting Party、有沒有真的打出伏擊、要塞還在不在、有沒有貓咪貴族戰士被移除），不看手牌。
 //   沒有可打的牌時，這題是「誘餌」：pending 的公開部分仍只有 { who, kind }（含 inBattle），empty: true 只出現在本人那份 view。放棄不寫 log、不動任何狀態，所以旁人在 view / log / 棄牌堆 / seq / turnNo 上分不出誘餌和真問題。
 //   給 server 計時用的 API：decoy(g) = 目前的第一個待決定是誘餌；DECOY_MS = [最短, 最長] 毫秒（預設 900..4500，貼近真人思考時間，可改）。
 //   server 遇到 decoy(g)：等 DECOY_MS 之間的隨機延遲再呼叫 autoPlay(g, pid)，auto 對誘餌的回覆就是放棄。真人也一樣：真人秒按放棄就洩漏了「他手上沒牌」，所以 PENDING[kind].empty 有定義的種類（可能是誘餌的種類），不論這次是真是假，owner 的任何回覆都要等到同一個隨機時間點才處理。
@@ -44,12 +44,12 @@ const BUILDINGS = new Set(['sawmill', 'workshop', 'recruiter', 'roost', 'base'])
 const { warriors: mw, ...mrest } = MARQUISE.supply;
 // total = 該陣營每種棋子的總量；craft = 製作用的棋子種類（建築或標記，6.2.1 / 7.2.1 / 8.2.1）
 const FACTIONS = {
-  marquise: { name: '侯爵夫人貓', setupOrder: 1, setup: (g, p) => { ask(g, p.id, 'setup-keep'); }, total: { warrior: mw, ...mrest }, craft: 'workshop' },
-  eyrie: { name: '林地王朝', setupOrder: 2, setup: eyrieSetup, total: { warrior: EYRIE.supply.warriors, roost: EYRIE.supply.roosts }, craft: 'roost', init: (g, p) => { p.leader = null; } },
-  // 林地聯盟（8.x）：回合在 root-alliance.js。軍官（officers）是在軍官箱的戰士：不在地圖也不在供應區，所以 held 把它從供應區扣掉。manual：還沒開放給 2 人局，隨機補派系不會抽到
-  alliance: { name: '林地聯盟', setupOrder: 3, total: { warrior: ALLIANCE.supply.warriors, base: ALLIANCE.supply.bases, sympathy: ALLIANCE.supply.sympathy }, craft: 'sympathy', guerrilla: true, manual: true, held: (p, type) => (type === 'warrior' ? p.officers : 0), init: (g, p) => { p.supporters = []; p.officers = 0; } },
-  // 漂泊者（第 9 章）：回合與規則在 root-vagabond.js。沒有戰士、建築、標記（指示物在 p.loc，道具在 p.inv），所以 total 是空的；不走核心的建築製作（craft: null）。manual：只有玩家明確指定才會出現
-  vagabond: { name: '漂泊者', setupOrder: 4, total: {}, craft: null, manual: true },
+  marquise: { name: '貓咪貴族', setupOrder: 1, setup: (g, p) => { ask(g, p.id, 'setup-keep'); }, total: { warrior: mw, ...mrest }, craft: 'workshop' },
+  eyrie: { name: '飛鷹王朝', setupOrder: 2, setup: eyrieSetup, total: { warrior: EYRIE.supply.warriors, roost: EYRIE.supply.roosts }, craft: 'roost', init: (g, p) => { p.leader = null; } },
+  // 森林聯盟（8.x）：回合在 root-alliance.js。軍官（officers）是在軍官箱的戰士：不在地圖也不在供應區，所以 held 把它從供應區扣掉。manual：還沒開放給 2 人局，隨機補派系不會抽到
+  alliance: { name: '森林聯盟', setupOrder: 3, total: { warrior: ALLIANCE.supply.warriors, base: ALLIANCE.supply.bases, sympathy: ALLIANCE.supply.sympathy }, craft: 'sympathy', guerrilla: true, manual: true, held: (p, type) => (type === 'warrior' ? p.officers : 0), init: (g, p) => { p.supporters = []; p.officers = 0; } },
+  // 神秘遊俠（第 9 章）：回合與規則在 root-vagabond.js。沒有戰士、建築、標記（指示物在 p.loc，道具在 p.inv），所以 total 是空的；不走核心的建築製作（craft: null）。manual：只有玩家明確指定才會出現
+  vagabond: { name: '神秘遊俠', setupOrder: 4, total: {}, craft: null, manual: true },
 };
 const PRIVATE = ['hand'];
 
@@ -114,7 +114,7 @@ function discardDownTo(g, pid, n = HAND_LIMIT) {
 }
 
 // ---- 統治（2.8、7.2.2）----
-// 戰士 + 建築最多的人；並列 = 沒人統治，但林地王朝並列最多也算統治（空地不算）
+// 戰士 + 建築最多的人；並列 = 沒人統治，但飛鷹王朝並列最多也算統治（空地不算）
 function ruler(g, c) {
   const cell = g.board[c], n = (p) => (cell.warriors[p.id] || 0) + cell.buildings.filter((b) => b.pid === p.id).length;
   const top = Math.max(...g.players.map(n));
@@ -124,16 +124,16 @@ function ruler(g, c) {
   return lead.find((p) => p.faction === 'eyrie')?.id ?? null;
 }
 
-// ---- 放置（6.2.2 要塞空地只有侯爵夫人能放、2.2.3 格位）----
+// ---- 放置（6.2.2 要塞空地只有貓咪貴族能放、2.2.3 格位）----
 function placeError(g, pid, c, type) {
   const p = byId(g, pid);
   if (!p?.in) return '你不在這局遊戲中';
   if (!MAP[c]) return '空地不存在';
   if (!Object.hasOwn(FACTIONS[p.faction].total, type)) return '你的陣營沒有這種棋子';
   if (type === 'keep') return '要塞標記只能在開局放置';
-  if (p.faction !== 'marquise' && keepClearing(g) === c) return '只有侯爵夫人能在要塞所在的空地放置棋子';
+  if (p.faction !== 'marquise' && keepClearing(g) === c) return '只有貓咪貴族能在要塞所在的空地放置棋子';
   if (supply(g, pid, type) < 1) return '供應區沒有這種棋子了';
-  if (BUILDINGS.has(type) && MAP[c].slots - (g.ruins.includes(c) ? 1 : 0) - g.board[c].buildings.length < 1) return '這個空地沒有空格位'; // 廢墟會被漂泊者的探索移除，所以看 g.ruins 不看 MAP
+  if (BUILDINGS.has(type) && MAP[c].slots - (g.ruins.includes(c) ? 1 : 0) - g.board[c].buildings.length < 1) return '這個空地沒有空格位'; // 廢墟會被神秘遊俠的探索移除，所以看 g.ruins 不看 MAP
   return null;
 }
 const canPlace = (g, pid, c, type) => !placeError(g, pid, c, type);
@@ -149,7 +149,7 @@ function place(g, pid, c, type, n = 1) {
 // 敵方棋子被移除的唯一出口（戰鬥、Favor、起義都走這裡）：by = 動手的玩家 id；有建築或標記被移除就叫受害派系的 removed 掛鉤（基地被拆、同情標記被拆的連鎖，8.2.4 / 8.2.6）
 function strike(g, c, pid, hits, chosen, by) {
   const vq = byId(g, pid), custom = FACTIONS[vq.faction].hits;
-  if (custom && g.battle?.take?.[pid]) return custom.apply(g, vq, g.battle, hits); // 漂泊者的受擊是損壞道具（9.2.7），不是移除棋子；只有戰鬥的結算會走這裡（sweep 對他是 0 個棋子，走下面的原路）
+  if (custom && g.battle?.take?.[pid]) return custom.apply(g, vq, g.battle, hits); // 神秘遊俠的受擊是損壞道具（9.2.7），不是移除棋子；只有戰鬥的結算會走這裡（sweep 對他是 0 個棋子，走下面的原路）
   const cell = g.board[c], w = Math.min(hits, warriors(g, c, pid));
   addW(g, c, pid, -w);
   const gone = [];
@@ -161,10 +161,10 @@ function strike(g, c, pid, hits, chosen, by) {
   }
   if (gone.length) { const q = byId(g, pid); FACTIONS[q.faction].removed?.(g, q, c, gone, by); }
   const dealer = by == null ? null : byId(g, by);
-  if (dealer && (w || gone.length)) FACTIONS[dealer.faction].dealt?.(g, dealer, byId(g, pid), c, { warriors: w, pieces: gone }); // 9.2.9 III：漂泊者移除戰士就讓對方變敵對
+  if (dealer && (w || gone.length)) FACTIONS[dealer.faction].dealt?.(g, dealer, byId(g, pid), c, { warriors: w, pieces: gone }); // 9.2.9 III：神秘遊俠移除戰士就讓對方變敵對
   return { warriors: w, pieces: gone };
 }
-// 移除空地 c 的所有敵方棋子（Favor、林地聯盟的起義）：每個建築或標記給 p 1 分（3.2.1）。回傳被移除的侯爵夫人戰士數：野戰醫院由呼叫端在全部移除完後才問
+// 移除空地 c 的所有敵方棋子（Favor、森林聯盟的起義）：每個建築或標記給 p 1 分（3.2.1）。回傳被移除的貓咪貴族戰士數：野戰醫院由呼叫端在全部移除完後才問
 function sweep(g, c, p, why) {
   let lost = 0;
   for (const q of g.players.filter((x) => x !== p && x.coalition !== p.id && p.coalition !== x.id)) { // 2.7 結盟的人不是敵人（9.2.8）
@@ -195,7 +195,7 @@ function move(g, pid, from, to, n) {
   log(g, `${byId(g, pid).name} 把 ${n} 個戰士從 ${from} 移到 ${to}`);
   for (const q of g.players) if (q.id !== pid && q.in) FACTIONS[q.faction].entered?.(g, q, to, byId(g, pid)); // 8.2.6 憤怒：別人的戰士移進他的同情空地
 }
-// 漂泊者帶著盟友的戰士走（9.2.9 II.b）：不檢查統治（輕盈），戰士是 pid 的、動手搬的是 mover，所以憤怒找 mover（8.2.6 的「他們」是移動的人，1.1.4）
+// 神秘遊俠帶著盟友的戰士走（9.2.9 II.b）：不檢查統治（輕盈），戰士是 pid 的、動手搬的是 mover，所以憤怒找 mover（8.2.6 的「他們」是移動的人，1.1.4）
 function shift(g, pid, from, to, n, mover) {
   addW(g, from, pid, -n);
   addW(g, to, pid, n); // 6.2.2：可以移進要塞空地，只有「放置」被禁止
@@ -213,7 +213,7 @@ const hospitalCards = (m, c) => m.hand.filter((x) => fits(x, MAP[c].suit));
 const die = (g) => (g.forceDice?.length ? g.forceDice.shift() : randomInt(MAX_ROLL + 1)); // forceDice：測試用
 
 const pawn = (g, pid, c) => !!FACTIONS[byId(g, pid).faction].pawn?.(byId(g, pid), c);
-// extra = 併進 g.battle 的欄位（漂泊者的 ally）
+// extra = 併進 g.battle 的欄位（神秘遊俠的 ally）
 function startBattle(g, aid, c, did, extra) {
   const a = byId(g, aid), d = byId(g, did);
   if (!a?.in || !d?.in) err('玩家不存在');
@@ -254,7 +254,7 @@ function dealHits(g, b, take, next) {
   b.choice = {}; b.next = next;
   b.step = Object.keys(b.take).length ? 'choose' : next;
 }
-// 6.2.3：任何情況移除侯爵夫人戰士都能花一張同花色牌送回要塞。每次都問（沒有可花的牌就是誘餌）；只有要塞沒了（公開）才在 settle 被 stale 丟掉
+// 6.2.3：任何情況移除貓咪貴族戰士都能花一張同花色牌送回要塞。每次都問（沒有可花的牌就是誘餌）；只有要塞沒了（公開）才在 settle 被 stale 丟掉
 function hospital(g, c, n) {
   const m = g.players.find((p) => p.faction === 'marquise' && p.in);
   if (m && n > 0) ask(g, m.id, 'field-hospital', { clearing: c, n });
@@ -274,9 +274,9 @@ const STEP = {
   strike(g, b) { dealHits(g, b, { [b.attacker]: 2 }, 'struck'); log(g, `${byId(g, b.defender).name} 的伏擊造成 2 個命中`); },
   struck(g, b) { b.step = warriors(g, b.clearing, b.attacker) || pawn(g, b.attacker, b.clearing) ? 'roll' : 'end'; }, // 4.3.1：攻擊方戰士與指示物全沒了就立刻結束（指示物移除不掉）
   roll(g, b) { // 4.3.2：高的給攻擊方、低的給防守方；擲骰命中不超過己方戰士數，額外命中不受限
-    const cap = (pid) => FACTIONS[byId(g, pid).faction].cap?.(g, byId(g, pid), b) ?? warriors(g, b.clearing, pid); // 漂泊者：最大命中 = 未損壞的劍（9.2.6），0 = 毫無防備（9.2.4）
+    const cap = (pid) => FACTIONS[byId(g, pid).faction].cap?.(g, byId(g, pid), b) ?? warriors(g, b.clearing, pid); // 神秘遊俠：最大命中 = 未損壞的劍（9.2.6），0 = 毫無防備（9.2.4）
     const [d1, d2] = [die(g), die(g)], aw = cap(b.attacker), dw = cap(b.defender);
-    const atk = byId(g, b.attacker), hi = Math.max(d1, d2), lo = Math.min(d1, d2), inv = FACTIONS[byId(g, b.defender).faction].guerrilla; // 8.2.2：防守方是林地聯盟時，高骰給防守方、低骰給攻擊方
+    const atk = byId(g, b.attacker), hi = Math.max(d1, d2), lo = Math.min(d1, d2), inv = FACTIONS[byId(g, b.defender).faction].guerrilla; // 8.2.2：防守方是森林聯盟時，高骰給防守方、低骰給攻擊方
     b.roll = [d1, d2];
     b.hit = {
       [b.attacker]: { rolled: Math.min(inv ? lo : hi, aw), extra: (dw === 0 ? 1 : 0) + (atk.faction === 'eyrie' && atk.leader === 'commander' ? 1 : 0) }, // 4.3.2 III Defenseless、7.8.3 Commander
@@ -299,7 +299,7 @@ const STEP = {
     b.step = 'apply';
     for (const pid of [b.attacker, b.defender]) {
       const q = byId(g, pid), hits = FACTIONS[q.faction].hits;
-      if (hits) { if (b.take[pid]) hits.ask(g, q, b, b.take[pid]); continue; } // 漂泊者：損壞道具，要不要選自己判斷
+      if (hits) { if (b.take[pid]) hits.ask(g, q, b, b.take[pid]); continue; } // 神秘遊俠：損壞道具，要不要選自己判斷
       const rem = (b.take[pid] ?? 0) - warriors(g, b.clearing, pid);
       if (needsChoice(g, b.clearing, pid, rem)) ask(g, pid, 'hits', { n: rem });
     }
@@ -328,7 +328,7 @@ const CRAFT = {
   item: {
     check: (g, p, card) => g.itemSupply[card.item] > 0 || err('道具供應區已經沒有這個道具，不能製作'), // 4.1.2
     apply(g, p, card) {
-      g.itemSupply[card.item]--; (FACTIONS[p.faction].gain ?? ((g2, q, item) => q.items.push(item)))(g, p, card.item); // 漂泊者直接放進背包（9.2.1）
+      g.itemSupply[card.item]--; (FACTIONS[p.faction].gain ?? ((g2, q, item) => q.items.push(item)))(g, p, card.item); // 神秘遊俠直接放進背包（9.2.1）
       score(g, p.id, p.faction === 'eyrie' && p.leader !== 'builder' ? EYRIE.disdainVp : card.vp, `製作 ${card.name}`); // 3.2.2；7.2.3 Disdain for Trade、7.8.1 Builder 例外
       toDiscard(g, card);
     },
@@ -357,7 +357,7 @@ function craft(g, pid, cardId, clearings) {
   if (!Array.isArray(clearings) || clearings.length !== card.cost.length) err(`這張牌要啟動 ${card.cost.length} 個製作點`);
   const piece = FACTIONS[p.faction].craft, spent = [];
   for (const c of clearings) {
-    const have = g.board[c] ? piecesAt(g, c, pid).filter((x) => x.type === piece).length : 0; // 製作點可以是建築，也可以是標記（林地聯盟的同情標記）
+    const have = g.board[c] ? piecesAt(g, c, pid).filter((x) => x.type === piece).length : 0; // 製作點可以是建築，也可以是標記（森林聯盟的同情標記）
     const used = g.crafted.filter((x) => x.pid === pid && x.clearing === c).length + spent.filter((x) => x.clearing === c).length;
     if (used >= have) err(`空地 ${c} 沒有可啟動的製作點（每個製作點每回合只能用一次）`);
     spent.push({ pid, clearing: c, index: used });
@@ -382,7 +382,7 @@ function eyrieHome(g, p, c) { // 7.3.2：1 個棲木與 6 個戰士
   ask(g, p.id, 'setup-leader');
   return `${p.name} 在空地 ${c} 放下棲木與 ${EYRIE_START} 個戰士`;
 }
-function eyrieSetup(g, p) { // 在要塞對角的角落；沒有侯爵夫人（沒有要塞）就由玩家選角落
+function eyrieSetup(g, p) { // 在要塞對角的角落；沒有貓咪貴族（沒有要塞）就由玩家選角落
   const kc = keepClearing(g);
   if (kc == null) { ask(g, p.id, 'setup-corner'); return null; }
   return eyrieHome(g, p, OPPOSITE[kc]);
@@ -419,7 +419,7 @@ const PENDING = {
       log(g, `${p.name} 把要塞放在空地 ${a.clearing}，並在其他空地（除了對角 ${OPPOSITE[a.clearing]}）各駐 1 個戰士`);
     },
   },
-  'setup-buildings': { // 6.3.4，接著 7.3.2 林地王朝的棲木與戰士
+  'setup-buildings': { // 6.3.4，接著 7.3.2 飛鷹王朝的棲木與戰士
     view: (g) => ({ clearings: [keepClearing(g), ...MAP[keepClearing(g)].adj], types: Object.keys(MARQUISE.setup.buildings) }),
     auto(g) {
       const kc = keepClearing(g), spots = [kc, ...MAP[kc].adj], room = Object.fromEntries(spots.map((c) => [c, openSlots(c)]));
@@ -434,10 +434,10 @@ const PENDING = {
         if (used[clearing] > openSlots(clearing) - g.board[clearing].buildings.length) err(`空地 ${clearing} 沒有這麼多空格位`);
       }
       for (const { type, clearing } of pl) place(g, p.id, clearing, type);
-      say(g, `${p.name} 放好了起始建築`); // 接著由 setupDriver 叫下一派（林地王朝）設定，兩段 log 併成一行
+      say(g, `${p.name} 放好了起始建築`); // 接著由 setupDriver 叫下一派（飛鷹王朝）設定，兩段 log 併成一行
     },
   },
-  'setup-corner': { // 7.3.2：侯爵夫人不在局內時，棲木與戰士放在自己選的角落
+  'setup-corner': { // 7.3.2：貓咪貴族不在局內時，棲木與戰士放在自己選的角落
     view: () => ({ corners: CORNERS }),
     auto: () => ({ type: 'setup-corner', clearing: CORNERS[0] }),
     respond(g, pend, p, a) {
@@ -505,7 +505,7 @@ const PENDING = {
       if (!card) return;
       if (!kc) err('要塞已經被移除，野戰醫院失效');
       takeCard(p, card.id); toDiscard(g, card);
-      const n = place(g, p.id, kc, 'warrior', pend.n); // 6.2.2：侯爵夫人在被敵人統治的要塞空地也能放
+      const n = place(g, p.id, kc, 'warrior', pend.n); // 6.2.2：貓咪貴族在被敵人統治的要塞空地也能放
       log(g, `${p.name} 花一張牌讓 ${n} 個戰士回到要塞（空地 ${kc}）`);
     },
   },
@@ -529,7 +529,7 @@ const DRIVERS = [battleDriver, setupDriver];
 const START = []; // 開局設定全部完成後呼叫一次 (g) => {}
 
 // 3.1：到 30 分立刻獲勝；同時到的人，輪到回合的人贏
-function win(g, pid, msg) { g.status = 'over'; g.winners = [pid, ...g.players.filter((q) => q.coalition === pid).map((q) => q.id)]; g.pending = []; g.battle = null; log(g, msg); } // 9.2.8 漂泊者結盟的對象贏了，他也贏
+function win(g, pid, msg) { g.status = 'over'; g.winners = [pid, ...g.players.filter((q) => q.coalition === pid).map((q) => q.id)]; g.pending = []; g.battle = null; log(g, msg); } // 9.2.8 神秘遊俠結盟的對象贏了，他也贏
 function checkWin(g) {
   if (g.status !== 'play') return;
   const top = g.players.filter((p) => p.in && p.vp >= WIN_VP);
@@ -569,12 +569,12 @@ function create(players) {
     players: players.map(({ id, name }, i) => ({ id, name, faction: facs[i], vp: 0, hand: [], persistent: [], items: [], in: true, dominance: null, noScore: false })),
     board: Object.fromEntries(CLEARINGS.map((c) => [c, { warriors: {}, buildings: [], tokens: [] }])),
     deck: shuffle(buildDeck({ dominance: players.length >= 3 })), discard: [], availableDominance: [], itemSupply: { ...ITEM_SUPPLY }, // 5.1.3 發牌（2 人局移除支配卡）、5.1.4 廢墟（地圖資料已含）、5.1.5 道具供應
-    pending: [], battle: null, crafted: [], ruins: CLEARINGS.filter((c) => MAP[c].ruin), // 廢墟會被漂泊者移除，所以狀態在 g 不在 MAP
+    pending: [], battle: null, crafted: [], ruins: CLEARINGS.filter((c) => MAP[c].ruin), // 廢墟會被神秘遊俠移除，所以狀態在 g 不在 MAP
     setup: { q: setupSeats(facs).map((i) => players[i].id), said: [] },
   };
   for (const p of g.players) { draw(g, p.id, START_HAND); FACTIONS[p.faction].init?.(g, p); }
   log(g, `遊戲建立：${g.players.map((p) => `${p.name}（${FACTIONS[p.faction].name ?? p.faction}）`).join('、')}`);
-  settle(g); // setupDriver 從 setupOrder 最小的一派開始（5.1.7 設定順序：侯爵夫人 A、林地王朝 B…）
+  settle(g); // setupDriver 從 setupOrder 最小的一派開始（5.1.7 設定順序：貓咪貴族 A、飛鷹王朝 B…）
   return g;
 }
 const setupSeats = (facs) => facs.map((f, i) => i).sort((a, b) => (FACTIONS[facs[a]].setupOrder ?? 99) - (FACTIONS[facs[b]].setupOrder ?? 99)); // 座位 index，照 5.1.7 設定順序排；同序（不該有）保持座位順序
