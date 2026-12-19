@@ -392,6 +392,11 @@ const findAuth = (code, token) => {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    if (req.method === 'GET' && /^\/assets\/root\/(?:models\.js|forest\.js|board\.js|board\.css)$/.test(url.pathname)) {
+      const type = url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript';
+      res.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-cache' });
+      return res.end(fs.readFileSync(path.join(__dirname, url.pathname)));
+    }
     if (req.method === 'GET' && url.pathname === '/second-wind-data.js') {
       res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' });
       return res.end(fs.readFileSync(path.join(__dirname, 'second-wind-data.js')));
@@ -490,6 +495,6 @@ setInterval(() => {
 
 if (require.main === module) {
   const port = process.env.PORT || 3000;
-  server.listen(port, '0.0.0.0', () => console.log(`Phase 10 / 富士流 / 貓貓食堂 / 馬尼拉 / 瘋狂運動會 / 忍者之夜 →http://localhost:${port}`));
+  server.listen(port, '0.0.0.0', () => console.log(`Phase 10 / 富士流 / 貓貓食堂 / 馬尼拉 / 瘋狂運動會 / 忍者之夜 / Root →http://localhost:${port}`));
 }
 module.exports = Object.assign(server, { rooms }); // rooms 只給測試改狀態用

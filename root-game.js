@@ -198,6 +198,7 @@ const view0 = R.view;
 R.view = (g, pid) => {
   const v = view0(g, pid), me = byId(g, pid);
   v.ts = g.ts ? { phase: g.phase, ...structuredClone(g.ts) } : null;
+  v.spentCraft = g.crafted.filter(x => x.pid === pid).map(x => x.clearing); // 自己已啟動的製作點，重複編號表示同地多棟
   if (me?.peek) v.peek = structuredClone(me.peek);
   return v;
 };

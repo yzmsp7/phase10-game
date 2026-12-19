@@ -1183,14 +1183,8 @@ body.ninja-mode .modal{background:linear-gradient(180deg,#231d3a,#171326);border
 }
 @media(max-height:420px){.sw-stage{width:min(380px,86vw)}.sw-face{padding:12px}.sw-face img{width:29%}.sw-face p{font-size:14px}.sw-face strong{font-size:22px;margin:4px 0}.sw-trigger{bottom:calc(100% + 8px)}.sw-continue{top:calc(100% + 12px)}}
 .ma-opt-grid.sw-options button{flex:auto;min-width:44px;white-space:normal;overflow-wrap:anywhere;justify-content:center}
-/* root */
-body.root-mode{--bg:#0d2216;--panel:#17382a;--panel2:#214d39;--ink:#f4f1e6;--mute:#d3e6d9;--accent:#e3b04b;background:var(--bg)}
-.rt-map{display:block;width:100%;height:auto;margin:8px 0;background:#091810;border-radius:12px}.rt-map [data-a]{cursor:pointer}.rt-map text{fill:#f4f1e6}
-.rt-s{display:inline-block;min-width:1.6em;text-align:center;border-radius:4px;color:#111;font-weight:600;font-size:var(--s1);padding:0 4px}
-.rt-c{display:block;background:var(--panel2);color:var(--ink);border:2px solid transparent;border-radius:8px;text-align:left;font-weight:400;padding:8px 12px;font-size:var(--s1);line-height:1.5}
-button.rt-c{cursor:pointer}.rt-c.on{border-color:var(--accent)}.rt-c.front{border-color:#7be0a8}.rt-c.done{opacity:.4;text-decoration:line-through}
-.rt-hand{display:flex;flex-wrap:wrap;gap:8px}.rt-hand .rt-c{width:220px}.rt-dec{display:flex;flex-wrap:wrap;gap:8px}.rt-pend{border:2px solid var(--accent)}.rt-pend .row button{text-align:left}
 </style>
+<link rel="stylesheet" href="/assets/root/board.css">
 </head>
 <body>
 <div id="app"></div>
@@ -1201,6 +1195,9 @@ button.rt-c{cursor:pointer}.rt-c.on{border-color:var(--accent)}.rt-c.front{borde
 <div id="maFX" role="status"></div>
 <div id="mDiceStage" role="dialog" aria-label="擲骰結果動畫"></div>
 <div id="njRoundBan" role="status" aria-live="polite"></div>
+<script src="/assets/root/models.js"></script>
+<script src="/assets/root/forest.js"></script>
+<script src="/assets/root/board.js"></script>
 <script src="/second-wind-data.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
@@ -1240,7 +1237,7 @@ const GAME_META = {
   manila: { min: 3, max: 5, dur: '30–45 分', tag: '🤖 策略博弈', ai: true, soloBots: 3, bg: '/assets/manila/board_bg.jpg', thumb: '/assets/manila/good_jade.jpg', arts: ['/assets/manila/good_jade.jpg', '/assets/manila/good_silk.jpg', '/assets/manila/good_nutmeg.jpg'], c1: '#4d311a', c2: '#25160b', accent: '#e8b954', how: [['⚓', '競標當船老大'], ['⛵', '派遣手下投資'], ['📈', '黑市 $30 結算']] },
   magical: { min: 2, max: 6, dur: '20–30 分', tag: '🤖 爆笑連鎖', ai: true, soloBots: 3, thumb: '/assets/magical/rocket_scientist.jpg', arts: ['/assets/magical/kraken.jpg', '/assets/magical/hopfrog.jpg', '/assets/magical/icarus.jpg'], c1: '#352b66', c2: '#1a1533', accent: '#ffd23f', how: [['📋', '蛇行選秀組隊'], ['🎲', '擲骰觸發連鎖'], ['🏆', '4 場總分奪冠']] },
   ninja: { min: 4, max: 11, dur: '15–25 分', tag: '🎭 陣營推理', ai: false, bg: '/assets/ninja/banner_round.svg', thumb: '/assets/ninja/jonin.svg', arts: ['/assets/ninja/assassin.svg', '/assets/ninja/jonin.svg', '/assets/ninja/clan_lotus.svg'], c1: '#38295c', c2: '#19132b', accent: '#ff6b81', how: [['🪷', '蓮花對決仙鶴'], ['🗡️', '找同伴斬對手'], ['🏆', '先到 10 分獲勝']] },
-  root: { min: 2, max: 2, dur: '60–90 分', tag: '不對稱策略', ai: false, c1: '#1f4d2e', c2: '#0c2316', accent: '#e3b04b', how: [['🌲', '統治空地'], ['⚒️', '製作與戰鬥'], ['🏆', '先到 30 分']] },
+  root: { min: 2, max: 2, dur: '60–90 分', tag: '不對稱策略', ai: false, thumb: '/assets/root/marquise.png', arts: ['/assets/root/marquise.png', '/assets/root/eyrie.png'], c1: '#1f4d2e', c2: '#0c2316', accent: '#e3b04b', how: [['🌲', '統治空地'], ['⚒️', '製作與戰鬥'], ['🏆', '先到 30 分']] },
 };
 const TURN_PRESETS = [30, 60, 120, 300];
 const LB_FILTERS = [['all', '全部'], ['small', '2–3 人'], ['mid', '4–6 人'], ['party', '7+ 人派對'], ['ai', '🤖 支援電腦']];
@@ -1985,9 +1982,9 @@ function room() {
     <div style="margin-top:4px">${fold('rules', `完整玩法（${GM.name}）`, gameRulesHtml(s.kind))}</div>
   </div>`;
 
-  const rtFac = ro ? `<div class="panel"><h2>選擇派系</h2><div class="row">${[['marquise', '侯爵夫人貓'], ['eyrie', '林地王朝'], ['', '隨機']].map(([f, t]) => {
+  const rtFac = ro ? `<div class="panel"><h2>選擇派系</h2><div class="rt-factions">${[['marquise', '侯爵夫人貓'], ['eyrie', '林地王朝'], ['', '隨機']].map(([f, t]) => {
     const on = (myPlayer?.faction ?? '') === f, taken = !!f && s.players.some((x) => x.id !== s.me && x.faction === f);
-    return `<button class="${on ? '' : 'ghost'}" data-a="rtFaction" data-v="${f}" aria-pressed="${on}" ${taken ? 'disabled' : ''}>${t}${taken ? '（對方已選）' : ''}</button>`;
+    return `<button class="${on ? '' : 'ghost'}" data-a="rtFaction" data-v="${f}" aria-pressed="${on}" ${taken ? 'disabled' : ''}>${f ? `<img src="/assets/root/${f}.png" alt="">` : ''}<b>${t}</b><small>${taken ? '對方已選' : f === 'eyrie' ? '編排命令，擴張棲木' : f ? '生產木材，建造據點' : '開局分配'}</small></button>`;
   }).join('')}</div></div>` : '';
   const rng = s.min === s.max ? s.min : `${s.min}–${s.max}`;
   const progPct = Math.min(100, Math.round((n / s.min) * 100));
@@ -2741,9 +2738,8 @@ function ninjaOver(g, s) {
 // --- Root（Leder Games）：最陽春的畫面。地圖 + 面板按鈕，每個規則動作都做得出來；沒有動畫、沒有美術 ---
 // 資料來自 snap.game（root.js 的 view + root-game.js 的 ts）。rt = 多步選擇的暫存，game 狀態一變就作廢（見 root() 開頭的 key）
 const RT_FN = { marquise: '侯爵夫人貓', eyrie: '林地王朝' }, RT_FC = { marquise: '#e8892b', eyrie: '#4f8fe8' };
-const RT_SUIT = { fox: ['狐', '#d9772b'], bunny: ['兔', '#d8b72a'], mouse: ['鼠', '#8a919e'], bird: ['鳥', '#5aa6d8'], wild: ['任', '#b9a0d8'] };
+const RT_SUIT = { fox: ['狐', '#d9772b'], bunny: ['兔', '#d8b72a'], mouse: ['鼠', '#bdc6d3'], bird: ['鳥', '#5aa6d8'], wild: ['任', '#b9a0d8'] };
 const RT_PIECE = { sawmill: '鋸木廠', workshop: '工坊', recruiter: '招募所', roost: '棲木', wood: '木頭', keep: '要塞', warrior: '戰士' };
-const RT_BS = { sawmill: '鋸', workshop: '工', recruiter: '招', roost: '棲' };
 const RT_COLN = { recruit: '招募', move: '移動', battle: '戰鬥', build: '建造' }, RT_ORDER = ['recruit', 'move', 'battle', 'build'];
 const RT_ITEM = { tea: '茶', bag: '袋', boot: '靴', hammer: '錘', sword: '劍', crossbow: '弩', coins: '幣' };
 const RT_KIND = { item: '道具', persistent: '持續效果', ambush: '伏擊', oneshot: '一次性', vizier: '忠誠顧問' };
@@ -2756,12 +2752,10 @@ const RT_LEADER = { // [名稱, 顧問所在的兩欄, 效果]；跟 root-data.j
 };
 const RT_BCOST = [0, 1, 2, 3, 3, 4]; // 侯爵夫人建築軌道的木頭成本（root-data.js MARQUISE.costs）；蓋第 k 棟 = RT_BCOST[已蓋 k-1 棟]
 const RT_HELD = new Set(['ambush', 'foil', 'field-hospital']); // 伺服器會延遲處理這幾題的答覆，送出後只顯示「已送出」
-// 地圖：[編號, 花色, 格位, 相鄰]，跟 root-data.js 的 RAW / RUINS / RIVER 同一份；RT_POS = 畫面座標（viewBox 800x560）
+// 地圖：[編號, 花色, 格位, 相鄰]，跟 root-data.js 的 RAW / RUINS / RIVER 同一份
 const RT_RAW = [[1, 'fox', 1, [5, 9, 10]], [2, 'mouse', 2, [5, 6, 10]], [3, 'bunny', 1, [6, 7, 11]], [4, 'bunny', 1, [8, 9, 12]], [5, 'bunny', 2, [1, 2]], [6, 'fox', 2, [2, 3, 11]],
   [7, 'mouse', 2, [3, 8, 12]], [8, 'fox', 2, [4, 7]], [9, 'mouse', 2, [1, 4, 12]], [10, 'bunny', 2, [1, 2, 12]], [11, 'mouse', 3, [3, 6, 12]], [12, 'fox', 2, [4, 7, 9, 10, 11]]];
 const RT_RUIN = [6, 10, 11, 12], RT_RIVER = [5, 10, 11, 7, 4];
-const RT_POS = { 1: [90, 80], 2: [710, 80], 3: [710, 490], 4: [90, 490], 5: [300, 50], 6: [640, 250], 7: [450, 500], 8: [260, 500], 9: [130, 280], 10: [400, 180], 11: [560, 385], 12: [400, 300] };
-
 const RT_RULES = [
   '勝利：先到 30 分的人立刻獲勝（同時到的話，輪到回合的人贏）。2 人，侯爵夫人貓對林地王朝。',
   '每個回合依序是鳥鳴、白天、傍晚，之後換對手。手牌上限 5 張，傍晚超過要棄牌。',
@@ -2774,10 +2768,10 @@ const RT_RULES = [
 ];
 const rootRules = () => `<ul style="margin:8px 0;padding-left:20px">${RT_RULES.map((t) => `<li style="margin-top:8px">${t}</li>`).join('')}</ul>`;
 
-function rtFresh() { return { key: null, mode: null, card: null, cl: [], n: 1, bt: null, wood: {}, dc: null, pk: [], hp: [], cols: {}, pl: {}, sent: false }; }
+function rtFresh() { return { key: null, mode: null, card: null, cl: [], n: 1, bt: null, wood: {}, dc: null, focus: null, placing: null, pk: [], hp: [], cols: {}, pl: {}, sent: false }; }
 const rtJ = (a) => esc(JSON.stringify(a));
 const rtChips = (arr) => arr.map((x) => `<span class="rt-s" style="background:${RT_SUIT[x][1]}">${RT_SUIT[x][0]}</span>`).join('') || '—';
-const rtCardInner = (c) => `<b>${esc(c.name)}</b> ${rtChips([c.suit])} <small>${RT_KIND[c.kind] || c.kind}</small><br>費用 ${rtChips(c.cost)}<br><small>${c.kind === 'item' ? `製作得 ${c.vp} 分（道具 ${RT_ITEM[c.item]}）` : esc(c.text || '')}</small>`;
+const rtCardInner = c => rtCardDescription(c);
 function rtRuler(g, c) { // 同 root.js ruler
   const cell = g.board[c], n = (p) => (cell.warriors[p.id] || 0) + cell.buildings.filter((b) => b.pid === p.id).length;
   const top = Math.max(...g.players.map(n));
@@ -2793,35 +2787,6 @@ const rtFront = (g, p) => { // 同 root-eyrie.js front：由左到右第一個�
   return null;
 };
 
-function rtMap(g, hl) {
-  const col = (pid) => RT_FC[g.players.find((p) => p.id === pid)?.faction] || '#999';
-  const lines = RT_RAW.flatMap(([a, , , adj]) => adj.filter((b) => b > a).map((b) => `<line x1="${RT_POS[a][0]}" y1="${RT_POS[a][1]}" x2="${RT_POS[b][0]}" y2="${RT_POS[b][1]}" stroke="#6f9b82" stroke-width="3"/>`)).join('');
-  const nodes = RT_RAW.map(([c, suit, slots]) => {
-    const [cx, cy] = RT_POS[c], x = cx - 64, y = cy - 48, cell = g.board[c], ruin = RT_RUIN.includes(c), rl = rtRuler(g, c);
-    const stroke = rt.cl.includes(c) || rt.wood[c] > 0 ? '#ffe27a' : hl.has(c) ? '#7be0a8' : '#3d6b55';
-    const sl = Array.from({ length: slots }, (_, i) => {
-      const bx = x + 12 + i * 24, b = cell.buildings[i - (ruin ? 1 : 0)];
-      if (ruin && i === 0) return `<rect x="${bx}" y="${y + 24}" width="20" height="20" rx="3" fill="#2b2b2b" stroke="#777"/><text x="${bx + 10}" y="${y + 39}" text-anchor="middle" font-size="12">R</text>`;
-      if (b) return `<rect x="${bx}" y="${y + 24}" width="20" height="20" rx="3" fill="${col(b.pid)}"/><text x="${bx + 10}" y="${y + 39}" text-anchor="middle" font-size="13" style="fill:#111;font-weight:700">${RT_BS[b.type]}</text>`;
-      return `<rect x="${bx}" y="${y + 24}" width="20" height="20" rx="3" fill="none" stroke="#7fa690" stroke-dasharray="3 2"/>`;
-    }).join('');
-    const ws = g.players.map((p, i) => {
-      const k = cell.warriors[p.id] || 0, wx = x + 22 + i * 44;
-      return k ? `<circle cx="${wx}" cy="${y + 62}" r="11" fill="${col(p.id)}"/><text x="${wx}" y="${y + 67}" text-anchor="middle" font-size="14" style="fill:#111;font-weight:700">${k}</text>` : '';
-    }).join('');
-    const tk = {};
-    for (const t of cell.tokens) { const kk = `${t.pid}:${t.type}`; tk[kk] = (tk[kk] || 0) + 1; }
-    const tks = Object.entries(tk).map(([kk, n], i) => { const [pid, type] = kk.split(':'); return `<tspan fill="${col(pid)}" dx="${i ? 8 : 0}">${type === 'wood' ? '木' : type === 'keep' ? '堡' : type}${n > 1 ? '×' + n : ''}</tspan>`; }).join('');
-    return `<g data-a="rtC" data-v="${c}" role="button" aria-label="空地 ${c}">
-      <rect x="${x}" y="${y}" width="128" height="96" rx="10" fill="#12281d" stroke="${stroke}" stroke-width="${rt.cl.includes(c) || rt.wood[c] > 0 || hl.has(c) ? 4 : 2}"/>
-      <rect x="${x}" y="${y}" width="9" height="96" rx="4" fill="${RT_SUIT[suit][1]}"/>
-      <text x="${x + 16}" y="${y + 17}" font-size="15" style="font-weight:700">${c} ${RT_SUIT[suit][0]}${RT_RIVER.includes(c) ? ' <tspan style="font-weight:400;font-size:11px">河</tspan>' : ''}</text>
-      ${rl ? `<text x="${x + 118}" y="${y + 18}" text-anchor="end" font-size="16" fill="${col(rl)}" style="fill:${col(rl)}">♛</text>` : ''}
-      ${sl}${ws}<text x="${x + 14}" y="${y + 90}" font-size="13">${tks}</text></g>`;
-  }).join('');
-  return `<svg class="rt-map" viewBox="0 0 800 560" role="img" aria-label="地圖：12 個空地">${lines}${nodes}</svg>`;
-}
-
 // 面板按鈕要湊出什麼才能送出（card = 要先點手牌；cl = 要點幾個空地；n = 要戰士數；wood = 付木頭）
 function rtNeed(g, m) {
   const card = g.hand.find((c) => c.id === rt.card);
@@ -2830,12 +2795,12 @@ function rtNeed(g, m) {
     craft: { card: true, cl: card ? card.cost.length : 0, hint: '先點一張手牌，再點製作點所在的空地（同一空地有幾個製作點，就可以點幾次）' },
     march: { cl: 2, n: true, hint: '點出發空地，再點目的空地，調整戰士數' },
     battle: { cl: 1, hint: '點要發動戰鬥的空地' },
-    build: { cl: 1, wood: true, hint: '先點要建造的空地；接著每點一次空地就從那裡付 1 個木頭（點到超過該空地的木頭數就歸零）' },
+    build: { cl: 1, wood: true, hint: '先選建造地點，再點綠框空地支付木頭。每點一次付 1 木。' },
     overwork: { card: true, cl: 1, hint: '先點一張和空地同花色的手牌（鳥牌通用），再點有你鋸木廠的空地' },
     'spend-bird': { card: true, cl: 0, hint: '先點一張鳥牌' },
     'tax-collector': { cl: 1, hint: '點要移除你 1 個戰士的空地' },
     decree: { cl: col === 'move' ? 2 : 1, n: col === 'move', hint: col === 'move' ? '點出發空地，再點目的空地，調整戰士數' : '點要執行的空地' },
-    cobbler: { cl: 2, n: true, hint: '點出發空地，再點目的空地，調整戰士數（綠框 = 可選）' },
+    cobbler: { cl: 2, n: true, hint: '點出發空地，再點目的空地，調整戰士數' },
   })[m] ?? { cl: 0 };
 }
 const rtMaxN = (g) => {
@@ -2847,6 +2812,8 @@ function rtAction(g) { // 目前暫存湊得出的動作；湊不齊回傳 null�
   const p = g.pending?.who === snap.me ? g.pending : null;
   if (p) {
     switch (p.kind) {
+      case 'setup-keep': case 'new-roost': case 'command-warren':
+        return rt.cl.length ? { type: p.kind, clearing: rt.cl[0] } : null;
       case 'setup-buildings': return p.types.every((t) => rt.pl[t]) ? { type: p.kind, placements: p.types.map((t) => ({ type: t, clearing: rt.pl[t] })) } : null;
       case 'battle-effects': return { type: p.kind, use: rt.pk.map((i) => p.options[i]) };
       case 'hits': return rt.pk.length === p.n ? { type: p.kind, pieces: rt.pk.map((i) => p.options[i]) } : null;
@@ -2868,7 +2835,7 @@ function rtAction(g) { // 目前暫存湊得出的動作；湊不齊回傳 null�
     case 'craft': return { type: m, card: rt.card, clearings: rt.cl };
     case 'march': return { type: m, from: rt.cl[0], to: rt.cl[1], n: rt.n };
     case 'battle': case 'tax-collector': return { type: m, clearing: rt.cl[0] };
-    case 'build': return rt.bt && Object.values(rt.wood).reduce((a, b) => a + b, 0) === RT_BCOST[6 - g.supply[snap.me][rt.bt]] ? { type: m, building: rt.bt, clearing: rt.cl[0], wood: Object.fromEntries(Object.entries(rt.wood).filter(([, k]) => k > 0)) } : null;
+    case 'build': return rt.bt && rtPaid() === rtBuildCost(g) ? { type: m, building: rt.bt, clearing: rt.cl[0], wood: Object.fromEntries(Object.entries(rt.wood).filter(([, k]) => k > 0)) } : null;
     case 'overwork': return { type: m, card: rt.card, clearing: rt.cl[0] };
     case 'spend-bird': return { type: m, card: rt.card };
     case 'decree': {
@@ -2881,18 +2848,20 @@ function rtAction(g) { // 目前暫存湊得出的動作；湊不齊回傳 null�
 // 選擇狀態 + 數量 + 送出／清除／取消
 function rtSelUI(g, m) {
   const need = rtNeed(g, m), card = g.hand.find((c) => c.id === rt.card);
-  const wsum = Object.values(rt.wood).reduce((a, b) => a + b, 0);
+  const wsum = rtPaid();
   const mine = g.players.find((p) => p.id === snap.me);
-  const cost = m === 'build' && rt.bt ? RT_BCOST[6 - g.supply[snap.me][rt.bt]] : null;
-  return `<p class="mute" style="margin:4px 0">${need.hint}</p>
-    <div class="row" style="gap:12px">
+  const cost = m === 'build' && rt.bt ? rtBuildCost(g) : null;
+  const ready = rtAction(g), blocked = !ready && need.cl && (!need.card || card) && !rtTargets(g).size;
+  const hint = ready ? '確認後送出行動' : blocked ? '目前沒有符合條件的空地，請更換選擇' : need.n ? rt.cl.length ? '選目的地，點起點可重選' : '點綠框內的戰士選擇起點' : need.hint;
+  return `<div class="rt-selection"><b>${({march:'行軍', battle:'戰鬥',build:'建造'+RT_PIECE[rt.bt],craft:'製作',overwork:'加班','spend-bird':'花鳥牌','tax-collector':'徵稅',decree:RT_COLN[rtDecCol(g)],cobbler:'移動'})[m]}</b><p class="mute" style="margin:4px 0">${hint}</p>
+    <div class="row" style="gap:4px">
       ${need.card ? `<span>牌：<b>${card ? esc(card.name) : '（未選）'}</b></span>` : ''}
       ${m === 'decree' ? `<span>命令：<b>${rt.dc != null ? esc(RT_ORDER.flatMap((c) => mine.decree[c]).find((c) => c.id === rt.dc)?.name ?? '') : '（點命令表上的牌）'}</b></span>` : ''}
       ${need.cl ? `<span>空地：<b>${rt.cl.join(' → ') || '（未選）'}</b>（${rt.cl.length}/${need.cl}）</span>` : ''}
       ${need.n ? `<span>戰士數：<button class="ghost rm-smbtn" data-a="rtN" data-v="-1">−</button> <b>${rt.n}</b> <button class="ghost rm-smbtn" data-a="rtN" data-v="1">＋</button> <button class="ghost rm-smbtn" data-a="rtN" data-v="all">全部</button></span>` : ''}
       ${need.wood ? `<span>木頭：<b>${Object.entries(rt.wood).filter(([, k]) => k > 0).map(([c, k]) => `空地${c}×${k}`).join('、') || '無'}</b>（合計 ${wsum}${cost != null ? `／需要 ${cost}` : ''}）</span>` : ''}
     </div>
-    <div class="row" style="margin-top:8px"><button data-a="rtGo" ${rtAction(g) ? '' : 'disabled'}>確認</button><button class="ghost" data-a="rtClear">清除選擇</button>${m === 'cobbler' ? '' : '<button class="ghost" data-a="rtMode" data-v="">取消</button>'}</div>`;
+    <div class="row" style="margin-top:8px"><button data-a="rtGo" ${rtAction(g) ? '' : 'disabled'}>確認</button><button class="ghost" data-a="rtClear">清除選擇</button>${m === 'cobbler' ? '' : '<button class="ghost" data-a="rtMode" data-v="">取消</button>'}</div></div>`;
 }
 
 function rtPend(g, p) { // 輪到我回答的待決定
@@ -2903,20 +2872,25 @@ function rtPend(g, p) { // 輪到我回答的待決定
   const k = p.kind, cl = g.battle?.clearing;
   if (rt.sent && RT_HELD.has(k)) return wrap('已送出，等待中…', '<p class="mute" style="margin:0">你的答覆已送出，伺服器稍後處理。</p>');
   switch (k) {
-    case 'setup-keep': return wrap('開局：把要塞放在哪個角落？', `<p class="mute" style="margin:0 0 8px">要塞所在的空地之外，除了它的對角，每個空地各駐 1 個戰士。</p><div class="row">${p.corners.map((c) => btn(`角落 ${c}`, { type: k, clearing: c })).join('')}</div>`);
-    case 'setup-buildings': return wrap('開局：放起始建築（要塞所在或相鄰的空地）', `${p.types.map((t) => `<div class="row" style="margin-bottom:8px"><b style="min-width:4em">${RT_PIECE[t]}</b>${p.clearings.map((c) => `<button class="${rt.pl[t] === c ? '' : 'ghost'}" data-a="rtPl" data-v="${t}:${c}" aria-pressed="${rt.pl[t] === c}">${c}</button>`).join('')}</div>`).join('')}<button data-a="rtGo" ${rtAction(g) ? '' : 'disabled'}>確認放置</button>`);
+    case 'setup-keep': case 'command-warren': case 'new-roost': {
+      const question = k==='setup-keep' ? '選擇要塞位置' : k==='new-roost' ? '放置棲木與 3 名戰士' : '免費發動戰鬥';
+      const choices = p.corners || p.options || p.clearings;
+      return wrap(question, `<p class="mute">${k==='setup-keep'?'點一個角落。對手會從對角出發。':'點綠框空地或下方編號。'}</p>
+        <div class="row">${choices.map(c=>`<button class="${rt.cl[0]===c?'':'ghost'}" data-a="rtC" data-v="${c}">${c}</button>`).join('')}</div>
+        <div class="row" style="margin-top:8px"><button data-a="rtGo" ${rtAction(g)?'':'disabled'}>確認${rt.cl[0]?' · 空地 '+rt.cl[0]:''}</button>${k==='command-warren'?btn('不發動',{type:k,clearing:null},'ghost'):''}</div>`);
+    }
+    case 'setup-buildings': return wrap('部署起始建築', `<p class="mute">${rtSetupType(p)?'點綠框空地放置'+RT_PIECE[rtSetupType(p)]:'點建築可重新安排位置'}</p><div class="rt-buildings">${p.types.map(t=>`<button class="${rtSetupType(p)===t?'':'ghost'}" data-a="rtPlType" data-v="${t}"><img alt="" src="/assets/root/${t}.png">${RT_PIECE[t]}<small>${rt.pl[t]?'空地 '+rt.pl[t]:'待放置'}</small></button>`).join('')}</div>
+      <button data-a="rtGo" ${rtAction(g)?'':'disabled'}>確認放置</button>`);
     case 'setup-leader': return wrap('開局：選擇領袖', `<div class="row">${p.leaders.map((l) => btn(`${RT_LEADER[l][0]}（顧問在${RT_LEADER[l][1].map((c) => RT_COLN[c]).join('、')}欄）<br><small>${RT_LEADER[l][2]}</small>`, { type: k, leader: l })).join('')}</div>`);
     case 'ambush': return wrap(`空地 ${cl} 開打了：要打出伏擊牌嗎？`, `<div class="row">${p.cards.map((id) => cardOf(id)).filter(Boolean).map((c) => `<button class="rt-c" data-a="rtDo" data-v="${rtJ({ type: k, card: c.id })}">打出：${rtCardInner(c)}</button>`).join('')}${btn('不打出', { type: k, card: null }, 'ghost')}</div>`);
     case 'foil': return wrap('對手打出了伏擊：要用相同花色的伏擊反制嗎？', `<div class="row">${p.cards.map((id) => cardOf(id)).filter(Boolean).map((c) => `<button class="rt-c" data-a="rtDo" data-v="${rtJ({ type: k, card: c.id })}">反制：${rtCardInner(c)}</button>`).join('')}${btn('不反制', { type: k, card: null }, 'ghost')}</div>`);
     case 'battle-effects': return wrap('戰鬥效果：要使用哪些？（可多選，也可不用）', `<div class="row">${p.options.map((o, i) => tog(i, esc(o), rt.pk.includes(i))).join('')}</div><div class="row" style="margin-top:8px"><button data-a="rtGo">使用所選（${rt.pk.length}）</button>${btn('都不使用', { type: k, use: [] }, 'ghost')}</div>`);
     case 'hits': return wrap(`戰鬥：選擇你要失去的 ${p.n} 個建築或標記`, `<div class="row">${p.options.map((o, i) => tog(i, RT_PIECE[o] || o, rt.pk.includes(i))).join('')}</div><button data-a="rtGo" style="margin-top:8px" ${rt.pk.length === p.n ? '' : 'disabled'}>確認（${rt.pk.length}/${p.n}）</button>`);
     case 'field-hospital': return wrap(`空地 ${p.clearing} 有 ${p.n} 個戰士被移除：要花一張同花色的牌讓戰士回到要塞嗎？`, `<div class="row">${p.cards.map((id) => cardOf(id)).filter(Boolean).map((c) => `<button class="rt-c" data-a="rtDo" data-v="${rtJ({ type: k, card: c.id })}">花掉：${rtCardInner(c)}</button>`).join('')}${btn('不花', { type: k, card: null }, 'ghost')}</div>`);
-    case 'discard': return wrap(`手牌超過上限：請點下方手牌，棄掉 ${p.n} 張（已選 ${rt.hp.length}）`, `<button data-a="rtGo" ${rt.hp.length === p.n ? '' : 'disabled'}>確認棄牌</button>`);
+    case 'discard': return wrap(`手牌超過上限：請點手牌，棄掉 ${p.n} 張（已選 ${rt.hp.length}）`, `<button data-a="rtGo" ${rt.hp.length === p.n ? '' : 'disabled'}>確認棄牌</button>`);
     case 'burrow-bank': return wrap('Better Burrow Bank：你抽 1 張，對手也抽 1 張，要用嗎？', `<div class="row">${btn('使用', { type: k, use: true })}${btn('不用', { type: k, use: false }, 'ghost')}</div>`);
-    case 'command-warren': return wrap('Command Warren：要免費發動一場戰鬥嗎？', `<div class="row">${p.clearings.map((c) => btn(`空地 ${c}`, { type: k, clearing: c })).join('')}${btn('不發動', { type: k, clearing: null }, 'ghost')}</div>`);
     case 'cobbler': return wrap('Cobbler：要免費移動一次嗎？', `${rtSelUI(g, 'cobbler')}<div class="row" style="margin-top:8px">${btn('不移動', { type: k, from: null }, 'ghost')}</div>`);
     case 'place-wood': return wrap(`鋸木廠比木頭多：選 ${p.n} 間要放木頭的鋸木廠`, `<div class="row">${p.clearings.map((c, i) => tog(i, `空地 ${c}`, rt.pk.includes(i))).join('')}</div><button data-a="rtGo" style="margin-top:8px" ${rt.pk.length === p.n ? '' : 'disabled'}>確認（${rt.pk.length}/${p.n}）</button>`);
-    case 'new-roost': return wrap('新棲木：戰士最少的空地有好幾個，選一個放棲木與 3 個戰士', `<div class="row">${p.options.map((c) => btn(`空地 ${c}`, { type: k, clearing: c })).join('')}</div>`);
     case 'new-leader': return wrap('動亂：選擇新領袖', `<div class="row">${p.options.map((l) => btn(`${RT_LEADER[l][0]}（顧問在${RT_LEADER[l][1].map((c) => RT_COLN[c]).join('、')}欄）<br><small>${RT_LEADER[l][2]}</small>`, { type: k, leader: l })).join('')}</div>`);
   }
   return wrap(`未支援的待決定：${esc(k)}`, `<pre style="white-space:pre-wrap;margin:0;font-size:var(--s1)">${esc(JSON.stringify(p, null, 1))}</pre>`);
@@ -2927,7 +2901,7 @@ function rtDecree(g, p) { // 命令表（全公開）；輪到我而且能執行
   const can = p.id === me && g.status === 'play' && g.active === me && !g.pending && g.phase === 'daylight' && ['decree-craft', 'decree'].includes(g.ts?.step);
   const L = RT_LEADER[p.leader];
   return `<div class="panel"><h2>${esc(p.name)} 的命令表 · 領袖 ${L ? `<b>${L[0]}</b>（${L[2]}）` : '（選擇中）'}${p.deposed.length ? ` · 已廢黜 ${p.deposed.map((l) => RT_LEADER[l][0]).join('、')}` : ''}</h2>
-    <div class="rt-dec">${RT_ORDER.map((col) => `<div style="flex:1;min-width:150px"><div class="mute" style="font-size:var(--s1)">${RT_COLN[col]}${front === col && g.phase === 'daylight' && g.active === p.id ? ' ◀ 目前' : ''}</div>
+    <div class="rt-dec">${RT_ORDER.map((col) => `<div style="min-width:0"><div class="mute" style="font-size:var(--s1)">${RT_COLN[col]}${front === col && g.phase === 'daylight' && g.active === p.id ? ' ◀ 目前' : ''}</div>
       ${p.decree[col].map((c) => {
         const ok = can && front === col && !done.includes(c.id), cls = `rt-c ${done.includes(c.id) ? 'done' : ''} ${ok ? 'front' : ''} ${rt.dc === c.id ? 'on' : ''}`, inner = `${rtChips([c.suit])} ${esc(c.name)}${done.includes(c.id) ? '（已執行）' : ''}`;
         return ok ? `<button class="${cls}" data-a="rtDec" data-v="${c.id}" style="margin-top:4px;width:100%">${inner}</button>` : `<div class="${cls}" style="margin-top:4px">${inner}</div>`;
@@ -2938,15 +2912,14 @@ function rtTray(g, mine) {
   const me = snap.me, ts = g.ts, over = g.status !== 'play', host = me === snap.host;
   const nm = (id) => esc(g.players.find((p) => p.id === id)?.name ?? '?');
   if (over) {
-    return `<div class="tray"><b>🏆 ${(g.winners || []).map(nm).join('、') || '—'} 獲勝</b>
+    const champion = g.players.find(p=>g.winners?.includes(p.id));
+    return `<div class="tray rt-victory">${champion ? `<img src="/assets/root/${champion.faction}.png" alt="">`:''}<b>🏆 ${(g.winners || []).map(nm).join('、') || '—'} 獲勝</b>
       <div class="row act" style="margin-top:8px">${host ? '<button data-a="back">回到房間再來一局</button>' : `<span class="mute">等 ${nm(snap.host)} 開新局…</span>`}<button class="ghost" data-a="leave">離開房間</button></div></div>`;
   }
-  const cdb = '<b class="cd" aria-live="off"></b>';
-  if (!ts) return `<div class="tray"><b>開局設定中…</b></div>`;
-  if (g.pending) return `<div class="tray"><div class="row" style="justify-content:space-between"><b>${g.pending.who === me ? '請先回應上方的待決定' : `等待 ${nm(g.pending.who)} 回應…`}</b>${cdb}</div></div>`;
-  if (g.active !== me) return `<div class="tray"><div class="row" style="justify-content:space-between"><b>等待 ${nm(g.active)} 行動…（${RT_PHASE[g.phase]}）</b>${cdb}</div></div>`;
+  if (g.pending?.who === me) return rtPend(g,g.pending);
+  if (g.pending || !ts || g.active !== me) return `<div class="tray"><b>等待 ${nm(g.pending?.who || g.active)} ${g.pending ? '回應' : '行動'}</b><p class="mute">點選地圖可查看戰士、建築與道路。</p></div>`;
   const f = mine.faction, st = ts.step, ph = g.phase, has = (n) => mine.persistent.some((c) => c.name === n);
-  const md = (label, mode, dis = false) => `<button class="${rt.mode === mode.split(':')[0] && (!mode.includes(':') || rt.bt === mode.split(':')[1]) ? '' : 'ghost'}" data-a="rtMode" data-v="${mode}" ${dis ? 'disabled' : ''}>${label}</button>`;
+  const md = (label, mode, dis = false) => `<button class="ghost" data-a="rtMode" data-v="${mode}" ${dis ? 'disabled' : ''}>${label}</button>`;
   const im = (label, type, dis = false) => `<button class="ghost" data-a="rtAct" data-v="${type}" ${dis ? 'disabled' : ''}>${label}</button>`;
   const common = [
     ph === 'birdsong' && has('Stand and Deliver!') ? im('Stand and Deliver!', 'stand-and-deliver', !!ts.once.standAndDeliver) : '',
@@ -2959,12 +2932,12 @@ function rtTray(g, mine) {
     const left = ts.actionsLeft, canMarch = left >= 1 || ts.marchLeft > 0;
     head = `白天 · 剩 <b>${left}</b> 個行動${ts.marchLeft > 0 ? ' · 行軍可再免費移動 1 次' : ''}${ts.step === 'craft' ? ' · 還能製作' : ''}`;
     btns = `${md('製作', 'craft', st !== 'craft')}${md('行軍', 'march', !canMarch)}${md('戰鬥', 'battle', left < 1)}${im('招募', 'recruit', left < 1 || ts.recruited)}
-      ${['sawmill', 'workshop', 'recruiter'].map((t) => { const sup = g.supply[me][t]; return md(`建${RT_PIECE[t]}${sup ? `（${RT_BCOST[6 - sup]} 木）` : '（已蓋完）'}`, `build:${t}`, left < 1 || !sup); }).join('')}
+      <div class="rt-options">${['sawmill', 'workshop', 'recruiter'].map((t) => { const sup = g.supply[me][t]; return md(`<img alt="" src="/assets/root/${t}.png">${RT_PIECE[t]}<small>${sup ? `${RT_BCOST[6 - sup]} 木` : '已蓋完'}</small>`, `build:${t}`, left < 1 || !sup); }).join('')}</div>
       ${md('加班', 'overwork', left < 1)}${md('花鳥牌 +1 行動', 'spend-bird')}${common}${im('結束白天', 'end-phase')}`;
   } else if (f === 'eyrie' && ph === 'birdsong' && st === 'decree-add') {
     head = '鳥鳴 · 把 1 到 2 張手牌加進命令表（最多 1 張鳥牌）';
     const picked = rt.hp.map((id) => g.hand.find((c) => c.id === id)).filter(Boolean);
-    btns = `<div style="flex:1 1 100%"><p class="mute" style="margin:0 0 6px">點下方手牌選 1 到 2 張，再為每張選一欄。</p>${picked.map((c) => `<div class="row" style="margin-bottom:6px"><b>${esc(c.name)}</b> ${rtChips([c.suit])} →${RT_ORDER.map((col) => `<button class="${rt.cols[c.id] === col ? '' : 'ghost'}" data-a="rtCol" data-v="${c.id}:${col}">${RT_COLN[col]}</button>`).join('')}</div>`).join('')}
+    btns = `<div style="flex:1 1 100%"><p class="mute" style="margin:0 0 6px">選好手牌後，為每張指定一欄。</p>${picked.map((c) => `<div class="row" style="margin-bottom:6px"><b>${esc(c.name)}</b> ${rtChips([c.suit])} →${RT_ORDER.map((col) => `<button class="${rt.cols[c.id] === col ? '' : 'ghost'}" data-a="rtCol" data-v="${c.id}:${col}">${RT_COLN[col]}</button>`).join('')}</div>`).join('')}
       <button data-a="rtGo" ${rtAction(g) ? '' : 'disabled'}>確認加入命令表</button></div>${common}`;
   } else if (f === 'eyrie' && ph === 'daylight') {
     head = st === 'decree-craft' ? '白天 · 可以先製作，再執行命令表' : st === 'decree' ? '白天 · 依命令表由左到右執行' : '動亂中…';
@@ -2973,47 +2946,54 @@ function rtTray(g, mine) {
     head = `${RT_PHASE[ph]}${st === 'free' ? ' · 可使用選用效果，或結束階段' : ''}`;
     btns = `${common}${ph === 'birdsong' || ph === 'daylight' ? im(ph === 'birdsong' ? '結束鳥鳴' : '結束白天', 'end-phase', !['free', 'play', 'craft', 'actions'].includes(st)) : ''}`;
   }
-  const inMode = rt.mode ? rtSelUI(g, rt.mode) : '';
-  return `<div class="tray" style="max-height:55dvh;overflow:auto"><div class="row" style="justify-content:space-between"><b>輪到你 · ${head}</b>${cdb}</div>
-    <div class="row" style="margin-top:6px">${btns}</div>${inMode}</div>`;
+  if (rt.mode) {
+    const fight = rt.mode==='march' && ts.actionsLeft > 0 && rt.cl.length===1 && rtTargets(g,'battle').has(rt.cl[0]);
+    return `<div class="tray">${rtSelUI(g,rt.mode)}${fight?'<button class="ghost" data-a="rtAttackHere">改在此地戰鬥</button>':''}</div>`;
+  }
+  return `<div class="tray"><div class="row" style="justify-content:space-between"><b>輪到你 · ${head}</b></div>
+    <div class="row" style="margin-top:6px">${btns}</div></div>`;
 }
 
 function root() {
   const s = snap, g = s.game, me = s.me, over = g.status !== 'play', ts = g.ts;
-  const mine = g.players.find((p) => p.id === me), foe = g.players.find((p) => p.id !== me);
-  const key = JSON.stringify([g.phase, g.active, g.board, g.hand.map((c) => c.id), g.pending, ts, g.battle, g.log.at(-1), g.discard.length, g.deck, g.players.map((p) => [p.vp, p.handCount])]);
+  const mine = g.players.find((p) => p.id === me);
+  const key = JSON.stringify([s.code,me,g.status,g.phase, g.active, g.board, g.hand.map((c) => c.id), g.pending, ts, g.battle, g.log.at(-1), g.discard.length, g.deck, g.players.map((p) => [p.vp, p.handCount])]);
   if (rt.key !== key) rt = { ...rtFresh(), key, mode: rt.mode === 'march' && ts?.marchLeft > 0 ? 'march' : null }; // 狀態有進展：舊的多步選擇作廢（行軍第二步免費，留著行軍模式）
   const myPend = g.pending?.who === me ? g.pending : null;
   const nm = (id) => esc(g.players.find((p) => p.id === id)?.name ?? '?');
-  const hl = new Set(); // 地圖上綠框 = 這一步可選的空地
-  if (myPend?.kind === 'new-roost') myPend.options.forEach((c) => hl.add(c));
-  if (myPend?.kind === 'command-warren') myPend.clearings.forEach((c) => hl.add(c));
-  if (myPend?.kind === 'cobbler') (rt.cl.length ? myPend.moves.filter((m) => m.from === rt.cl[0]).map((m) => m.to) : myPend.moves.map((m) => m.from)).forEach((c) => hl.add(c));
-  if (myPend?.kind === 'place-wood') myPend.clearings.forEach((c) => hl.add(c));
-
-  const score = g.players.map((p) => {
-    const items = p.items.map((i) => RT_ITEM[i]).join('') || '—', pers = p.persistent.map((c) => esc(c.name)).join('、') || '—';
-    return `<div class="player ${g.active === p.id && !over ? 'turn' : ''}" style="border-left:6px solid ${RT_FC[p.faction]}">
-      <span class="nm"><b>${esc(p.name)}</b>${p.id === me ? '（你）' : ''} <small>${RT_FN[p.faction]}</small></span>
-      <div class="ft"><span class="cnt">${p.vp}<small>/30 分</small></span><small>手牌 ${p.handCount} · 戰士供應 ${g.supply[p.id].warrior}${p.faction === 'marquise' ? ` · 木頭供應 ${g.supply[p.id].wood}` : ` · 棲木供應 ${g.supply[p.id].roost}`}</small></div>
-      <small>已製作道具：${items}<br>持續效果：${pers}</small></div>`;
+  const score = g.players.map(p => {
+    const cat=p.faction==='marquise', stock=g.supply[p.id];
+    return `<div class="rt-score ${g.active===p.id&&!over?'active':''}" style="--f:${RT_FC[p.faction]}">
+      <button class="rt-portrait" data-a="rtInspect" data-v="${p.faction}" aria-label="查看${RT_FN[p.faction]} 3D 模型"><img src="/assets/root/${p.faction}.png" alt=""></button><div><b>${esc(p.name)}${p.id===me?' · 你':''}</b><small>${RT_FN[p.faction]} · 牌 ${p.handCount}</small>
+      <small>備兵 ${stock.warrior} · ${cat?'木頭 '+stock.wood:'棲木 '+stock.roost}</small></div><strong>${p.vp}<small>/30</small></strong>
+      <i style="width:${Math.min(100,p.vp/30*100)}%"></i></div>`;
   }).join('');
   const b = g.battle;
   const battle = b ? `<div class="panel" style="border:2px solid #d64545"><b>⚔️ 戰鬥中：空地 ${b.clearing}，${nm(b.attacker)} 攻擊 ${nm(b.defender)}</b>
-    <div class="mute">伏擊：${b.ambush != null ? '已打出' : '沒有'}${b.ambush != null ? ` · 反制：${b.foil != null ? '已打出' : '沒有'}` : ''}${b.roll ? ` · 擲骰：${b.roll[0]}、${b.roll[1]}` : ''}</div></div>` : '';
+    <div class="mute">伏擊：${g.pending?.kind==='ambush' ? '等待回應' : b.ambush != null ? '已打出' : '沒有'}${b.ambush != null ? ` · 反制：${g.pending?.kind==='foil' ? '等待回應' : b.foil != null ? '已打出' : '沒有'}` : ''}${b.roll ? ` · 擲骰：${b.roll[0]}、${b.roll[1]}` : ''}</div></div>` : '';
   const status = over ? '遊戲結束' : g.pending ? (myPend ? '輪到你回應' : `等待 ${nm(g.pending.who)} 回應…`) : g.active === me ? '輪到你' : `等待 ${nm(g.active)}…`;
-  const pend = myPend ? rtPend(g, myPend) : g.pending && !over ? `<div class="panel rt-pend"><b>等待 ${nm(g.pending.who)} 回應…</b></div>` : '';
   const handKind = myPend?.kind === 'discard' || rtAdding(g);
-  const hand = `<div class="panel"><h2>你的手牌（${g.hand.length}）</h2><div class="rt-hand">${g.hand.map((c) => `<button class="rt-c ${rt.card === c.id || (handKind && rt.hp.includes(c.id)) ? 'on' : ''}" data-a="rtH" data-v="${c.id}">${rtCardInner(c)}</button>`).join('') || '<span class="mute">沒有手牌</span>'}</div>
+  const hand = `<div class="panel rt-cards"><h2>你的手牌（${g.hand.length}）</h2><div class="rt-hand">${g.hand.map((c) => `<button class="rt-c ${rt.card === c.id || (handKind && rt.hp.includes(c.id)) ? 'on' : ''}" data-a="rtH" style="--suit:${RT_SUIT[c.suit][1]}" data-v="${c.id}">${rtCardInner(c)}</button>`).join('') || '<span class="mute">沒有手牌</span>'}</div>
     ${g.peek ? `<p class="mute" style="margin:8px 0 0">Codebreakers：對手的手牌是 ${g.peek.cards.map((c) => `${esc(c.name)}（${RT_SUIT[c.suit][0]}）`).join('、') || '（空）'}</p>` : ''}</div>`;
   const info = `<div class="panel"><h2>桌面資訊</h2>
     <div>道具供應：${Object.entries(g.itemSupply).map(([k, n]) => `${RT_ITEM[k]}×${n}`).join(' ')} · 牌堆 ${g.deck} 張 · 棄牌堆 ${g.discard.length} 張</div>
     <h2 style="margin-top:12px">最近動態</h2><div class="log" style="max-height:200px">${g.log.slice(-10).map(esc).join('<br>')}</div></div>`;
-  return `<div class="row" style="flex-wrap:nowrap"><b style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">🦊 Root · ${s.code} · ${RT_PHASE[g.phase]} · ${status}</b>${over ? '' : '<button class="ghost" data-a="leave">離開</button>'}</div>
-    <div class="row players" style="flex-wrap:wrap">${score}</div>
-    ${battle}${pend}${rtMap(g, hl)}
-    ${g.players.filter((p) => p.decree).map((p) => rtDecree(g, p)).join('')}
-    ${hand}${info}${rtTray(g, mine)}`;
+  const detail = g.players.map(p=>`<p><b style="color:${RT_FC[p.faction]}">${RT_FN[p.faction]}</b>　道具 ${p.items.map(i=>RT_ITEM[i]).join('、')||'—'}　持續效果 ${p.persistent.map(c=>esc(c.name)).join('、')||'—'}</p>`).join('');
+  const decree = g.players.filter(p=>p.decree).map(p=>rtDecree(g,p)).join('');
+  const chooseHand = handKind || rtNeed(g,rt.mode).card;
+  const chooseDecree = !g.pending && g.active===me && mine.decree && ['decree','decree-craft'].includes(ts?.step) && !rt.mode;
+  return `<main class="rt-game">
+    <header><div class="rt-logo">ROOT</div><small>${s.code}</small><b>${RT_PHASE[g.phase]} · ${status}</b><b class="cd" aria-live="off"></b>${over?'':'<button class="ghost" data-a="leave">離開</button>'}</header>
+    <div class="rt-scores">${score}</div>
+    <div class="rt-layout">${rtMap(g,rtTargets(g))}
+      <aside>${battle}${rtTray(g,mine)}${chooseHand?hand:''}${chooseDecree?decree:''}
+      <div class="rt-recent"><h2>最新動態</h2>${g.log.slice(-3).reverse().map(x=>`<div>${esc(x)}</div>`).join('')}</div></aside>
+    </div>
+    ${chooseHand?'':hand}${chooseDecree?'':decree}
+    <details><summary>桌面資訊與紀錄</summary>${detail}${info}</details>
+    <details><summary>玩法與圖例</summary><div class="rt-guide">${['keep','roost','sawmill','workshop','recruiter','ruin'].map(k=>`<button class="ghost" data-a="rtInspect" data-v="${k}"><img src="/assets/root/${k}.png" alt="">${RT_PIECE[k]||'廢墟'}</button>`).join('')}</div>
+    皇冠顏色代表統治派系，虛線方框是建築空位。點頭像或圖例可旋轉模型。侯爵夫人貓能直接拖曳戰士行軍，林地王朝需先選取命令。${rootRules()}</details>
+  </main>`;
 }
 
 function rtSubmit(a) { // 送出一個動作；伺服器會延遲處理的題目（伏擊、反制、野戰醫院）送出後顯示「已送出」直到狀態變化，保險計時 5.5 秒（伺服器最長延遲 4.5 秒）
@@ -5220,7 +5200,10 @@ function render() {
   document.body.classList.toggle('ninja-mode', activeKind === 'ninja');
   document.body.classList.toggle('root-mode', activeKind === 'root');
   document.title = snap ? `${GAMES[snap.kind].icon} ${GAMES[snap.kind].name}${snap.game ? '' : ` · 房號 ${snap.code}`}` : '線上桌遊大廳｜6 款派對與策略桌遊';
+  const board = $('.rt-scroll');
+  const oldBoard = board && { zoom: !!board.querySelector('.zoom'), left: board.scrollLeft, top: board.scrollTop };
   $('#app').innerHTML = !sess ? lobby() : !snap ? '<p>連線中…</p>' : snap.game ? (snap.kind === 'fuji' ? fuji() : snap.kind === 'cats' ? cats() : snap.kind === 'manila' ? manila() : snap.kind === 'magical' ? magical() : snap.kind === 'ninja' ? ninja() : snap.kind === 'root' ? root() : game()) : room();
+  if (activeKind === 'root' || oldBoard) rtMount(oldBoard);
   if (activeKind === 'magical') {
     // Keep the current racer visible in the horizontal score strips without scrolling the page.
     for (const card of document.querySelectorAll('.ma-pl.turn,.ma-rchip.act')) {
@@ -5386,28 +5369,18 @@ const A = {
     if (g && g.round) showNjRoundBan(g.round, g.players.filter((p) => p.in).length, g.win);
   },
   // Root 動作（多步選擇暫存在 rt；規則一律交給伺服器驗證）
-  rtC(v) {
-    const g = snap.game, c = +v, me = snap.me, p = g.pending?.who === me ? g.pending : null;
-    const m = p ? (p.kind === 'cobbler' ? 'cobbler' : null) : g.active === me && !g.pending ? rt.mode : null;
-    if (!m) return toast(p ? '這一步請用上方的按鈕回答' : '先在下方選一個動作');
-    const need = rtNeed(g, m);
-    if (need.card && rt.card == null) return toast('先點一張手牌');
-    if (m === 'build' && rt.cl.length) {
-      const have = g.board[c].tokens.filter((t) => t.pid === me && t.type === 'wood').length;
-      if (!have) return toast(`空地 ${c} 沒有你的木頭`);
-      rt.wood[c] = (rt.wood[c] || 0) >= have ? 0 : (rt.wood[c] || 0) + 1;
-    } else if (!need.cl) return toast('這個動作不用選空地');
-    else if (rt.cl.length >= need.cl) { if (need.cl > 1) return toast('已選滿，按「清除選擇」重選'); rt.cl = [c]; }
-    else rt.cl = [...rt.cl, c];
-    rt.n = Math.min(Math.max(rt.n, 1), rtMaxN(g));
-    render();
-  },
+  rtAttackHere() { rt.mode='battle'; render(); },
+  rtInspect: v => rtInspect(v),
+  rtC: v => rtChoose(+v),
+  rtZoom() { Woodland.toggleZoom(); render(); },
+  rtMotion() { Woodland.toggleMotion(); render(); },
+  rtPlType(v) { rt.placing=v; render(); },
   rtMode(v) {
     const [m, bt] = v.split(':'), same = rt.mode === m && rt.bt === (bt || null);
     rt = { ...rtFresh(), key: rt.key, mode: m && !same ? m : null, bt: bt || null };
     render();
   },
-  rtDec(v) { rt = { ...rtFresh(), key: rt.key, mode: 'decree', dc: +v }; render(); },
+  rtDec(v) { rt = { ...rtFresh(), key: rt.key, mode: 'decree', dc: +v }; render(); rtShowMap(); },
   rtClear() { rt = { ...rtFresh(), key: rt.key, mode: rt.mode, bt: rt.bt, dc: rt.dc }; render(); },
   rtH(v) {
     const g = snap.game, id = +v, p = g.pending?.who === snap.me ? g.pending : null;
@@ -5415,10 +5388,21 @@ const A = {
       const max = p ? p.n : 2;
       if (rt.hp.includes(id)) { rt.hp = rt.hp.filter((x) => x !== id); delete rt.cols[id]; }
       else if (rt.hp.length >= max) return toast(`最多選 ${max} 張`);
+      else if (!p && g.hand.find(c=>c.id===id)?.suit==='bird' && g.hand.some(c=>c.suit==='bird' && rt.hp.includes(c.id))) return toast('命令表每回合最多加一張鳥牌');
       else rt.hp = [...rt.hp, id];
-    } else if (!p && g.active === snap.me && rt.mode && rtNeed(g, rt.mode).card) rt.card = rt.card === id ? null : id;
+    } else if (!p && g.active === snap.me && rt.mode && rtNeed(g, rt.mode).card) {
+      const card=g.hand.find(c=>c.id===id);
+      if (rt.mode==='spend-bird' && card.suit!=='bird') return toast('請選鳥牌');
+      if (rt.mode==='craft' && card.kind==='item' && !g.itemSupply[card.item]) return toast('這種道具已經用完');
+      if (rt.mode==='craft' && card.kind==='persistent' && g.players.find(p=>p.id===snap.me).persistent.some(x=>x.name===card.name)) return toast('已經擁有這個持續效果');
+      if (rt.mode==='craft' && card.kind==='ambush') return toast('伏擊牌不能製作');
+      rt.card = rt.card === id ? null : id;
+      rt.cl=[]; rt.focus=null;
+    }
     else return toast('現在不用選手牌');
     render();
+    if (rt.card!=null && rtNeed(g,rt.mode).cl) rtShowMap();
+    else document.querySelector('.rt-layout aside > :first-child')?.scrollIntoView({block:'nearest'});
   },
   rtCol(v) { const [id, col] = v.split(':'); rt.cols[+id] = col; render(); },
   rtPk(v) {
@@ -5428,7 +5412,7 @@ const A = {
     else rt.pk = [...rt.pk, i];
     render();
   },
-  rtPl(v) { const [t, c] = v.split(':'); rt.pl[t] = +c; render(); },
+  rtPl(v) { const [t, c] = v.split(':'); rt.pl[t] = +c; rt.placing = null; render(); },
   rtN(v) { const mx = rtMaxN(snap.game); rt.n = v === 'all' ? mx : Math.min(mx, Math.max(1, rt.n + +v)); render(); },
   rtGo() { const a = rtAction(snap.game); return a && rtSubmit(a); },
   rtDo: (v) => rtSubmit(JSON.parse(v)),
