@@ -1670,6 +1670,22 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
       const solo = (await post('create', { name: 'solo', kind: 'root' })).json;
       assert.equal((await post('start', solo)).status, 400, '1 人不能開'); assert.equal(server.rooms.get(solo.code).game, null);
     }
+    { // 開局被擋：沒選派系的人發不到（manual 的派系不會被隨機發）或派系總數不夠，要回清楚的 400，房間還在等待室、沒有任何計時器
+      const n = nonManual.length + 1;
+      if (manual.length && n >= 2 && n <= 4) {
+        const { cs, room } = await rootRoom(Array(n).fill(null)), r = await post('start', cs[0]);
+        assert.equal(r.status, 400); assert.ok(manual.every((f) => r.json.error.includes(RT.FACTIONS[f].name)), `訊息要點名只能自己選的派系：${r.json.error}`);
+        assert.ok(room.game === null && room.timer === null && room.botTimer === null && room.dl === null, '沒有半開的局、沒有計時器');
+        assert.equal((await sseOnce(cs[0])).game, null, '房間還在等待室');
+        assert.equal((await post('faction', { ...cs[1], faction: manual[0] })).status, 200, '照訊息有人去選它');
+        assert.equal((await post('start', cs[0])).status, 200, '補上之後就開得了');
+        assert.ok(room.game.players.some((p) => p.faction === manual[0]));
+      } else console.log(`SKIPPED undealable-start test: needs a manual faction and ${n} players in 2..4 (manual=${manual}, nonManual=${nonManual.length})`);
+      if (FK.length < 4) { // 派系總數比玩家少：開不了，也不能 500
+        const { cs, room } = await rootRoom([...FK, null]), r = await post('start', cs[0]);
+        assert.equal(r.status, 400); assert.match(r.json.error, new RegExp(`${FK.length + 1}.*${FK.length}`)); assert.equal(room.game, null);
+      }
+    }
     { // 3 人，各自明確選派系：座位順序照房間、開局設定照派系順序、每人只看得到自己的牌、輪到的人決定誰能動
       const picks = ['alliance', 'marquise', 'eyrie'], { cs, room } = await rootRoom(picks);
       let moved = false; for (let i = 0; i < 20 && !moved; i++) { assert.equal((await post('shuffle', cs[0])).status, 200); moved = room.players.map((x) => x.faction).join() !== picks.join(); }

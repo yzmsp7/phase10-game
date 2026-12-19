@@ -236,6 +236,15 @@ function close(room, why) {
   for (const set of room.clients.values()) for (const res of set) { res.write(`data: ${JSON.stringify({ closed: why })}\n\n`); res.end(); }
 }
 
+// 引擎拒絕開局後，Root 再解釋原因給房主：派系總數不夠，或沒選的人發不到（manual 的派系只有自己選才會出現）。名稱都讀引擎登記的派系，不寫死；回傳 null = 不是這兩個原因，照引擎的訊息
+function rootDealGap(room) {
+  const F = RT.FACTIONS, keys = Object.keys(F), taken = room.players.map((x) => x.faction).filter(Boolean), name = (f) => F[f].name ?? f;
+  if (room.players.length > keys.length) return `派系不夠：${room.players.length} 位玩家，但目前只有 ${keys.length} 個派系可以玩`;
+  const need = room.players.length - taken.length, free = keys.filter((f) => !F[f].manual && !taken.includes(f)).length, hand = keys.filter((f) => F[f].manual && !taken.includes(f));
+  if (need <= free) return null;
+  return `還有 ${need} 位玩家沒選派系，但能隨機發的派系只剩 ${free} 個（${hand.map(name).join('、')}不會被隨機發到）：請有人自己選${hand.map(name).join('或')}`;
+}
+
 const actions = {
   settings(room, p, b) {
     if (room.host !== p.id) G.err('只有房主可以改設定');
@@ -332,7 +341,8 @@ const actions = {
     if (room.host !== p.id) G.err('只有房主可以開始');
     if (room.game) G.err('遊戲已經開始');
     if (room.players.length < K(room).min) G.err(`至少要 ${K(room).min} 人才能開始`);
-    room.game = K(room).eng.create(room.players, room.settings); // Root 的 create 會讀 players[i].faction（沒選 = 隨機）
+    try { room.game = K(room).eng.create(room.players, room.settings); } // Root 的 create 會讀 players[i].faction（沒選 = 隨機）
+    catch (e) { const why = e.user && room.kind === 'root' && rootDealGap(room); if (why) G.err(why); throw e; } // 能不能開由引擎決定；被拒絕時 Root 多說一句人話。game 還是 null、沒有任何計時器
   },
   act(room, p, b) {
     if (!room.game) G.err('遊戲還沒開始');
