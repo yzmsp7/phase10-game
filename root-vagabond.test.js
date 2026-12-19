@@ -477,7 +477,7 @@ test('9.5.7 Repair: exhaust a hammer to move one damaged item to the Satchel, or
 });
 test('9.5.8 Craft: play a card and exhaust one hammer per cost symbol, all hammers match the clearing suit; an item card goes face up to the Satchel or its track (and scores the card VP, 3.2.2); the card is discarded', () => {
   const g = day0((x) => at(x, 8)); setInv(g, 'hammer', 'hammer', 'hammer'); const [anvil] = give(g, 'V', (c) => c.name === 'Anvil'), steel = named(g, 'V', 'Foxfolk Steel');
-  act(g, 'V', { type: 'craft', card: anvil.id }); assert.deepEqual(inv(g), ['hammer', 'hammer', 'hammer-', 'hammer'].sort().length === 4 ? inv(g) : [], '多一個錘子（供應區的 1 個）'); assert.equal(g.itemSupply.hammer, 0); assert.equal(Vg(g).vp, 2, 'Anvil = 2 分');
+  act(g, 'V', { type: 'craft', card: anvil.id }); assert.deepEqual(inv(g), ['hammer', 'hammer', 'hammer', 'hammer-'], '多一個錘子（供應區的 1 個），耗掉 1 個'); assert.equal(g.itemSupply.hammer, 0); assert.equal(Vg(g).vp, 2, 'Anvil = 2 分');
   assert.equal(Vg(g).inv.filter((i) => i.kind === 'hammer').length, 4); assert.ok(g.discard.some((c) => c.id === anvil.id)); assert.ok(!Vg(g).hand.some((c) => c.id === anvil.id), '製作的牌離開手牌');
   act(g, 'V', { type: 'craft', card: steel.id }); assert.equal(Vg(g).inv.filter((i) => i.kind === 'hammer' && !i.up).length, 3, '2 個費用：再耗掉 2 個錘子'); assert.equal(Vg(g).inv.filter((i) => i.kind === 'sword').length, 1); assert.equal(Vg(g).vp, 4);
 });
@@ -542,7 +542,7 @@ test('9.5.9 Special Action: needs an untouched torch (exhausted / damaged / none
 // ======== 9.2.5 III 軌道 ========
 test('9.2.5 / 9.3.5 I-III tracks: T, X, B sit on their matching track (max 3 each; a 4th goes to the Satchel); only face-up undamaged ones move freely between the Satchel and the track; a boot, sword, hammer, crossbow or torch never goes on a track', () => {
   const g = day0(); setInv(g, 'tea', 'tea', 'tea', 'tea_', 'coins_', 'boot');
-  assert.deepEqual(inv(g), ['boot', 'coins', 'tea', 'tea', 'tea', 'tea'].map((x) => x).length === 6 ? inv(g) : [], ''); assert.equal(Vg(g).inv.filter((i) => i.zone === 'track' && i.kind === 'tea').length, 3);
+  assert.deepEqual(inv(g), ['boot', 'coins', 'tea', 'tea^', 'tea^', 'tea^'], '3 個茶在軌道，第 4 個茶與錢袋（_ = 刻意放背包）在背包'); assert.equal(Vg(g).inv.filter((i) => i.zone === 'track' && i.kind === 'tea').length, 3);
   refuse(g, 'V', { type: 'arrange', item: item(g, 'tea', (i) => i.zone === 'satchel'), to: 'track' }, /軌道滿了/); refuse(g, 'V', { type: 'arrange', item: item(g, 'boot'), to: 'track' }, /只有茶/);
   act(g, 'V', { type: 'arrange', item: item(g, 'coins'), to: 'track' }); assert.equal(Vg(g).inv.find((i) => i.kind === 'coins').zone, 'track'); refuse(g, 'V', { type: 'arrange', item: item(g, 'coins'), to: 'track' }, /已經在軌道/);
   act(g, 'V', { type: 'arrange', item: item(g, 'coins'), to: 'satchel' }); refuse(g, 'V', { type: 'arrange', item: item(g, 'coins'), to: 'satchel' }, /已經在背包/); refuse(g, 'V', { type: 'arrange', item: item(g, 'coins'), to: 'moon' }, /track 或 satchel/);
@@ -554,7 +554,7 @@ test('9.2.5 / 9.3.5 I-III tracks: T, X, B sit on their matching track (max 3 eac
 test('9.2.2 I Full Removal: when an enemy effect removes ALL enemy pieces in the pawn\'s clearing (Alliance revolt, Favor card), the Vagabond damages three items (his choice) instead of being removed; elsewhere nothing happens', () => {
   const g = day0((x) => { at(x, 8); }); // 起義要有同情標記的空地、聯盟座位在最後；用核心 sweep 直接測（跟聯盟的起義與 Favor 走同一條路）
   setInv(g, 'boot', 'sword', 'tea', 'torch', 'hammer', 'bag'); const A = pl(g, 'A'); R.sweep(g, 8, A, 'x'); assert.deepEqual(kinds(g), ['vb-sweep']); assert.equal(R.view(g, 'V').pending.n, 3); assert.deepEqual(Vg(g).loc, { clearing: 8 }, '指示物還在');
-  refuse(g, 'V', { type: 'vb-sweep', items: [item(g, 'boot')] }, /請選 3/); act(g, 'V', { type: 'vb-sweep', items: [item(g, 'sword'), item(g, 'torch'), item(g, 'bag')] }); assert.deepEqual(inv(g), ['boot', 'bag!', 'hammer', 'sword!', 'tea^', 'torch!'].sort().length ? inv(g) : []);
+  refuse(g, 'V', { type: 'vb-sweep', items: [item(g, 'boot')] }, /請選 3/); act(g, 'V', { type: 'vb-sweep', items: [item(g, 'sword'), item(g, 'torch'), item(g, 'bag')] }); assert.deepEqual(inv(g), ['bag!', 'boot', 'hammer', 'sword!', 'tea^', 'torch!'], '他挑的 3 個（劍、火把、背包）壞了');
   assert.equal(Vg(g).inv.filter((i) => i.zone === 'damaged').length, 3);
   const h = day0((x) => at(x, 7)); setInv(h, 'boot', 'sword', 'tea', 'torch'); R.sweep(h, 8, pl(h, 'A'), 'x'); assert.deepEqual(kinds(h), [], '別的空地不受影響'); assert.equal(Vg(h).inv.filter((i) => i.zone === 'damaged').length, 0);
 });
@@ -697,7 +697,7 @@ test('1.2.1 / 9.3.4 / 9.3.3 hidden: two worlds that differ ONLY in the secret sh
   const text = JSON.stringify([...everyone.map((o) => R.view(A, o)), A.log]); for (const key of ['ruinItems', 'questDeck"']) assert.equal(text.includes(key), false, key);
   // 揭露之後才不同：探索 6 號廢墟，A 看到 bag，B 看到 sword
   const E1 = mk(['bag', 'boot', 'hammer', 'sword'], false), E2 = mk(['sword', 'hammer', 'boot', 'bag'], false); for (const g of [E1, E2]) { start(g, 0); toDay(g); at(g, 6); setInv(g, 'torch'); act(g, 'V', { type: 'explore' }); }
-  assert.notEqual(firstDiff(observable(E1, 'M'), observable(E2, 'M')), null, '探索揭露了道具，之後本來就會不同'); assert.equal(Vg(E1).inv.map((i) => i.kind).sort().join(), 'bag,torch'); assert.equal(Vg(E2).inv.map((i) => i.kind).sort().join(), 'sword,torch'.split(',').sort().join() === 'sword,torch' ? 'sword,torch' : '');
+  assert.notEqual(firstDiff(observable(E1, 'M'), observable(E2, 'M')), null, '探索揭露了道具，之後本來就會不同'); assert.equal(Vg(E1).inv.map((i) => i.kind).sort().join(), 'bag,torch'); assert.equal(Vg(E2).inv.map((i) => i.kind).sort().join(), 'sword,torch');
 });
 test('9.3.4 the four ruin stacks are a SECRET shuffle: over many setups every ruin hides every item sometimes, and the same seed state does not leak into view', () => {
   const seen = {}; for (let i = 0; i < 160; i++) { const g = fresh(); for (const [c, [k]] of Object.entries(g.ruinItems)) (seen[c] ??= new Set()).add(k); }
@@ -766,9 +766,9 @@ test('turn cycle (4 players, through R.act only): Birdsong (Refresh answered, Sl
   // ---- 其他人一整輪 ----
   for (let i = 0; i < 400 && g.active !== 0 && g.status === 'play'; i++) R.autoPlay(g, g.pending[0]?.who ?? g.players[g.active].id); assert.equal(g.active, 0, '一圈之後回到漂泊者');
   // ---- 第二個回合：躲進森林休息 ----
-  assert.equal(g.phase, 'birdsong'); const dmg = Vg(g).inv.filter((i) => i.zone === 'damaged').length; for (const it of Vg(g).inv.slice(0, 2)) it.zone = 'damaged';
+  assert.equal(g.phase, 'birdsong'); for (const it of Vg(g).inv.slice(0, 2)) it.zone = 'damaged';
   while (g.pending[0]?.kind === 'vb-refresh') act(g, 'V', { type: 'vb-refresh', items: R.view(g, 'V').pending.items.slice(0, R.view(g, 'V').pending.n) });
-  act(g, 'V', { type: 'slip', forest: D.CLEARING_FORESTS[9][0] }); assert.ok(Vg(g).loc.forest); assert.equal(g.phase, 'daylight'); void dmg;
+  act(g, 'V', { type: 'slip', forest: D.CLEARING_FORESTS[9][0] }); assert.ok(Vg(g).loc.forest); assert.equal(g.phase, 'daylight');
   const toRepair = Vg(g).inv.find((i) => i.zone === 'damaged' && i.kind !== 'hammer'), ham = Vg(g).inv.find((i) => i.kind === 'hammer' && i.up && i.zone !== 'damaged');
   if (toRepair && ham) { act(g, 'V', { type: 'repair', item: toRepair.id }); assert.notEqual(toRepair.zone, 'damaged'); }
   for (const it of Vg(g).inv) if (it.kind !== 'hammer') it.zone = it.zone === 'track' ? 'track' : 'damaged'; act(g, 'V', { type: 'end-phase' });
