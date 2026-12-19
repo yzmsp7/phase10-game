@@ -1746,7 +1746,9 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
         const g = room.game;
         assert.deepEqual(g.players.map((x) => x.id), order, `${label}：座位 = 房間順序`); assert.deepEqual(g.players.map((x) => x.faction).sort(), [...keys].sort());
         assert.equal(g.players[g.turn].id, g.pending[0].who); assert.equal(g.deck.length + g.players.reduce((s, p) => s + p.hand.length, 0), D.buildDeck({ dominance: true }).length);
-        await privacy(room, cs); await rootSetup(room); okTurn(room); await privacy(room, cs);
+        await privacy(room, cs); await rootSetup(room); okTurn(room);
+        const al = g.players.find((x) => x.faction === 'alliance'), who = g.players.find((x) => x !== al && x.hand.length); if (al && who) { al.shown ??= []; al.shown.push({ of: who.id, cards: who.hand.map((c) => ({ id: c.id, name: c.name, suit: c.suit, kind: c.kind })) }); } // 先讓聯盟真的看過一次別人的手牌：不然 shown 是空的，「展示過的手牌不外洩」這條檢查沒有東西可洩漏
+        await privacy(room, cs);
         assert.ok(g.players.every((p) => p.in) && g.status === 'play');
       };
       const unreg = RTK.register(RT);
