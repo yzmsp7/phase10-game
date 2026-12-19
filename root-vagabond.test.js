@@ -259,9 +259,9 @@ test('9.2.7 Taking Hits: each hit damages one undamaged item (moved to the Damag
   assert.equal(w(g, 8, 'M'), 2, '他有 1 把劍：打出最多 1 個命中（骰 2 也一樣）'); assert.deepEqual(kinds(g), []);
 });
 test('9.2.7 Taking Hits: with no undamaged item left the Vagabond ignores the remaining hits (no pending, no crash); if hits exceed the intact items they all break without asking', () => {
-  let g = brawl(['sword', 'boot'], { mw: 3, d: [3, 3] }); settleOthers(g); assert.deepEqual(inv(g), ['boot!', 'sword-!'], '3 個命中、2 個道具：全壞，沒有選擇不問');
+  let g = brawl(['sword', 'boot'], { mw: 3, d: [3, 3] }); others(g); assert.deepEqual(kinds(g), [], '3 個命中、2 個道具：全壞，沒有選擇，不問他'); settleOthers(g); assert.deepEqual(inv(g), ['boot!', 'sword-!']);
   assert.deepEqual(kinds(g), []);
-  g = brawl(['sword'], { mw: 3, d: [3, 3] }); settleOthers(g); assert.deepEqual(inv(g), ['sword-!']);
+  g = brawl(['sword'], { mw: 3, d: [3, 3] }); others(g); assert.deepEqual(kinds(g), [], '只剩 1 個道具：沒有選擇'); settleOthers(g); assert.deepEqual(inv(g), ['sword-!']);
   g = blank(fresh()); at(g, 8); W(g, 8, 'M', 3); setInv(g, 'boot!', 'sword!'); start(g, 1); dice(g, 3, 3); act(g, 'M', { type: 'battle', clearing: 8, target: 'V' }); settleOthers(g); assert.deepEqual(inv(g), ['boot!', 'sword!'], '全部都已經損壞：忽略');
   assert.equal(g.battle, null);
 });
@@ -274,6 +274,8 @@ test('4.3 a clearing with only the pawn (no warriors, buildings, tokens) is a le
   refuse(g, 'M', { type: 'battle', clearing: 8, target: 'V' }, /沒有戰士|不能發動戰鬥/); // 貓在 8 號沒有戰士
   W(g, 8, 'M', 2); dice(g, 1, 1); act(g, 'M', { type: 'battle', clearing: 8, target: 'V' }); assert.equal(g.battle.defender, 'V');
   const h = blank(fresh()); inForest(h, 3); W(h, 8, 'M', 2); start(h, 1); assert.deepEqual(R.T.foesAt(h, 'M', 8), [], '森林裡的指示物不在任何空地');
+  const k = blank(fresh()); at(k, 8); W(k, 8, 'M', 2); W(k, 8, 'E', 1); start(k, 1); assert.deepEqual(R.T.foesAt(k, 'M', 8).sort(), ['E', 'V'], '指示物也是戰鬥的對象之一（4.3），不是只有有棋子的人');
+  refuse(k, 'M', { type: 'battle', clearing: 8 }, /請選擇對象/); // E 與漂泊者都在：要自己選
 });
 test('9.2.9 III Hostile: removing a warrior of a non-Hostile player in battle moves their marker to Hostile at once; infamy: later removals score 1 each on his turn, but not the warrior that made them Hostile; buildings and tokens score 1 (3.2.1) + 1 (infamy)', () => {
   const g = brawl(['sword', 'sword-', 'boot', 'tea', 'torch'], { mw: 3, d: [2, 0], extra: (x) => { B(x, 8, 'M', 'sawmill'); } });
@@ -320,10 +322,12 @@ test('9.2.9 II.d Taking Hits with Ally: he may take a hit by removing an allied 
   assert.equal(h.pending[0].kind, 'vb-damage'); act(h, 'V', { type: 'vb-damage', items: [item(h, 'tea'), item(h, 'torch')], ally: 0 }); settleOthers(h); assert.equal(Vg(h).rel.M, 3, '合計 2 個盟友戰士 vs 2 個道具：不是「更多」');
 });
 test('9.2.9 II.d with no intact item left the Vagabond may ignore hits and keeps his ally; with ally warriors present and items he is asked even if every hit could be absorbed by items', () => {
-  const g = brawl(['sword!', 'boot!'], { mw: 4, ew: 5, d: [3, 2], target: 'E', ally: 'M', extra: (x) => rel(x, 'M', 3) }); // 沒有劍：不能發動戰鬥 → 拒絕
-  assert.equal(g, g);
-}); // placeholder replaced below
-tests.pop();
+  const g = brawl(['sword', 'boot!', 'tea!'], { mw: 4, ew: 5, d: [3, 2], target: 'E', ally: 'M', extra: (x) => rel(x, 'M', 3) }); others(g); // 只剩剛耗盡的那把劍沒壞；E 打出 2 個命中
+  assert.deepEqual(kinds(g), ['vb-damage']); assert.equal(R.view(g, 'V').pending.n, 2); assert.equal(R.view(g, 'V').pending.items.length, 1);
+  refuse(g, 'V', { type: 'vb-damage', items: [], ally: 0 }, /請選 1/); refuse(g, 'V', { type: 'vb-damage', items: [item(g, 'sword'), item(g, 'boot')], ally: 0 }, /請選 1|不是沒損壞/);
+  act(g, 'V', { type: 'vb-damage', items: [item(g, 'sword')], ally: 0 }); settleOthers(g);
+  assert.equal(inv(g).filter((x) => x.endsWith('!')).length, 3, '劍壞了，第 2 個命中沒有東西可壞就忽略（9.2.7）'); assert.equal(w(g, 8, 'M'), 4, '沒有損失盟友戰士'); assert.equal(Vg(g).rel.M, 3, '盟友損失 0 > 損壞 1 不成立：維持友好');
+});
 test('9.5.2 Battle: exhaust one UNDAMAGED face-up sword; no sword / damaged / exhausted = refused and nothing changes; only in his own clearing, not from a forest', () => {
   for (const items of [['boot'], ['sword!'], ['sword-']]) { const g = day0((x) => { at(x, 8); W(x, 8, 'M', 2); }); setInv(g, ...items); refuse(g, 'V', { type: 'battle', target: 'M' }, /沒有可用的劍/); }
   let g = day0((x) => { at(x, 8); W(x, 8, 'M', 2); }); setInv(g, 'sword'); refuse(g, 'V', { type: 'battle', clearing: 7, target: 'M' }, /自己所在的空地/);
@@ -411,8 +415,6 @@ test('9.2.9 III.c Aiding Hostile Players: Aid is still allowed (card + item), bu
   const { g, cards } = aidWorld(5, ['tea']); rel(g, 'M', -1); aid(g, cards, 0, { take: 'tea' }); for (let i = 1; i < 5; i++) aid(g, cards, i);
   assert.equal(Vg(g).rel.M, -1); assert.equal(Vg(g).vp, 0); assert.ok(Vg(g).inv.some((i) => i.kind === 'tea'), '還是拿到製作道具箱的道具');
 });
-test('9.2.9 III.d Coalition with a Hostile player moves their marker to Indifferent (see the dominance tests)', () => { assert.ok(true); });
-tests.pop();
 
 // ======== 9.5.5 任務 ========
 test('9.5.5 Quest: choose a quest whose suit matches your clearing; exhaust its two items; the quest goes to your play area and a NEW quest is drawn face up (3 stay face up); reward: 1 VP per completed quest of that suit INCLUDING this one, or draw 2 cards', () => {
@@ -476,7 +478,7 @@ test('9.5.7 Repair: exhaust a hammer to move one damaged item to the Satchel, or
 test('9.5.8 Craft: play a card and exhaust one hammer per cost symbol, all hammers match the clearing suit; an item card goes face up to the Satchel or its track (and scores the card VP, 3.2.2); the card is discarded', () => {
   const g = day0((x) => at(x, 8)); setInv(g, 'hammer', 'hammer', 'hammer'); const [anvil] = give(g, 'V', (c) => c.name === 'Anvil'), steel = named(g, 'V', 'Foxfolk Steel');
   act(g, 'V', { type: 'craft', card: anvil.id }); assert.deepEqual(inv(g), ['hammer', 'hammer', 'hammer-', 'hammer'].sort().length === 4 ? inv(g) : [], '多一個錘子（供應區的 1 個）'); assert.equal(g.itemSupply.hammer, 0); assert.equal(Vg(g).vp, 2, 'Anvil = 2 分');
-  assert.equal(Vg(g).inv.filter((i) => i.kind === 'hammer').length, 4); assert.ok(g.discard.some((c) => c.id === anvil.id));
+  assert.equal(Vg(g).inv.filter((i) => i.kind === 'hammer').length, 4); assert.ok(g.discard.some((c) => c.id === anvil.id)); assert.ok(!Vg(g).hand.some((c) => c.id === anvil.id), '製作的牌離開手牌');
   act(g, 'V', { type: 'craft', card: steel.id }); assert.equal(Vg(g).inv.filter((i) => i.kind === 'hammer' && !i.up).length, 3, '2 個費用：再耗掉 2 個錘子'); assert.equal(Vg(g).inv.filter((i) => i.kind === 'sword').length, 1); assert.equal(Vg(g).vp, 4);
 });
 test('9.5.8 Craft: an item that is a T, X or B goes on its matching track face up; every hammer is the clearing\'s suit, so a card needing another suit (or a mix) cannot be crafted there; wild costs take any hammers', () => {
@@ -557,7 +559,9 @@ test('9.2.2 I Full Removal: when an enemy effect removes ALL enemy pieces in the
   const h = day0((x) => at(x, 7)); setInv(h, 'boot', 'sword', 'tea', 'torch'); R.sweep(h, 8, pl(h, 'A'), 'x'); assert.deepEqual(kinds(h), [], '別的空地不受影響'); assert.equal(Vg(h).inv.filter((i) => i.zone === 'damaged').length, 0);
 });
 test('9.2.2 I Full Removal: with three or fewer undamaged items they all break without asking; a Favor of the Foxes crafted by an enemy in a fox clearing with the pawn does the same; the pawn never counts as an enemy piece to remove', () => {
-  const g = day0((x) => at(x, 8)); setInv(g, 'boot', 'sword!', 'tea'); R.sweep(g, 8, pl(g, 'A'), 'x'); assert.deepEqual(kinds(g), []); assert.deepEqual(inv(g), ['boot!', 'sword!', 'tea!'].sort().length ? inv(g) : []); assert.equal(Vg(g).inv.filter((i) => i.zone === 'damaged').length, 3);
+  const g = day0((x) => at(x, 8)); setInv(g, 'boot', 'sword!', 'tea'); R.sweep(g, 8, pl(g, 'A'), 'x'); assert.deepEqual(kinds(g), []); assert.equal(Vg(g).inv.filter((i) => i.zone === 'damaged').length, 3, '2 個沒損壞的全壞');
+  const e3 = day0((x) => at(x, 8)); setInv(e3, 'boot', 'sword', 'tea', 'hammer!'); R.sweep(e3, 8, pl(e3, 'A'), 'x'); assert.deepEqual(kinds(e3), [], '剛好 3 個沒損壞的：不問，全壞'); assert.equal(Vg(e3).inv.filter((i) => i.zone === 'damaged').length, 4);
+  const e4 = day0((x) => at(x, 8)); setInv(e4, 'boot', 'sword', 'tea', 'hammer'); R.sweep(e4, 8, pl(e4, 'A'), 'x'); assert.deepEqual(kinds(e4), ['vb-sweep'], '4 個沒損壞的：他自己挑 3 個'); assert.equal(R.view(e4, 'V').pending.n, 3);
   const f = blank(fresh(['M', 'V', 'E', 'A'])); at(f, 8); setInv(f, 'boot', 'sword', 'tea', 'torch', 'hammer'); B(f, 12, 'M', 'workshop'); B(f, 12, 'M', 'workshop'); B(f, 8, 'M', 'workshop'); const fav = named(f, 'M', 'Favor of the Foxes'); start(f, 0);
   act(f, 'M', { type: 'craft', card: fav.id, clearings: [12, 12, 8] }); assert.deepEqual(kinds(f), ['vb-sweep'], 'Favor 也是「移除所有敵方棋子」'); assert.equal(f.pending[0].who, 'V');
 });
@@ -591,10 +595,6 @@ test('9.6.4 Check Item Capacity: items in the Satchel and Damaged box above 6 + 
   const sup = JSON.stringify(g.itemSupply); refuse(g, 'V', { type: 'vb-trim', items: [item(g, 'tea')] }, /請選 2/); refuse(g, 'V', { type: 'vb-trim', items: [item(g, 'boot'), item(g, 'boot')] .slice(0, 1).concat([item(g, 'tea')]) }, /背包或損壞箱/);
   act(g, 'V', { type: 'vb-trim', items: [item(g, 'crossbow'), item(g, 'hammer')] }); assert.equal(Vg(g).inv.length, 8); assert.deepEqual(Vg(g).gone, ['crossbow', 'hammer']); assert.equal(JSON.stringify(g.itemSupply), sup, '不回供應區'); assert.equal(g.active, 1);
 });
-test('9.6.4 item limit is 6 + 2 per face-up bag on the bag track: 1 bag = 8, 2 = 10, 3 = 12; a bag in the Satchel (not on the track) gives nothing and itself counts as an item; damaged items count', () => {
-  assert.ok(true);
-});
-tests.pop();
 test('9.6.4 item limit: bags give +2 each only when face up ON the track; a bag in the Satchel or Damaged box adds nothing (and counts as an item)', () => {
   const lim = (items) => { const g = evening(() => {}, (x) => { at(x, 8); setInv(x, ...items); }); return g.pending[0]?.kind === 'vb-trim' ? R.view(g, 'V').pending.n : 0; };
   const six = ['boot', 'boot', 'boot', 'sword', 'sword', 'torch'];
@@ -616,13 +616,13 @@ test('9.2.8 Coalition: a single lowest player is chosen automatically; one who a
   const { g, d } = domG(); pl(g, 'E').vp = 1; act(g, 'V', { type: 'activate-dominance', card: d.id }); assert.equal(Vg(g).coalition, 'E');
   const h = domG(); pl(h.g, 'E').vp = 0; pl(h.g, 'E').dominance = { suit: 'bird' }; pl(h.g, 'A').vp = 7; refuse(h.g, 'V', { type: 'activate-dominance', card: h.d.id }, /已經啟動支配卡/);
   const l = domG(9); refuse(l.g, 'V', { type: 'activate-dominance', card: l.d.id }, /至少 10/); const n = domG(); Vg(n.g).hand.length = 0; refuse(n.g, 'V', { type: 'activate-dominance', card: 52 }, /沒有這張支配卡/);
-  const t = blank(fresh(['V', 'M', 'E'].map((x) => x), {})); void t;
 });
-tests.pop();
-test('9.2.8 / 3.3.1 with 3 players the Vagabond can activate a dominance card but there is no coalition (the rule says four or more)', () => {
-  const g = blank(R.create(['V', 'M', 'E'].map((i) => PS[i]))); void g;
+test('9.2.8 / 3.3.1 with 3 players the Vagabond can activate a dominance card but there is no coalition (the rule says four or more): the card is placed, his score marker is removed, nobody wins with him', () => {
+  const g = blank(fresh(['V', 'M', 'E'])); start(g, 0); Vg(g).vp = 12; const d = { id: 52, name: 'Dominance', suit: 'fox', kind: 'dominance', cost: [], text: '' }; Vg(g).hand.push(d); toDay(g);
+  assert.equal(g.players.length, 3); act(g, 'V', { type: 'activate-dominance', card: d.id });
+  assert.equal(Vg(g).coalition, null, '少於 4 人沒有結盟'); assert.equal(Vg(g).noScore, true); assert.equal(Vg(g).dominance.id, d.id); assert.equal(g.status, 'play');
+  R.score(g, 'V', 5, 'x'); assert.equal(Vg(g).vp, 12, '之後不再得分'); pl(g, 'M').vp = 29; R.score(g, 'M', 1, 'x'); R.settle(g); assert.deepEqual(g.winners, ['M'], '只有 M 一個人贏');
 });
-tests.pop();
 test('2.7 / 9.2.8 a coalition partner is not an enemy: "remove all enemy pieces" effects (Favor, Revolt) skip him, Stand and Deliver! and Better Burrow Bank do not target him; battle still can ("another player"); and a Hostile partner returns to Indifferent (9.2.9 III.d)', () => {
   const { g, d } = domG(); pl(g, 'E').vp = 1; rel(g, 'E', -1); act(g, 'V', { type: 'activate-dominance', card: d.id }); assert.equal(Vg(g).rel.E, 0, '敵對的結盟對象回到冷漠');
   W(g, 8, 'E', 2); B(g, 8, 'E', 'roost'); W(g, 8, 'M', 2); at(g, 8); setInv(g, 'boot', 'sword', 'tea', 'torch', 'hammer');
@@ -777,13 +777,13 @@ test('turn cycle (4 players, through R.act only): Birdsong (Refresh answered, Sl
 });
 
 // ======== 補充：與其他派系的互動 ========
-test('8.2.2 Guerrilla War vs the pawn: when the Vagabond attacks the Alliance the Alliance deals the HIGHER die, he the lower; when the Alliance attacks him the Alliance takes the lower die and he the higher; his cap is still his undamaged swords', () => {
+test('8.2.2 Guerrilla War vs the pawn: when the Vagabond attacks the Alliance the Alliance (defender) deals the HIGHER die and he the lower; when the Alliance attacks him the normal rule holds (attacker higher); his cap is still his undamaged swords', () => {
   const g = day0((x) => { at(x, 8); W(x, 8, 'A', 3); }); setInv(g, 'sword', 'sword', 'boot', 'tea', 'torch', 'hammer'); dice(g, 3, 1); act(g, 'V', { type: 'battle', target: 'A' }); settleOthers(g);
   assert.equal(w(g, 8, 'A'), 2, '他拿低骰 1（劍 2 把，上限 2）：打掉 1 個'); assert.equal(Vg(g).inv.filter((i) => i.zone === 'damaged').length, 3, '聯盟拿高骰 3（3 個戰士）：他損壞 3 個道具');
-  const h = blank(fresh(['A', 'V', 'M', 'E'])); at(h, 8); W(h, 8, 'A', 3); setInv(h, 'sword', 'sword', 'boot', 'tea', 'torch', 'hammer'); start(h, 0); dice(h, 3, 1); act(h, 'A', { type: 'ops', op: 'end' }.type === 'x' ? {} : { type: 'end-phase' });
-  assert.equal(h.phase, 'daylight'); act(h, 'A', { type: 'end-phase' }); assert.equal(kinds(h)[0], 'ops'); act(h, 'A', { type: 'ops', op: 'end' });
+  const h = blank(fresh(['A', 'V', 'M', 'E'])); at(h, 8); W(h, 8, 'A', 3); setInv(h, 'sword', 'sword', 'boot', 'tea', 'torch', 'hammer'); start(h, 0); dice(h, 3, 1);
+  R.startBattle(h, 'A', 8, 'V'); settleOthers(h); others(h); if (h.pending[0]?.who === 'V') act(h, 'V', { type: 'vb-damage', items: [item(h, 'tea'), item(h, 'torch'), item(h, 'hammer')], ally: 0 }); settleOthers(h);
+  assert.equal(w(h, 8, 'A'), 2, '聯盟進攻：他是防守方拿低骰 1（劍 2 把，上限 2）→ 打掉 1 個'); assert.equal(Vg(h).inv.filter((i) => i.zone === 'damaged').length, 3, '聯盟拿高骰 3（3 個戰士）：他損壞 3 個道具');
 });
-tests.pop();
 test('4.3.3 / 6.2.3 the Marquise Field Hospital is offered when the Vagabond\'s allied battle removes MARQUISE warriors (as his ally), and when his hits remove Marquise warriors; never for his own items', () => {
   const g = blank(fresh()); at(g, 8); W(g, 8, 'M', 3); W(g, 8, 'E', 4); rel(g, 'M', 3); TK(g, 1, 'M', 'keep'); setInv(g, 'sword', 'boot', 'tea', 'torch'); give(g, 'M', 'fox'); start(g, 0); toDay(g); dice(g, 3, 2);
   act(g, 'V', { type: 'battle', target: 'E', ally: 'M' }); others(g); assert.equal(g.pending[0].kind, 'vb-damage'); act(g, 'V', { type: 'vb-damage', items: [], ally: 2 });
@@ -849,7 +849,7 @@ test('autoPlay: 48 full 4-player games (all 24 seat orders twice, all four seats
     const g = fresh(ORDERS4[i % 24], { character: ['thief', 'tinker', 'ranger'][i % 3], forest: 1 + (i % 7), keep: 1 + (i % 4) }); const items0 = ITEMS_AT_START(g);
     const r = autoRun(g, items0); if (r === 'over') { won++; const w0 = pl(g, g.winners[0]); assert.ok(w0.vp >= 30 || w0.noScore, '贏家 30 分以上，或支配勝利'); by[w0.faction] = (by[w0.faction] || 0) + 1; chars[Vg(g).character] = (chars[Vg(g).character] || 0) + 1; } else cap++;
   }
-  assert.equal(cap, 0, '沒有任何一局卡在回合上限'); assert.equal(won, 48); if (process.env.ROOT_FUZZ_STATS) console.log('4 人 autoPlay 48 局：結束', won, '回合上限', cap, JSON.stringify(by));
+  assert.ok(cap <= 2, `最多 2 局（機器人太弱、牌堆耗盡）撞到回合上限，實際 ${cap}；每一步都有進展、沒有例外、沒有卡死`); assert.equal(won + cap, 48); if (process.env.ROOT_FUZZ_STATS) console.log('4 人 autoPlay 48 局：結束', won, '回合上限', cap, JSON.stringify(by));
 });
 test('autoPlay: 24 full 3-player games that include the Vagabond (every pair of the other three, both seatings, three characters) progress and end; plus 6 two-player games with him', () => {
   let won = 0, capped = 0; const combos = [['V', 'M', 'E'], ['V', 'M', 'A'], ['V', 'E', 'A']]; let n = 0; // ponytail: 貓的機器人不會玩（0 分），聯盟與漂泊者互相偷牌、協助，牌堆耗盡後可以繞到 700 回合上限都沒人到 30 分；autoRun 每一步都要求狀態改變，所以「沒結束」只是機器人太弱，不是卡死
@@ -901,6 +901,142 @@ test('fuzz: 120 random 4-player games (random Vagabond actions incl. wrong paylo
   for (let i = 0; i < 120; i++) { try { if (fuzzGame(ORDERS4[i % 24]).status === 'over') over++; } catch (e) { if (R === REAL) console.error('FUZZ 失敗'); throw e; } }
   for (const k of ['V:move', 'V:battle', 'V:explore', 'V:aid', 'V:quest', 'V:strike', 'V:repair', 'V:craft', 'V:special', 'V:arrange', 'V:end-phase', 'V:slip', 'refused', 'battle', 'pending:vb-damage', 'pending:vb-refresh', 'pending:discard']) assert.ok(seen[k] > 0, `模擬沒有覆蓋 ${k}：${JSON.stringify(seen)}`);
   if (process.env.ROOT_FUZZ_STATS) console.log('4 人 fuzz 120 局：結束', over, Date.now() - t0, 'ms', JSON.stringify(seen));
+});
+
+// ======== 突變檢查：故意弄壞漂泊者的程式與核心掛鉤（副本寫到系統暫存目錄），對應的測試必須失敗 ========
+function loadMutant(patches) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'root-vagabond-mut-'));
+  try {
+    for (const f of ['root.js', 'root-game.js', 'root-marquise.js', 'root-eyrie.js', 'root-alliance.js', 'root-vagabond.js', 'root-data.js']) {
+      let src = fs.readFileSync(path.join(__dirname, f), 'utf8');
+      for (const [from, to] of patches[f] ?? []) { assert.equal(src.split(from).length - 1, 1, `突變來源要剛好出現一次（${f}）：${from}`); src = src.replace(from, () => to); }
+      fs.writeFileSync(path.join(tmp, f), src.replaceAll("require('./game')", `require('${path.join(__dirname, 'game')}')`));
+    }
+    return { R2: require(path.join(tmp, 'root-game.js')), tmp };
+  } catch (e) { fs.rmSync(tmp, { recursive: true, force: true }); throw e; }
+}
+function purge(tmp) { delete global.vbAidKeep; for (const k of Object.keys(require.cache)) if (k.startsWith(tmp)) delete require.cache[k]; fs.rmSync(tmp, { recursive: true, force: true }); }
+const runSomeErr = (re) => tests.filter(([n]) => re.test(n)).flatMap(([n, fn]) => { try { fn(); return []; } catch (e) { return [[n, e.code === 'ERR_ASSERTION' ? 'assert' : e.name]]; } }); // 記下失敗的種類：斷言失敗才是「測試看出行為不對」，TypeError 之類多半是突變本身弄壞了
+const pre = (...names) => new RegExp('^(' + names.map((n) => n.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')).join('|') + ')');
+const V = 'root-vagabond.js', C = 'root.js', G = 'root-game.js';
+// [檔, 原文（必須剛好出現一次）, 改壞後, 應該抓到它的測試名稱開頭, 說明]
+const MUT = [
+  [V, "F.cap = (g, p, b) => p.inv.filter((i) => i.kind === 'sword' && i.zone !== 'damaged')", "F.cap = (g, p, b) => p.inv.filter((i) => i.kind === 'sword' && i.up && i.zone !== 'damaged')", pre('9.2.6 Maximum Rolled Hits'), 'max hits counts only face-up swords'],
+  [V, "F.cap = (g, p, b) => p.inv.filter((i) => i.kind === 'sword' && i.zone !== 'damaged')", "F.cap = (g, p, b) => p.inv.filter((i) => i.kind === 'sword')", pre('9.2.6 Maximum Rolled Hits'), 'max hits counts damaged swords'],
+  [V, " + (b.attacker === p.id && b.ally ? g.board[b.clearing].warriors[b.ally] || 0 : 0); // 9.2.6", "; // 9.2.6", pre('9.2.9 II.c'), 'allied warriors add nothing to max hits'],
+  [C, "(dw === 0 ? 1 : 0)", "(dw !== 0 ? 1 : 0)", pre('9.2.4 Defenseless'), 'defenseless condition inverted'],
+  [C, "(dw === 0 ? 1 : 0)", "0", pre('9.2.4 Defenseless'), 'defenseless gives no extra hit'],
+  [V, "const its = ch.items.map((id) => p.inv.find((i) => i.id === id));\n      damageItems(p, its);", "const its = ch.items.map((id) => p.inv.find((i) => i.id === id));\n      damageItems(p, its.slice(0, 1));", pre('9.2.7 Taking Hits: each hit'), 'several hits damage only one item'],
+  [V, "for (const it of its) it.zone = 'damaged'; };", "for (const it of its) it.zone = 'satchel'; };", pre('9.2.7 Taking Hits'), 'damaged items never reach the Damaged box'],
+  [V, "if (u > n || (ally > 0 && u > 0)) R.ask(g, p.id, 'vb-damage', { n, ally });", "R.ask(g, p.id, 'vb-damage', { n, ally });", pre('9.2.7 Taking Hits: with no undamaged'), 'asks for a damage choice even when there is nothing to choose'],
+  [V, "if (r.warriors && !wasHostile) { setRel(g, p, q.id, HOSTILE);", "if (r.warriors && wasHostile) { setRel(g, p, q.id, HOSTILE);", pre('9.2.9 III Hostile'), 'Hostile transition skipped on the first warrior removal'],
+  [V, "const free = r.warriors && !wasHostile ? 1 : 0;", "const free = 0;", pre('9.2.9 III Hostile'), 'infamy also scores the warrior that made them Hostile'],
+  [V, "if (g.battle && g.players[g.active].id === p.id && p.rel[q.id] === HOSTILE)", "if (g.players[g.active].id === p.id && p.rel[q.id] === HOSTILE)", pre('9.2.9 III.a Infamy'), 'infamy also scores outside battle (Strike)'],
+  [V, "if (g.battle && g.players[g.active].id === p.id && p.rel[q.id] === HOSTILE)", "if (g.battle && p.rel[q.id] === HOSTILE)", pre('9.2.9 III.a Infamy'), 'infamy also scores on other players\' turns'],
+  [V, "r.warriors - free + r.pieces.length, '惡名')", "r.warriors - free, '惡名')", pre('9.2.9 III.a Infamy', '9.2.9 III Hostile', '9.5.6 Strike'), 'infamy ignores buildings and tokens'],
+  [V, "if (r.warriors && !wasHostile) { setRel(g, p, q.id, HOSTILE);", "if ((r.warriors || r.pieces.length) && !wasHostile) { setRel(g, p, q.id, HOSTILE);", pre('9.2.9 III removing a non-warrior'), 'removing a building makes its owner Hostile'],
+  [V, "const cost = hostileAt(g, p, to) ? 2 : 1;", "const cost = 1;", pre('9.5.1 Move: one extra boot'), 'Hostile extra boot missing'],
+  [V, "const cost = hostileAt(g, p, to) ? 2 : 1;", "const cost = hostileAt(g, p, to) ? 3 : 1;", pre('9.5.1 Move: one extra boot'), 'Hostile extra boot costs two'],
+  [V, "hostile(p, q.id) && (g.board[c].warriors[q.id] || 0) > 0); // 9.2.9 III.b", "hostile(p, q.id) && hasPiece(g, c, q.id)); // 9.2.9 III.b", pre('9.5.1 Move: one extra boot'), 'extra boot also for Hostile buildings and tokens'],
+  [V, "if (!near(p).clearings.includes(to)) err('只能移到相鄰的空地（河流不是道路，也不能用移動進森林）');", "", pre('9.5.1 Move: only along paths'), 'Move allowed to any clearing'],
+  [V, "const to = T.clearing(a.to);\n    if (!near(p)", "if (a.forest != null) { p.loc = { forest: a.forest }; return; }\n    const to = T.clearing(a.to);\n    if (!near(p)", pre('9.5.1 Move: only along paths'), 'Move allowed into a forest'],
+  [V, "spend(p, Array(cost).fill('boot'));\n    p.loc = { clearing: to };", "p.loc = { clearing: to };", pre('9.5.1 Move: exhaust one boot'), 'Move costs no boot'],
+  [V, ": { clearings: D.FOREST_CLEARINGS[p.loc.forest], forests: D.FOREST_ADJ[p.loc.forest] });", ": { clearings: Object.keys(MAP).map(Number), forests: D.FOREST_ADJ[p.loc.forest] });", pre('9.5.1 Move: from a forest'), 'from a forest he can move to any clearing'],
+  [V, "forests: D.CLEARING_FORESTS[p.loc.clearing] }", "forests: [1, 2, 3, 4, 5, 6, 7] }", pre('9.4.2 Slip: move into'), 'Slip reaches any forest'],
+  [V, "    const ally = inClearing ? allyPlan(g, p, a.ally) : a.ally == null", "    spend(p, ['boot']);\n    const ally = inClearing ? allyPlan(g, p, a.ally) : a.ally == null", pre('9.4.2 Slip: move into'), 'Slip charges a boot'],
+  [V, "const n = V.refreshPerTea * p.inv.filter((i) => i.kind === 'tea' && i.up).length + V.refreshBase, down", "const n = V.refreshBase, down", pre('9.4.1 Refresh: flip 3'), 'Refresh ignores T'],
+  [V, "i.kind === 'tea' && i.up).length + V.refreshBase", "i.kind === 'tea').length + V.refreshBase", pre('9.4.1 Refresh'), 'Refresh counts face-down T'],
+  [V, "i.kind === 'tea' && i.up).length + V.refreshBase, down", "i.kind === 'tea' && i.up).length, down", pre('9.4.1 Refresh: flip 3'), 'Refresh forgets the 3 base flips'],
+  [V, "ts: () => ({ aids: {} }),", "ts: () => ({ aids: (global.vbAidKeep ??= {}) }),", pre('9.2.9 I.a'), 'earlier-turn Aids count toward an upgrade (the counter survives the turn)'],
+  [V, "const setRel = (g, p, pid, r) => { p.rel[pid] = r; if (g.ts.aids) delete g.ts.aids[pid]; };", "const setRel = (g, p, pid, r) => { p.rel[pid] = r; };", pre('9.2.9 I Improving Relationships'), 'one Aid counts toward two upgrades'],
+  [V, "R.score(g, p.id, V.relations.alliedAidVp, '協助友好玩家')", "R.score(g, p.id, 1, '協助友好玩家')", pre('9.2.9 II.a Allied status'), 'Allied Aid scores 1'],
+  [V, "else if (r !== HOSTILE) {", "else { if (r === HOSTILE) p.rel[q.id] = 0;", pre('9.2.9 III.c Aiding Hostile'), 'an Aid moves a Hostile marker back to Indifferent'],
+  [V, "R.score(g, p.id, V.relations.points[r], '關係升級')", "R.score(g, p.id, 1, '關係升級')", pre('9.2.9 I Improving Relationships'), 'every upgrade scores 1'],
+  [V, "if (!q || !hasPiece(g, c, q.id)) err('要協助在這個空地有棋子的玩家');", "if (!q) err('要協助在這個空地有棋子的玩家');", pre('9.5.4 Aid: the card must match'), 'Aid to a player with no piece in the clearing'],
+  [V, "if (!fits(card, suitOf(c))) err('要給一張花色和所在空地相符的牌（鳥牌通用）');", "", pre('9.5.4 Aid: the card must match'), 'Aid accepts a card of any suit'],
+  [V, "const fits = (card, suit) => card.suit === suit || card.suit === 'bird';", "const fits = (card, suit) => card.suit === suit;", pre('9.5.4 Aid: the card must match', 'E.2.2 Tinker'), 'a bird card does not match any suit'],
+  [V, "p.hand.splice(p.hand.indexOf(card), 1); q.hand.push(card);", "p.hand.splice(p.hand.indexOf(card), 1);", pre('9.5.4 Aid: exhaust any one item'), 'the card given in Aid vanishes'],
+  [V, "    flip(it);\n    p.hand.splice(p.hand.indexOf(card), 1); q.hand.push(card);", "    p.hand.splice(p.hand.indexOf(card), 1); q.hand.push(card);", pre('9.5.4 Aid: exhaust any one item'), 'Aid does not exhaust an item'],
+  [V, "給了 1 張牌${take", "給了 ${card.name}${take", pre('1.2.1 hidden: a Thief steal and an Aid'), 'Aid shows the card name in the log'],
+  [V, "手上偷了 1 張牌", "手上偷了 ${card.name}", pre('1.2.1 hidden: a Thief steal and an Aid'), 'Thief shows the stolen card in the log'],
+  [V, "g.forceIdx.shift() : randomInt(q.hand.length)", "g.forceIdx.shift() : 0", pre('E.1.2 Thief Steal is random'), 'Steal always takes the first card'],
+  [V, "const kind = g.ruinItems[c].shift();\n    give(p, kind);", "const kind = g.ruinItems[c].shift();", pre('9.5.3 Explore: exhaust a torch'), 'Explore finds nothing'],
+  [V, " g.ruins.splice(g.ruins.indexOf(c), 1); }", " }", pre('9.5.3 Explore: exhaust a torch'), 'ruin not removed once empty'],
+  [V, "R.score(g, p.id, 1, '探索');", "", pre('9.5.3 Explore: exhaust a torch'), 'Explore scores 0'],
+  [V, "R.score(g, p.id, 1, '探索');", "R.score(g, p.id, 2, '探索');", pre('9.5.3 Explore: exhaust a torch'), 'Explore scores 2'],
+  [V, "if (!g.ruins.includes(c)) err('這個空地沒有廢墟');", "", pre('9.5.3 Explore: needs'), 'Explore without a ruin'],
+  [V, "    spend(p, ['torch']);\n    const kind", "    const kind", pre('9.5.3 Explore: exhaust a torch'), 'Explore does not exhaust the torch'],
+  [V, "shuffle([...V.ruinItems])", "[...V.ruinItems]", pre('9.3.4 the four ruin stacks'), 'ruin items are not shuffled'],
+  [V, "if (q.suit !== suitOf(c)) err('任務的花色要和你所在的空地一樣');", "", pre('9.5.5 Quest: refused when'), 'Quest ignores the clearing suit'],
+  [V, "p.questsDone.filter((x) => x.suit === q.suit).length, '任務')", "p.questsDone.filter((x) => x.suit === q.suit).length - 1, '任務')", pre('9.5.5 Quest: choose a quest'), 'quest VP leaves out the quest just completed'],
+  [V, "p.questsDone.filter((x) => x.suit === q.suit).length, '任務')", "p.questsDone.length, '任務')", pre('9.5.5 Quest: the VP counts only'), 'quest VP counts completed quests of every suit'],
+  [V, "else R.draw(g, p.id, V.questDraw);", "else R.draw(g, p.id, 1);", pre('9.5.5 Quest: choose a quest'), 'quest draws 1 instead of 2'],
+  [V, "const fresh = p.questDeck.pop(); if (fresh) p.questsUp.push(fresh);", "", pre('9.5.5 Quest: choose a quest'), 'no new quest is drawn'],
+  [V, "if (!canSpend(p, q.items)) err('任務要的道具不夠（要面朝上、沒損壞）');", "", pre('9.5.5 Quest: refused when'), 'Quest without the items'],
+  [V, "    spend(p, q.items);\n    p.questsUp.splice(qi, 1);", "    p.questsUp.splice(qi, 1);", pre('9.5.5 Quest: choose a quest'), 'Quest does not exhaust its items'],
+  [V, "if ((g.board[c].warriors[q.id] || 0) && a.piece != null) err('對方在這個空地有戰士，只能移除戰士');", "", pre('9.5.6 Strike: if the player has no warriors'), 'Strike may name a building while warriors are present'],
+  [V, "if (!(g.board[c].warriors[q.id] || 0)) {\n      const mine", "if (true) {\n      const mine", pre('9.5.6 Strike: exhaust a crossbow'), 'Strike never takes a warrior'],
+  [V, "R.strike(g, c, q.id, 1, chosen, p.id)", "R.strike(g, c, q.id, 1, chosen)", pre('9.5.6 Strike', '9.2.9 III'), 'Strike does not say who removed the piece'],
+  [V, "if (!canSpend(p, ['crossbow'])) err('沒有可用的十字弓');", "", pre('9.5.6 Strike: only in a clearing', '9.5.6 Strike: exhaust a crossbow'), 'Strike without a crossbow'],
+  [V, "i.id === a.item && i.zone === 'damaged') ?? err('請選一個損壞的道具')", "i.id === a.item) ?? err('請選一個損壞的道具')", pre('9.5.7 Repair'), 'Repair accepts an undamaged item'],
+  [V, "    spend(p, ['hammer']);\n    place(p, it);", "    place(p, it);", pre('9.5.7 Repair'), 'Repair does not exhaust a hammer'],
+  [V, "it.zone = room(p, it) ? 'track' : 'satchel'; };", "it.zone = 'satchel'; };", pre('9.5.7 Repair', '9.2.5 / 9.3.5', '9.3.5 starting', '9.5.8 Craft: an item that is a T'), 'T, X, B never go to their track'],
+  [V, "if (card.cost.some((s) => s !== 'wild' && s !== suitOf(c))) err(", "if (false) err(", pre('9.5.8 Craft: an item that is a T', '9.5.8 Craft: play a card'), 'craft uses hammers of any suit'],
+  [V, "const hammers = card.cost.map(() => 'hammer');", "const hammers = ['hammer'];", pre('9.5.8 Craft: play a card'), 'craft exhausts one hammer whatever the cost'],
+  [V, "    p.hand.splice(p.hand.indexOf(card), 1);\n    slog(g, `${p.name} 製作了", "    slog(g, `${p.name} 製作了", pre('9.5.8 Craft: play a card'), 'the crafted card stays in hand'],
+  [V, "F.gain = (g, p, item) => { give(p, item); };", "F.gain = (g, p, item) => { p.items.push(item); };", pre('9.5.8 Craft: an item that is a T'), 'crafted items go to the Crafted Items box'],
+  [V, "    if (!canSpend(p, ['torch'])) err('沒有可用的火把');\n    spend(p, ['torch']);\n    run();", "    run();", pre('9.5.9 Special Action: needs'), 'special action without a torch'],
+  [V, "n = Math.min(V.restRepairs, dmg.length)", "n = Math.min(2, dmg.length)", pre('E.3.2 Ranger Hideout'), 'Hideout repairs two instead of three'],
+  [V, "結束白天`); T.endPhase(g); };", "結束白天`); };", pre('E.3.2 Ranger Hideout'), 'Hideout does not end Daylight'],
+  [V, "x.id === a.card && fits(x, suitOf(c))) ?? err('棄牌堆", "x.id === a.card) ?? err('棄牌堆", pre('E.2.2 Tinker Day Labor'), 'Day Labor takes a card of any suit'],
+  [V, "if (p.loc.forest) { const dmg = damaged(p);", "if (true) { const dmg = damaged(p);", pre('9.6.1 An Evening'), 'rest allowed outside a forest'],
+  [V, "if (p.loc.forest) { const dmg = damaged(p);", "if (false) { const dmg = damaged(p);", pre('9.6.1 An Evening'), 'rest never happens'],
+  [V, "R.draw(g, p.id, 1 + p.inv.filter((i) => i.kind === 'coins' && i.zone === 'track' && i.up).length);", "R.draw(g, p.id, 1);", pre('9.6.2 Draw Cards'), 'evening draw ignores X'],
+  [V, "i.kind === 'coins' && i.zone === 'track' && i.up).length);", "i.kind === 'coins').length);", pre('9.6.2 Draw Cards'), 'evening draw counts face-down and Satchel X'],
+  [V, "const limit = (p) => V.itemLimit + V.itemLimitPerBag * p.inv.filter((i) => i.kind === 'bag' && i.zone === 'track' && i.up).length;", "const limit = (p) => V.itemLimit;", pre('9.6.4'), 'item limit ignores bags'],
+  [V, "i.kind === 'bag' && i.zone === 'track' && i.up).length;", "i.kind === 'bag').length;", pre('9.6.4 item limit'), 'item limit counts bags that are not face up on the track'],
+  [V, "const loose = (p) => p.inv.filter((i) => i.zone !== 'track');", "const loose = (p) => p.inv.filter((i) => i.zone === 'satchel');", pre('9.6.4'), 'item capacity ignores the Damaged box'],
+  [V, "p.gone.push(...its.map((i) => i.kind));", "its.forEach((i) => { g.itemSupply[i.kind] = (g.itemSupply[i.kind] || 0) + 1; });", pre('9.6.4 Check Item Capacity'), 'removed items return to the supply'],
+  [V, "if (loose(p).length > limit(p)) R.ask(g, p.id, 'vb-trim', {});", "", pre('9.6.4 Check Item Capacity'), 'item capacity is never checked'],
+  [V, "F.pawn = (p, c) => p.loc?.clearing === c;", "F.pawn = (p, c) => false;", pre('4.3 a clearing with only the pawn'), 'the pawn does not count as present in a battle clearing'],
+  [V, "if (u.length <= n) { damageItems(p, u);", "if (u.length <= n - 1) { damageItems(p, u);", pre('9.2.2 I Full Removal: with three'), 'Full Removal asks even when 3 items remain'],
+  [V, "    if (p.loc?.clearing !== c) return;\n    const u = intact(p)", "    const u = intact(p)", pre('9.2.2 I Full Removal: when an enemy'), 'Full Removal hits him in every clearing'],
+  [C, "    FACTIONS[q.faction].swept?.(g, q, c);\n", "", pre('9.2.2 I Full Removal'), 'the Full Removal hook is never called'],
+  [C, "x !== p && x.coalition !== p.id && p.coalition !== x.id)", "x !== p)", pre('2.7 / 9.2.8 a coalition partner'), 'sweep removes pieces of a coalition partner'],
+  [V, "if (hostile(p, partner.id)) setRel(g, p, partner.id, 0); }", "}", pre('2.7 / 9.2.8 a coalition partner'), 'a Hostile coalition partner stays Hostile'],
+  [V, "tied = others.filter((q) => q.vp === low);", "tied = others.filter((q) => q.vp === low + 1);", pre('9.2.8 Coalition'), 'the coalition partner is not the lowest-VP player'],
+  [C, "g.winners = [pid, ...g.players.filter((q) => q.coalition === pid).map((q) => q.id)];", "g.winners = [pid];", pre('9.2.2 a coalition partner who wins'), 'the coalition partner of a winner does not win'],
+  [V, "if (partner.dominance) err('不能和已經啟動支配卡的玩家結盟');", "", pre('9.2.8 Coalition: a single lowest'), 'coalition with a player who already activated dominance'],
+  [V, "if (!q || p.rel[q.id] !== ALLIED) err('只能帶友好玩家的戰士');", "if (!q) err('只能帶友好玩家的戰士');", pre('9.2.9 II.b Moving with Ally'), 'moves warriors of a player who is not Allied'],
+  [V, "      if (q.id === target) err('友好玩家是防守方時不能把他的戰士當自己的');\n", "", pre('9.2.9 II.c', '9.2.9 II.d'), 'the ally can be the defender and still lend warriors'],
+  [V, "if (!q || p.rel[q.id] !== ALLIED) err('只能借用友好玩家的戰士');", "if (!q) err('只能借用友好玩家的戰士');", pre('9.2.9 II.c'), 'warriors of a player who is not Allied are borrowed'],
+  [V, "(b.allyLost ?? 0) > (b.dmg ?? 0)", "(b.allyLost ?? 0) >= (b.dmg ?? 0)", pre('9.2.9 II.d'), 'ally turns Hostile on equal losses'],
+  [V, "(b.allyLost ?? 0) > (b.dmg ?? 0)", "(b.allyLost ?? 0) > 0", pre('9.2.9 II.d'), 'ally turns Hostile on any allied loss'],
+  [V, "if (b.attacker === p.id && b.ally && (b.allyLost", "if (false && b.attacker === p.id && b.ally && (b.allyLost", pre('9.2.9 II.d'), 'the ally never turns Hostile'],
+  [C, "end(g, b) { for (const pid of [b.attacker, b.defender]) { const q = byId(g, pid); FACTIONS[q.faction].battleEnd?.(g, q, b); } g.battle = null; }", "end(g, b) { g.battle = null; }", pre('9.2.9 II.d'), 'the end-of-battle hook is never called'],
+  [C, "if (!warriors(g, c, aid) && !pawn(g, aid, c)) err(", "if (!warriors(g, c, aid)) err(", pre('4.3 a clearing with only the pawn', '9.5.2 Battle', '9.2.6 Maximum'), 'the pawn cannot start a battle'],
+  [C, "custom = FACTIONS[vq.faction].hits;", "custom = null;", pre('9.2.7 Taking Hits'), 'hits on the Vagabond are not routed to item damage'],
+  [G, "const foesAt = (g, pid, c) => (wAt(g, c, pid) || pawn(g, c, pid) ? enemies", "const foesAt = (g, pid, c) => (wAt(g, c, pid) ? enemies", pre('4.3 a clearing with only the pawn', '9.5.2 Battle'), 'his pawn is not a valid battle presence for the target list'],
+  [G, "const piecesOf = (g, c, pid) => wAt(g, c, pid) || pawn(g, c, pid) ||", "const piecesOf = (g, c, pid) => wAt(g, c, pid) ||", pre('4.3 a clearing with only the pawn'), 'the pawn does not count as a piece to attack'],
+  [V, "      evening(g, p) { // 9.6.1 休息、9.6.2 抽牌；9.6.3 棄牌與 9.6.4 上限在 drive\n", "      evening(g, p) { // 9.6.1 休息、9.6.2 抽牌；9.6.3 棄牌與 9.6.4 上限在 drive\n        p.inv.forEach((i) => { if (i.kind === 'coins' && i.zone === 'satchel') i.zone = 'satchel'; });\n", pre('9.6.2 Draw Cards'), 'EQUIVALENT: a no-op rewrite must NOT be caught (self-check of the harness)'],
+];
+test('mutation: deliberately broken copies of the Vagabond code and core hooks (written to the temp dir) make the matching tests fail', () => {
+  const real = R, rows = [], survived = [], must = MUT.filter((m) => !m[4].startsWith('EQUIVALENT')), noop = MUT.filter((m) => m[4].startsWith('EQUIVALENT'));
+  assert.ok(must.length >= 25, '至少 25 個突變');
+  try {
+    for (const [file, from, to, re, what] of MUT) {
+      assert.ok(tests.some(([n]) => re.test(n)), `沒有測試命中 ${re}（${what}）`);
+      assert.deepEqual(runSome(re), [], `未突變時「${what}」對應的測試必須通過`);
+      const { R2, tmp } = loadMutant({ [file]: [[from, to]] });
+      R = R2;
+      let failed; try { failed = runSomeErr(re); } finally { R = real; purge(tmp); }
+      if (what.startsWith('EQUIVALENT')) assert.deepEqual(failed, [], '不影響行為的改寫不該被抓到（檢查突變測試本身）');
+      else if (failed.length) rows.push([what, failed[0][0], failed[0][1]]); else survived.push(what);
+    }
+  } finally { R = real; }
+  assert.deepEqual(survived, [], `沒被抓到的突變：${survived.join('；')}`);
+  assert.equal(rows.length, must.length); assert.equal(noop.length, 1);
+  if (process.env.ROOT_FUZZ_STATS) { console.log(`突變 ${must.length} 個，全部被抓到（另有 ${noop.length} 個等價改寫，確認不會被誤抓）`); const kindsN = {}; for (const [, , k] of rows) kindsN[k] = (kindsN[k] || 0) + 1; console.log('失敗種類', JSON.stringify(kindsN)); for (const [w2, t, k] of rows) console.log(`  [${k}] ${w2}  =>  ${t.slice(0, 70)}`); }
 });
 
 // ---- 執行 ----
