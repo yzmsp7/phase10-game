@@ -1,6 +1,6 @@
 'use strict';
 // Root（Leder Games）規則引擎核心（純邏輯，無 I/O）：棋盤、統治、移動、戰鬥狀態機、製作、牌堆、支配卡、view。介面同 ninja.js（create / act / leave / autoPlay / view）。
-// 秋季地圖，2 到 4 人（3 人以上牌堆加入 4 張支配卡，5.1.3）。目前登記的派系只有貓咪貴族與飛鷹王朝，所以實際只能開 2 人局；新派系只要登記進 FACTIONS 就能開 3、4 人局。回合流程（貓咪貴族的鳥鳴/白天/傍晚、飛鷹王朝的詔令/動亂）不在這裡，之後的單元用下面的掛鉤接上來，不必改本檔：
+// 秋季地圖，2 到 4 人（3 人以上牌堆加入 4 張支配卡，5.1.3）。四個派系登記於 FACTIONS。回合流程（貓咪貴族的鳥鳴/白天/傍晚、飛鷹王朝的詔令/動亂）不在這裡，之後的單元用下面的掛鉤接上來，不必改本檔：
 //   ACT[type] = (g, p, a) => {}                      自由動作。只有 g.active 的玩家、且沒有待決定時才會被叫到；要扣行動數就在這裡呼叫 move / startBattle / craft
 //   PENDING[kind] = { respond, auto, view, stale?, empty? }  待決定。玩家的回覆動作 type 就是 kind；respond 要先驗證再改狀態（丟錯 = 沒動），act 會在 respond 成功後把它從佇列移除；stale 回傳 true = 排到它時已無意義，settle 直接丟掉（只能看公開資訊）；empty(g, pend, p) 回傳 true = 本人沒有任何合法的非放棄回覆（誘餌，見下）
 //   DRIVERS.push((g) => bool)                        pending 清空時輪詢；推進了就回傳 true。核心的戰鬥 driver 排第一，所以戰鬥中不會跑到階段流程
@@ -23,7 +23,6 @@
 //     const init = R.FACTIONS.eyrie.init; R.FACTIONS.eyrie.init = (g, p) => { init(g, p); p.decree = []; };   // init 已經用來設 leader，包起來不要蓋掉
 //     R.PRIVATE.push('supporters');
 // 約定：g.turn 是座位 index（server.js 用 g.players[g.turn].id）；g.active 是回合玩家的座位 index；pending[0] 是唯一能被回答的決定；棋子供應量由 board 現算，不存。
-// ponytail: 製作點用「空地 + 序號」計次，被打掉後同空地重蓋的新建築仍算「已用過」（正版是新棋子可再啟動）。要精確就給每棟建築 id。
 // 暗中資訊（1.2.1 手牌只有張數是公開的）：伏擊、反制、野戰醫院「每次都問」，要不要問只看公開資訊（攻擊方有沒有 Scouting Party、有沒有真的打出伏擊、要塞還在不在、有沒有貓咪貴族戰士被移除），不看手牌。
 //   沒有可打的牌時，這題是「誘餌」：pending 的公開部分仍只有 { who, kind }（含 inBattle），empty: true 只出現在本人那份 view。放棄不寫 log、不動任何狀態，所以旁人在 view / log / 棄牌堆 / seq / turnNo 上分不出誘餌和真問題。
 //   給 server 計時用的 API：decoy(g) = 目前的第一個待決定是誘餌；DECOY_MS = [最短, 最長] 毫秒（預設 900..4500，貼近真人思考時間，可改）。
@@ -53,7 +52,7 @@ const FACTIONS = {
 };
 const PRIVATE = ['hand'];
 
-const log = (g, m) => { g.log.push(m); if (g.log.length > 50) g.log.shift(); };
+const log = (g, m) => { g.logNo=(g.logNo ?? g.log.length)+1; g.log.push(m); if (g.log.length > 50) g.log.shift(); };
 const byId = (g, pid) => g.players.find((p) => p.id === pid);
 const seat = (g, pid) => g.players.findIndex((p) => p.id === pid);
 const has = (p, name) => p.persistent.some((c) => c.name === name); // 持續效果是公開的
@@ -156,7 +155,19 @@ function strike(g, c, pid, hits, chosen, by) {
   for (const t of chosen ?? piecesAt(g, c, pid).slice(0, hits - w).map((x) => x.type)) {
     for (const list of [cell.buildings, cell.tokens]) {
       const i = list.findIndex((x) => x.pid === pid && x.type === t);
-      if (i >= 0) { gone.push(...list.splice(i, 1)); break; }
+      if (i < 0) continue;
+      // craft() uses matching pieces from left to right. Removing the first
+      // retires its use and shifts every surviving piece one slot left.
+      if (t === FACTIONS[vq.faction].craft) {
+        g.crafted = g.crafted.filter(x => {
+          if (x.pid !== pid || x.clearing !== c) return true;
+          if (!x.index) return false;
+          x.index--;
+          return true;
+        });
+      }
+      gone.push(...list.splice(i, 1));
+      break;
     }
   }
   if (gone.length) { const q = byId(g, pid); FACTIONS[q.faction].removed?.(g, q, c, gone, by); }
@@ -273,11 +284,19 @@ const STEP = {
   foiled(g, b) { b.step = b.foil != null ? 'roll' : 'strike'; },
   strike(g, b) { dealHits(g, b, { [b.attacker]: 2 }, 'struck'); log(g, `${byId(g, b.defender).name} 的伏擊造成 2 個命中`); },
   struck(g, b) { b.step = warriors(g, b.clearing, b.attacker) || pawn(g, b.attacker, b.clearing) ? 'roll' : 'end'; }, // 4.3.1：攻擊方戰士與指示物全沒了就立刻結束（指示物移除不掉）
-  roll(g, b) { // 4.3.2：高的給攻擊方、低的給防守方；擲骰命中不超過己方戰士數，額外命中不受限
+  roll(g, b) {
+    // Interactive tables stop here. No die is sampled until this decision
+    // clears, including when a masked ambush answer is validated on a copy.
+    b.step = 'throwDice';
+    if (g.manualDice) ask(g, b.attacker, 'battle-roll');
+  },
+  throwDice(g, b) { // 4.3.2：高的給攻擊方、低的給防守方；擲骰命中不超過己方戰士數，額外命中不受限
     const cap = (pid) => FACTIONS[byId(g, pid).faction].cap?.(g, byId(g, pid), b) ?? warriors(g, b.clearing, pid); // 神秘遊俠：最大命中 = 未損壞的劍（9.2.6），0 = 毫無防備（9.2.4）
     const [d1, d2] = [die(g), die(g)], aw = cap(b.attacker), dw = cap(b.defender);
     const atk = byId(g, b.attacker), hi = Math.max(d1, d2), lo = Math.min(d1, d2), inv = FACTIONS[byId(g, b.defender).faction].guerrilla; // 8.2.2：防守方是森林聯盟時，高骰給防守方、低骰給攻擊方
     b.roll = [d1, d2];
+    // Public outcome survives battles that resolve entirely between two snapshots.
+    g.lastRoll = { id: (g.lastRoll?.id ?? 0) + 1, clearing: b.clearing, attacker: b.attacker, defender: b.defender, dice: b.roll };
     b.hit = {
       [b.attacker]: { rolled: Math.min(inv ? lo : hi, aw), extra: (dw === 0 ? 1 : 0) + (atk.faction === 'eyrie' && atk.leader === 'commander' ? 1 : 0) }, // 4.3.2 III Defenseless、7.8.3 Commander
       [b.defender]: { rolled: Math.min(inv ? hi : lo, dw), extra: 0 },
@@ -293,6 +312,7 @@ const STEP = {
   resolve(g, b) {
     const take = {};
     for (const pid of [b.attacker, b.defender]) { const h = b.hit[other(b, pid)]; take[pid] = (b.armor[pid] ? 0 : h.rolled) + h.extra; }
+    if (g.lastRoll) g.lastRoll.hits = { ...take };
     dealHits(g, b, take, 'end');
   },
   choose(g, b) {
@@ -476,6 +496,10 @@ const PENDING = {
       log(g, `${p.name} 反制了伏擊`);
     },
   },
+  'battle-roll': {
+    auto: () => ({ type: 'battle-roll' }),
+    respond() {}, // Only the trigger comes from the player. STEP.throwDice owns both values.
+  },
   'battle-effects': {
     view: (g, pend, p) => ({ options: effectOptions(g, g.battle, p.id) }),
     auto: () => ({ type: 'battle-effects', use: [] }),
@@ -636,14 +660,14 @@ function view(g, pid) {
     hand: me ? [...me.hand] : [],
     board: g.board, ruins: [...g.ruins],
     supply: Object.fromEntries(g.players.map((p) => [p.id, Object.fromEntries(Object.keys(FACTIONS[p.faction].total).map((t) => [t, supply(g, p.id, t)]))])),
-    itemSupply: g.itemSupply, deck: g.deck.length, discard: g.discard, availableDominance: g.availableDominance, log: g.log.slice(-30),
+    itemSupply: g.itemSupply, deck: g.deck.length, discard: g.discard, availableDominance: g.availableDominance, log: g.log.slice(-30), logNo: g.logNo ?? g.log.length,
     pending: head ? { who: head.who, kind: head.kind, ...own } : null,
     battle: b && { clearing: b.clearing, attacker: b.attacker, defender: b.defender, ambush: b.ambush, foil: b.foil, roll: b.roll },
   };
 }
 
 module.exports = {
-  create, act, leave, autoPlay, view, settle, decoy, DECOY_MS,
+  create, act, leave, autoPlay, view, settle, decoy, DECOY_MS, log,
   ruler, canMove, move, canPlace, place, supply, keepClearing,
   startBattle, craft, resetCrafting, draw, discardDownTo, score, ask, toDiscard, win, sweep, hospital, shift, strike, CRAFT,
   ACT, PENDING, DRIVERS, START, FACTIONS, PRIVATE,

@@ -48,6 +48,8 @@ function install(R, T) {
       if (!Array.isArray(pick) || pick.length !== pend.n) err(`木頭不夠每間鋸木廠放，請選 ${pend.n} 間`);
       for (const c of pick) { const i = left.indexOf(c); if (i < 0) err('選的空地沒有這麼多鋸木廠'); left.splice(i, 1); }
       for (const c of pick) R.place(g, p.id, c, 'wood');
+      const amounts=[...new Set(pick)].map(c=>'空地 '+c+' ×'+pick.filter(x=>x===c).length);
+      T.log(g, p.name+' 生產木材，'+amounts.join('、'));
     },
   };
 
@@ -65,6 +67,7 @@ function install(R, T) {
     if (card.suit !== 'bird') err('只能花鳥牌換額外行動');
     discard(g, p, card);
     g.ts.actionsLeft += M.birdBonus;
+    T.log(g, p.name+' 花鳥牌增加 '+M.birdBonus+' 次行動');
   });
 
   // ---- 6.5.1 戰鬥 ----
@@ -78,15 +81,22 @@ function install(R, T) {
     g.ts.marchLeft = 1;
   });
 
-  // ---- 6.5.3 招募：每間招募所 1 個戰士，一回合一次。供應不夠時由小號空地先放 ----
-  // ponytail: 供應不夠每間放時不讓玩家選誰放；25 個戰士、6 間招募所，實戰很少碰到。要選就比照 place-wood 加一個待決定。
-  T.act('recruit', day, (g, p) => spend(g, () => {
+  // Each recruiter has one slot. Legacy clients omit clearings and keep the deterministic default.
+  T.act('recruit', day, (g, p, a) => spend(g, () => {
     if (g.ts.recruited) err('每回合只能招募一次');
     const at = spots(g, p.id, 'recruiter');
     if (!at.length) err('地圖上沒有招募所');
     const n = Math.min(at.length, R.supply(g, p.id, 'warrior'));
     if (!n) err('供應區沒有戰士了');
-    for (const c of at.slice(0, n)) R.place(g, p.id, c, 'warrior', 1);
+    const slots = [...at], selected = a.clearings ?? at.slice(0, n);
+    if (!Array.isArray(selected) || selected.length !== n) err('請為每名可招募的戰士選擇招募所');
+    for (const c of selected) {
+      const index = slots.indexOf(c);
+      if (index < 0) err('這裡沒有可用的招募所');
+      slots.splice(index, 1);
+    }
+    for (const c of selected) R.place(g, p.id, c, 'warrior', 1);
+    T.log(g, p.name + ' 在空地 ' + selected.join('、') + ' 招募戰士');
     g.ts.recruited = true;
   }));
 
@@ -123,6 +133,8 @@ function install(R, T) {
       for (let i = 0; i < n; i++) tokens.splice(tokens.findIndex((t) => t.pid === p.id && t.type === 'wood'), 1);
     }
     R.place(g, p.id, c, type);
+    const sources=Object.entries(use).map(([x,n])=>'空地 '+x+' ×'+n);
+    T.log(g, p.name+' 在空地 '+c+' 建造'+NAME[type]+(sources.length?'，使用木材 '+sources.join('、'):''));
     R.score(g, p.id, M.points[type][onMap], `建造${NAME[type]}`);
   }));
 
@@ -134,6 +146,7 @@ function install(R, T) {
     if (!R.canPlace(g, p.id, c, 'wood')) err('供應區沒有木頭了');
     discard(g, p, card);
     R.place(g, p.id, c, 'wood');
+    T.log(g, p.name+' 在空地 '+c+' 加班，生產 1 木材');
   }));
 }
 

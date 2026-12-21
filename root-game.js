@@ -54,7 +54,7 @@ const byId = (g, pid) => g.players.find((p) => p.id === pid);
 const enemies = (g, pid) => g.players.filter((q) => q.id !== pid && q.in); // 離開的人不再是合法對象
 const foe = (g, pid) => (q) => q.coalition !== pid && byId(g, pid).coalition !== q.id; // 2.7：敵人 = 沒有和你結盟的另一位玩家（9.2.8）。只有牌面寫「敵人」的效果用它；戰鬥與 Codebreakers 寫的是「另一位玩家」，不用
 const has = (p, name) => p.persistent.some((c) => c.name === name);
-const log = (g, m) => { g.log.push(m); if (g.log.length > 50) g.log.shift(); };
+const log = R.log;
 const onMap = (g, pid, type) => R.FACTIONS[byId(g, pid).faction].total[type] - R.supply(g, pid, type);
 const wAt = (g, c, pid) => g.board[c].warriors[pid] || 0;
 const fits = (card, suit) => card.suit === suit || card.suit === 'bird'; // 2.1.1 鳥牌是萬用花色
@@ -243,6 +243,7 @@ R.view = (g, pid) => {
   const v = view0(g, pid), me = byId(g, pid);
   v.ts = g.ts ? { phase: g.phase, ...structuredClone(g.ts) } : null;
   v.turnNo = g.turnNo;
+  if (g.lastRoll) v.lastRoll = structuredClone(g.lastRoll);
   v.rulers = Object.fromEntries(CL.map(c => [c, R.ruler(g, c)]));
   if (me) {
     v.spentCraft = g.crafted.filter(x => x.pid === pid).map(x => x.clearing);
