@@ -1334,6 +1334,9 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
 
 // --- HTTP 冒煙測試 ---
 (async () => {
+  const fs=require('node:fs'),paths=require('node:path');
+  const saveDir=fs.mkdtempSync(paths.join(require('node:os').tmpdir(),'root-http-'));
+  process.env.ROOT_SAVE_DIR=saveDir;
   const server = require('./server');
   await new Promise((res) => server.listen(0, res));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -1533,7 +1536,7 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
     assert.deepEqual(world.map, data.MAP.slice(1));
     assert.deepEqual(world.river, data.RIVER);
     assert.deepEqual(world.factions.map(f => f.id), ['marquise', 'eyrie', 'alliance', 'vagabond']);
-    for (const file of ['three.js','stage.js','models.js','forest.js','stage.css','layout.js','catalog.js','choices.js','live.js','table.js','table.css']) {
+    for (const file of ['three.js','stage.js','models.js','forest.js','stage.css','layout.js','catalog.js','choices.js','live.js','table.js','table.css','art.js','sound.js','controls.js','dice.js']) {
       const r = await fetch(base + '/assets/woodland/' + file);
       assert.equal(r.status, 200);
       assert.match(r.headers.get('content-type'), file.endsWith('.css') ? /css/ : /javascript/);
@@ -1572,6 +1575,45 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
       assert.equal((await post('leave',a)).status,200);
       assert.ok(!server.rooms.has(a.code));
     }
+  }
+  { // Mixed human and computer room.
+    const a=(await post('create',{name:'房主',kind:'root'})).json;
+    const b=(await post('join',{name:'隊友',code:a.code})).json;
+    assert.equal((await post('settings',{...a,difficulty:'hard'})).status,200);
+    assert.equal((await post('settings',{...a,difficulty:'fake'})).status,400);
+    assert.equal((await post('addBot',{...b,faction:'alliance'})).status,400);
+    assert.equal((await post('addBot',{...a,faction:'alliance'})).status,200);
+    assert.equal((await post('addBot',{...a,faction:'alliance'})).status,400);
+    assert.equal((await post('addBot',{...a,faction:'vagabond'})).status,200);
+    const view=await sseOnce(a);
+    assert.equal(view.settings.difficulty,'hard');
+    assert.equal((await post('removeBot',{...a,id:view.players[3].id})).status,200);
+    assert.equal((await post('start',a)).status,200);
+    assert.equal((await sseOnce(b)).game.players.length,3);
+    assert.equal((await post('rootSave',b)).status,400);
+    assert.equal((await post('rootSave',a)).status,200);
+    const first=await sseOnce(a),second=await sseOnce(b);
+    assert.notEqual(first.checkpoint.key,second.checkpoint.key);
+    assert.ok(!JSON.stringify(first).includes(second.checkpoint.key));
+    const resumeA=(await post('rootLoad',first.checkpoint)).json;
+    const resumeB=(await post('rootLoad',second.checkpoint)).json;
+    assert.equal(resumeA.code,resumeB.code);
+    assert.notEqual(resumeA.token,resumeB.token);
+    const paused=await sseOnce(resumeA);
+    assert.equal(paused.waitingForSeats,true);
+    assert.equal(paused.turnLeft,null);
+    assert.deepEqual(paused.game,first.game);
+    assert.equal((await post('rootContinue',resumeB)).status,400);
+    const onlineA=await fetch(base+'/api/events?code='+resumeA.code+'&token='+resumeA.token);
+    const rejoined=await sseOnce(resumeB);
+    assert.ok(!rejoined.waitingForSeats);
+    assert.deepEqual(rejoined.game.hand,second.game.hand);
+    await onlineA.body.cancel();
+    await post('leave',resumeA);await post('leave',resumeB);
+    fs.unlinkSync(paths.join(saveDir,first.checkpoint.id+'.json'));
+    fs.rmdirSync(saveDir);
+    assert.equal((await post('rootLoad',{id:'../no',key:'no'})).status,400);
+    await post('leave',a);await post('leave',b);
   }
   { // Root：2 人、等待室選派系（不重複）、開局各看各的、伏擊「一律問」的答覆由 server 統一延遲（不然秒回 = 沒牌）
     const RT = require('./root-game'), saved = [...RT.DECOY_MS]; RT.DECOY_MS[0] = 250; RT.DECOY_MS[1] = 450; // 測試縮短等待，邏輯不變
@@ -1619,6 +1661,20 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
         const applied = Date.now(), ms = applied - tw; // 到點處理的時刻：它之前收到的才算「等待期間」
         // 收下答覆不廣播，所以等待期間（題目出現之後、到點處理之前）攻擊方一筆快照都不該收到：多一筆就量得到防守方在第幾毫秒答的。有收到才比內容（去重後的集合要相同），最後一筆是到點處理後的結果，不算等待期間
         const waiting = [...new Set(seen.filter((s) => s.at < applied - 30).map((s) => JSON.stringify({ p: s.game.pending, h: s.game.players.map((x) => x.handCount), l: s.game.log.slice(-2), d: s.game.discard })).map((s) => s.replace(/"who":"[0-9a-f]{8}"/g, '"who":"_"')))];
+        if (!hasAmbush) {
+          assert.equal(g.pending[0]?.kind, 'battle-roll');
+          assert.equal(g.pending[0].who, M.id);
+          assert.equal(g.battle.roll, null);
+          const attacker=room.players.find(x=>x.id===M.id);
+          const action={type:'battle-roll'}, version=g.turnNo;
+          assert.equal((await post('act',{code:a.code,token:owner.token,version,action})).status,400);
+          const throwDice=()=>post('act',{code:a.code,token:attacker.token,version,action});
+          assert.equal((await throwDice()).status,200);
+          assert.equal((await throwDice()).status,400);
+          assert.equal(g.lastRoll.id,1);
+          assert.equal(g.lastRoll.dice.length,2);
+          assert.ok(g.lastRoll.dice.every(n=>Number.isInteger(n)&&n>=0&&n<=3));
+        }
         return { ms, waiting, question: question.length };
       };
       const real = await duel(true), decoy = await duel(false);
@@ -1717,7 +1773,7 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
       assert.equal((await post('faction', { ...e, faction: f1 })).status, 200, '被移出的人放掉他選的派系');
       assert.equal((await post('changeKind', { ...a, kind: 'phase10' })).status, 200); assert.equal((await post('changeKind', { ...a, kind: 'root' })).status, 200);
       assert.ok(room.players.every((p) => p.faction === undefined), '換遊戲再換回來，舊的選擇不留著');
-      assert.equal((await post('addBot', a)).status, 400, '一般 Root 房間不開放練習對手');
+      assert.equal((await post('addBot', a)).status, 400, '新增電腦必須指定派系');
       const solo = (await post('create', { name: 'solo', kind: 'root' })).json;
       assert.equal((await post('start', solo)).status, 400, '1 人不能開'); assert.equal(server.rooms.get(solo.code).game, null);
     }

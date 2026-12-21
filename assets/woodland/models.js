@@ -233,9 +233,10 @@ export function actor(parent,i) {
   gear(tool,i);
   const tilt=tool.rotation.z;
   bake(tool,true);
-  function pose(t,walk=0,swing=0,hurt=0) {
+  function pose(t,walk=0,swing=0,hurt=0,win=false) {
     const phase=t*11, step=Math.sin(phase)*walk;
     hips.position.y=.69+.023*Math.sin(t*2.63+i)+.093*walk*Math.abs(Math.sin(phase));
+    if(win)hips.position.y+=.36*Math.abs(Math.sin(t*3.5));
     hips.rotation.z=-hurt*.24;
     hips.rotation.y=swing*.322;
     hand.rotation.x=swing*(i===2?1.03:i===3?1.63:2.51);
@@ -247,7 +248,7 @@ export function actor(parent,i) {
       const s=j===0?-1:1;
       legs[j].rotation.x=step*s*.743;
       arms[j].rotation.x=-.068-step*s*.439+(j?(i===2?-swing*.92:0):-swing*1.056);
-      arms[j].rotation.z=s*(.254+.067*Math.cos(t*2.63+i)+hurt*.74)+(j?0:swing*.19);
+      arms[j].rotation.z=s*(.254+.067*Math.cos(t*2.63+i)+hurt*.74+(win?1.97:0))+(j?0:swing*.19);
     }
   }
   return {root,pose};

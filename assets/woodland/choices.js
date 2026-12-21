@@ -39,7 +39,7 @@ const RootChoices = (() => {
   const opt = (value,label,loc) => ({value,label,loc});
   const numbers = (n,start=1) => Array.from({length:n-start+1},(_,i)=>opt(i+start,String(i+start)));
   const unique = xs => [...new Set(xs)];
-  const cards = list => list.map(c=>({...opt(c.id,suit[c.suit]+' · '+label(c.name)),cardId:c.id}));
+  const cards = list => list.map(c=>({...opt(c.id,suit[c.suit]+' · '+label(c.name)),cardId:c.id,card:c}));
   const gear = i => item[i.kind]+' #'+i.id+(i.zone==='damaged'?' 損壞':i.zone==='track'?' 軌道':' 背包內')+(i.up?'':' 耗盡');
   const fits = (card,s) => card.suit==='bird' || card.suit===s;
   const choose = function*(title,options) { return yield {title,options}; };
@@ -54,6 +54,34 @@ const RootChoices = (() => {
     return out;
   }
 
+  // Keep one option per clearing even when several tokens can come from it.
+  // In a build these are in breadth-first order from the site, nearest first.
+  function* allocate(kind,places,count,site) {
+    const sources=unique(places).map(c=>({c,limit:places.filter(x=>x===c).length}));
+    const picked=[];
+    while(picked.length<count){
+      const options=sources.filter(({c,limit})=>picked.filter(x=>x===c).length<limit)
+        .map(({c})=>opt(c,'空地 '+c,'c'+c));
+      const c=yield {title:kind,options,allocation:{kind,sources,count,site,picked:picked.slice()}};
+      picked.push(c);
+    }
+    return picked;
+  }
+
+  // One shortest road route per source, in the same nearest-first order
+  // used by automatic payment. The destination must also be ruled.
+  function woodRoutes(g,D,site,owner){
+    const routes=new Map();
+    if(!owner||g.rulers[site]!==owner)return routes;
+    routes.set(site,[site]);
+    for(const [c,route] of routes){
+      for(const next of D.map[c].adj){
+        if(g.rulers[next]===owner&&!routes.has(next))routes.set(next,[next,...route]);
+      }
+    }
+    return routes;
+  }
+
   function* decide(g,D) {
     const {me,hand,players,board,ts,pending:p}=g, mine=players.find(q=>q.id===me);
     const by=id=>players.find(q=>q.id===id), others=players.filter(q=>q.in && q.id!==me);
@@ -63,7 +91,8 @@ const RootChoices = (() => {
     const woods=fs=>fs.map(f=>opt(f,'森林 '+f+'（'+D.forests[f].join('、')+'）','f'+f));
     const where=(title,cs)=>choose(title,places(cs));
     const target=(ids,title='選擇對象',pass=false)=>choose(title,[...(pass?[opt(null,'不帶盟友')]:[]),...ids.map(id=>opt(id,by(id).name))]);
-    const inventory=(ids)=>ids.map(id=>opt(id,gear(mine.inv.find(i=>i.id===id))));
+    const gearOption=(i,suffix='')=>({...opt(i.id,gear(i)+suffix),icons:[i.kind]});
+    const inventory=ids=>ids.map(id=>gearOption(mine.inv.find(i=>i.id===id)));
     function* move(moves) {
       const from=yield* where('從哪裡出發？',unique(moves.map(m=>m.from)));
       const to=yield* where('移到哪裡？',moves.filter(m=>m.from===from).map(m=>m.to));
@@ -96,9 +125,10 @@ const RootChoices = (() => {
           if(type!=='outrage'||!opts.length) opts.push(opt(null,type==='outrage'?'沒有符合的牌，展示手牌':'略過'));
           a.card=yield* choose(names[type],opts); break;
         }
+        case 'battle-roll': break;
         case 'battle-effects': a.use=yield* many('使用戰鬥效果',p.options.map(x=>opt(x,label(x))),p.options.length,true); break;
         case 'hits': a.pieces=yield* many('移除棋子',p.options.map(t=>opt(t,piece[t])),p.n); break;
-        case 'place-wood': a.clearings=yield* many('生產木材',places(p.clearings),p.n); break;
+        case 'place-wood': a.clearings=yield* allocate('生產木材',p.clearings,p.n); break;
         case 'discard': a.cards=yield* many('捨棄手牌',cards(hand),p.n); break;
         case 'supporters-trim': a.cards=yield* many('捨棄支持者',cards(g.supporters.filter(c=>p.cards.includes(c.id))),p.n); break;
         case 'burrow-bank':
@@ -167,18 +197,21 @@ const RootChoices = (() => {
       const available=ts.actionsLeft>0;
       if((available||ts.marchLeft)&&g.moves.length) act('march',ts.marchLeft?'行軍 · 免費第二步':'行軍',()=>move(g.moves));
       if(available && fields.length) act('battle','戰鬥',()=>battle(fields));
-      if(available && !ts.recruited && supply.warrior && all.some(c=>count(c,'recruiter'))) simple('recruit','招募');
-      const wood=c=>{
-        const connected=new Set([c]);
-        for(const from of connected) for(const to of D.map[from].adj) if(own(to)) connected.add(to);
-        return [...connected].flatMap(x=>Array(count(x,'wood')).fill(x));
-      };
+      const posts=all.flatMap(c=>Array(count(c,'recruiter')).fill(c));
+      if(available && !ts.recruited && supply.warrior && posts.length) act('recruit','招募',function*(){
+        if(posts.length<=supply.warrior) return {};
+        return {clearings:yield* allocate('分配新兵',posts,supply.warrior)};
+      });
+      const wood=c=>[...woodRoutes(g,D,c,me).keys()].flatMap(x=>Array(count(x,'wood')).fill(x));
       const cost=t=>D.cat.costs[6-supply[t]], sites=t=>all.filter(c=>own(c)&&free(c)>0&&wood(c).length>=cost(t));
       const types=['sawmill','workshop','recruiter'].filter(t=>supply[t]&&sites(t).length);
       if(available && types.length) act('build','建造',function*(){
         const building=yield* choose('建造什麼？',types.map(t=>opt(t,piece[t]+' · '+cost(t)+' 木 · +'+D.cat.points[t][6-supply[t]]+' 分')));
-        const clearing=yield* where('選擇工地',sites(building)), payment={};
-        for(const c of yield* many('支付木材',places(wood(clearing)),cost(building))) payment[c]=(payment[c]||0)+1;
+        const clearing=yield* choose('選擇工地',places(sites(building)).map(o=>({
+          ...o,label:`空地 ${o.label} · 空 ${free(o.value)} 格 · 可用 ${wood(o.value).length} 木`
+        }))), payment={};
+        const picked=yield* allocate('支付木材',wood(clearing),cost(building),{building,clearing});
+        for(const c of picked) payment[c]=(payment[c]||0)+1;
         return {building,clearing,wood:payment};
       });
       const mills=all.filter(c=>count(c,'sawmill')&&match(c).length);
@@ -230,7 +263,7 @@ const RootChoices = (() => {
       function organize(type,label,cs,price) {
         const allowed=cs.filter(c=>supporters(c).length>=price(c));
         if(allowed.length) act(type,label,function*(){
-          const clearing=yield* choose(label+'的空地',places(allowed).map(o=>({...o,label:o.label+' · '+price(o.value)+' 張'})));
+          const clearing=yield* choose(label+'的空地',places(allowed).map(o=>({...o,label:o.label+' · '+price(o.value)+' 張支持者'})));
           return {clearing,cards:yield* many('支付支持者',cards(supporters(clearing)),price(clearing))};
         });
       }
@@ -240,7 +273,7 @@ const RootChoices = (() => {
       if(day && hand.length) {
         const eligible=hand.filter(x=>bases.some(s=>fits(x,s)));
         if(supply.warrior && eligible.length) pay('train','訓練軍官',eligible);
-        pay('mobilize',!bases.length&&g.supporters.length>=D.alliance.stackCap?'動員 · 支持者已滿，將棄牌':'動員支持者',hand);
+        pay('mobilize',!bases.length&&g.supporters.length>=D.alliance.stackCap?'動員 · 支持者已滿，將棄牌':'動員手牌為支持者',hand);
       }
     }
     if(vb) {
@@ -275,11 +308,11 @@ const RootChoices = (() => {
           const id=yield* target(present,'協助哪一方？'), take=unique(by(id).items);
           const card=yield* choose('贈送手牌',cards(match(here)));
           const use=yield* choose('耗盡一件道具',inventory(ids(ready)));
-          return {target:id,card,item:use,take:take.length?yield* choose('拿取道具',[opt(null,'不拿取'),...take.map(k=>opt(k,item[k]))]):null};
+          return {target:id,card,item:use,take:take.length?yield* choose('拿取道具',[opt(null,'不拿取'),...take.map(k=>({...opt(k,item[k]),icons:[k]}))]):null};
         });
         const quests=mine.questsUp.filter(q=>q.suit===at(here)&&q.items.every(k=>have(k)>=q.items.filter(t=>t===k).length));
         if(quests.length) act('quest','完成任務',function*(){
-          const quest=yield* choose('選擇任務',quests.map(q=>opt(q.id,label(q.name)+' · '+q.items.map(k=>item[k]).join('、'))));
+          const quest=yield* choose('選擇任務',quests.map(q=>({...opt(q.id,label(q.name)+' · '+q.items.map(k=>item[k]).join('、')),icons:q.items})));
           return {quest,reward:yield* choose('任務獎勵',[opt('cards','抽兩張牌'),opt('vp','獲得 '+(1+mine.questsDone.filter(q=>q.suit===at(here)).length)+' 分')])};
         });
         if(have('crossbow')&&present.length) act('strike','射擊 · 十字弓',function*(){
@@ -299,7 +332,7 @@ const RootChoices = (() => {
       });
       const movable=ready.filter(i=>D.track[i.kind]&&(i.zone==='track'||ready.filter(x=>x.kind===i.kind&&x.zone==='track').length<D.track[i.kind]));
       if(movable.length) act('arrange','整理背包',function*(){
-        const id=yield* choose('搬移道具',movable.map(i=>opt(i.id,gear(i)+(i.zone==='track'?' → 背包':' → 軌道'))));
+        const id=yield* choose('搬移道具',movable.map(i=>gearOption(i,i.zone==='track'?' → 背包':' → 軌道')));
         return {item:id,to:movable.find(i=>i.id===id).zone==='track'?'satchel':'track'};
       });
     }
@@ -326,19 +359,47 @@ const RootChoices = (() => {
         });
     }
     if(g.canEnd) simple('end-phase',dawn?'進入白天':'結束白天');
-    const key=yield* choose(dawn?'鳥鳴行動':'白天行動',modes.map(m=>opt(m.key,m.label)));
+    const tools=vb?{move:'boot',battle:'sword',explore:'torch',special:'torch',strike:'crossbow',repair:'hammer',craft:'hammer'}:{};
+    const key=yield* choose(dawn?'鳥鳴行動':'白天行動',modes.map(m=>({
+      ...opt(m.key,m.label),...(tools[m.key]?{icons:[tools[m.key]]}:{})
+    })));
     return {type:key,...yield* modes.find(m=>m.key===key).fn()};
   }
   function draft(g,D,path) {
     const gen=decide(g,D), trail=[];
-    let step=gen.next();
+    let step=gen.next(),allocation;
     for(const i of path) {
       const option=step.value.options[i];
+      allocation=step.value.allocation;
       trail.push({...option,title:step.value.title});
       step=gen.next(option.value);
     }
-    return step.done?{trail,action:step.value,options:[]}:{trail,...step.value};
+    if(!step.done)return {trail,...step.value};
+    const result={trail,action:step.value,options:[]};
+    if(allocation)result.allocation={...allocation,picked:[...allocation.picked,trail.at(-1).value]};
+    return result;
   }
-  return {draft,suit,item,col,piece,leader,hero,gear,label,labels,description};
+
+  // Rebuild indices from clearing ids because full sources disappear from the options.
+  function adjust(g,D,path,allocation,change) {
+    const {picked,count,sources}=allocation;
+    const next=path.slice(0,path.length-picked.length);
+    const ids=picked.slice();
+    if(change==='fill'){
+      for(const {c,limit} of sources){
+        const left=limit-ids.filter(x=>x===c).length;
+        ids.push(...Array(Math.min(count-ids.length,left)).fill(c));
+      }
+    }else if(change==='clear') ids.length=0;
+    else if(change>0 && ids.length<count) ids.push(change);
+    else if(change<0 && ids.includes(-change))ids.splice(ids.lastIndexOf(-change),1);
+    for(const c of ids){
+      const i=draft(g,D,next).options.findIndex(o=>o.value===c);
+      if(i<0)return path;
+      next.push(i);
+    }
+    return next;
+  }
+  return {draft,adjust,woodRoutes,suit,item,col,piece,leader,hero,gear,label,labels,description};
 })();
 if(typeof module!=='undefined') module.exports=RootChoices;

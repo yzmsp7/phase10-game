@@ -1200,6 +1200,9 @@ body.root-mode{--bg:#0d2216;--panel:#17382a;--panel2:#214d39;--ink:#f4f1e6;--mut
 <script src="/assets/woodland/layout.js"></script>
 <script src="/assets/woodland/catalog.js"></script>
 <script src="/assets/woodland/choices.js"></script>
+<script src="/assets/woodland/art.js"></script>
+<script src="/assets/woodland/controls.js"></script>
+<script src="/assets/woodland/sound.js"></script>
 <script src="/assets/woodland/table.js"></script>
 <script src="/second-wind-data.js"></script>
 <script>
@@ -1447,7 +1450,7 @@ const catAv = (idx, isLeader = false, lg = false) => {
     <path d="M13.5 23c1 .9 2 .9 2.5 0 .5.9 1.5.9 2.5 0" fill="none" stroke="${b.fur === '#332d3a' ? '#e4cdb6' : '#3a2214'}" stroke-width="1.1" stroke-linecap="round"/>
     ${crown}</svg>`;
 };
-const urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
+let urlRoom = (new URLSearchParams(location.search).get('room') || '').toUpperCase();
 const urlGame = Object.hasOwn(GAMES, new URLSearchParams(location.search).get('game')) ? new URLSearchParams(location.search).get('game') : 'phase10';
 const folds = new Set(); // 展開中的摺疊區塊：render 會重建 DOM，<details> 的開合會被洗掉，所以自己存
 const fold = (key, title, body) => `<button class="fold" data-a="fold" data-v="${key}" aria-expanded="${folds.has(key)}">${title}</button>${folds.has(key) ? `<div class="foldb">${body}</div>` : ''}`;
@@ -1625,15 +1628,23 @@ function connect() {
       store.set(sess);
       history.replaceState(null, '', `/?room=${d.code}&game=${d.kind}`);
     }
+    if(d.checkpoint) RootTable.remember(d);
+    if(d.kind==='root'&&d.game&&snap?.code===d.code&&!snap.game)RootTable.dealOnStart(d.code);
     snap = d; dl = d.turnLeft == null ? null : Date.now() + d.turnLeft; // 伺服器傳剩餘毫秒，用本機時鐘算期限
     if (!document.activeElement?.matches?.('select,#rmRenameIn') && !drag && !maRoDrag) render(); else tick();
     playRx(d.rx); // 要在 render 之後：玩家卡是剛重建的，位置才對
   };
-  es.onerror = () => { if (es.readyState === EventSource.CLOSED) { toast('連線中斷或房間已過期'); exit(); } };
+  es.onerror = (e) => { if (e.target === es && es.readyState === EventSource.CLOSED) { toast('連線中斷或房間已過期'); exit(); } };
 }
+// A navigation closes the stream locally. Keep the seat token for the next page.
+const closeRoomStream=()=>{ es?.close(); es=null; };
+window.addEventListener('beforeunload', closeRoomStream);
+window.addEventListener('pagehide', closeRoomStream);
+window.addEventListener('pageshow', e => { if(e.persisted && sess && !es) connect(); });
 // 手機切去別的 App 再回來，iOS 的 EventSource 常常是死的 → 回前景一律重連
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sess) connect(); });
 function exit() {
+  if(sess?.kind==='root'){urlRoom='';pick='root';lb.tab='create';}
   es?.close(); sess = snap = null; xs = { target: null, v: null, give: null }; resetMs(); resetMa(); sel.clear(); slots = {}; los = {}; rxOpen = false; histFor = null; sheet = false; folds.clear(); lb.rmRename = false; lb.rmSwitch = false; lb.rmQr = false; store.set(null);
   history.replaceState(null, '', '/'); render(); fetchRooms(true);
 }
@@ -1848,7 +1859,7 @@ function lobby() {
     </button>`;
   }).join('')}</div>`;
 
-  const heroArt = MT.arts ? `<div class="lb-hero-art">${MT.arts.map((src) => `<img src="${src}" alt="" loading="lazy">`).join('')}</div>`
+  const heroArt = kind==='root' ? `<div class="lb-hero-art">${RootCatalog.factions.map(f=>RootArt.face(f.key)).join('')}</div>` : MT.arts ? `<div class="lb-hero-art">${MT.arts.map((src) => `<img src="${src}" alt="" loading="lazy">`).join('')}</div>`
     : kind === 'cats' ? `<div class="lb-hero-art">${catAv(0, true, true)}${catAv(1, false, false)}</div>` : '';
   const hero = `<div class="lb-hero" style="--gc1:${MT.c1};--gc2:${MT.c2};--ga:${MT.accent}">
     ${MT.bg ? `<div class="lb-hero-bg" style="background-image:url('${MT.bg}')"></div>` : ''}
@@ -1867,8 +1878,10 @@ function lobby() {
     <div class="how">${MT.how.map(([ic, tx]) => `<div><span>${ic}</span>${tx}</div>`).join('')}</div>
     ${kind === 'root' ? `<div class="wt-practice" id="practice">
       <b>單人練習</b>　選擇你要操作的派系，與三位電腦對戰。練習不限時。
-      <div class="row">${RootCatalog.factions.map(f=>`<button data-a="rtPractice" data-v="${f.key}">${f.name}</button>`).join('')}</div>
-      <a href="/woodland">查看四派 3D 角色與地圖　↗</a></div>` : ''}
+      <label class="wt-diff">電腦難度 <select id="rtDifficulty">${Object.entries(RootTable.levels).map(([k,t])=>`<option value="${k}" ${(RootTable.level===k)?'selected':''}>${t}</option>`).join('')}</select></label>
+      <div class="row">${RootCatalog.factions.map(f=>`<button data-a="rtPractice" data-v="${f.key}">${RootArt.face(f.key)}${f.name}</button>`).join('')}</div>
+      ${RootTable.saved()}
+      ${RootCatalog.cards?'<button data-a="rtAlbum">卡牌圖鑑</button>　':''}<a href="/woodland">查看四派 3D 角色與地圖　↗</a></div>` : ''}
     <div style="margin-top:4px">${fold('howto', `查看 ${GM.name} 完整玩法`, gameRulesHtml(kind))}</div>
   </div>`;
 
@@ -1935,7 +1948,7 @@ function lobby() {
 function room() {
   const s = snap, host = s.me === s.host, n = s.players.length, st = s.settings;
   const fj = s.kind === 'fuji', ct = s.kind === 'cats', mn = s.kind === 'manila', mg = s.kind === 'magical', nj = s.kind === 'ninja', ro = s.kind === 'root';
-  const hasBot = mn || mg, GM = GAMES[s.kind], MT = GAME_META[s.kind];
+  const hasBot = mn || mg || ro, GM = GAMES[s.kind], MT = GAME_META[s.kind];
   const link = inviteLink(s.code, s.kind), need = Math.max(0, s.min - n);
   const humans = s.players.filter((p) => !p.bot).length;
   const myPlayer = s.players.find((p) => p.id === s.me);
@@ -1991,6 +2004,9 @@ function room() {
     <div style="margin-top:4px">${fold('rules', `完整玩法（${GM.name}）`, gameRulesHtml(s.kind))}</div>
   </div>`;
 
+  const rtBots = ro && host ? `<div class="panel"><h2>電腦對手</h2>
+    ${n<s.max?`<div class="row">${s.factions.filter(f=>!s.players.some(x=>x.faction===f.key)).map(f=>`<button class="ghost" data-a="rtBot" data-v="${f.key}">＋ ${f.name}</button>`).join('')}</div>`:''}
+    <div class="row" style="margin-top:12px">難度 ${Object.entries(RootTable.levels).map(([key,t])=>`<button class="${(st.difficulty||'normal')===key?'':'ghost'}" data-a="rtLevel" data-v="${key}">${t}</button>`).join('')}</div></div>` : '';
   const needFaction = ro && n > s.factions.filter(f => !f.manual || s.players.some(p => p.faction === f.key)).length;
   const rtFac = ro ? `<div class="panel"><h2>選擇派系</h2><div class="row">${[...s.factions.map(f => [f.key, f.name]), ['', '隨機']].map(([f, t]) => {
     const on = (myPlayer?.faction ?? '') === f, taken = !!f && s.players.some((x) => x.id !== s.me && x.faction === f);
@@ -2015,7 +2031,7 @@ function room() {
   </div>
   ${switchPanel}
   <div class="panel">
-    <div class="rhd"><h2>玩家 ${n}/${s.max}</h2><div class="row" style="gap:6px">${host && hasBot && n < s.max ? '<button class="ghost rm-smbtn" data-a="addBot">🤖 +電腦</button>' : ''}${host && n > 1 ? '<button class="ghost rm-smbtn" data-a="shuffle">🔀 排位子</button>' : ''}</div></div>
+    <div class="rhd"><h2>玩家 ${n}/${s.max}</h2><div class="row" style="gap:6px">${host && hasBot && !ro && n < s.max ? '<button class="ghost rm-smbtn" data-a="addBot">🤖 +電腦</button>' : ''}${host && n > 1 ? '<button class="ghost rm-smbtn" data-a="shuffle">🔀 排位子</button>' : ''}</div></div>
     ${renameRow}
     ${s.players.map((p, idx) => `<div class="pl" data-pid="${p.id}">
       <span class="rm-seat" title="座位順序">#${idx + 1}</span>
@@ -2026,9 +2042,9 @@ function room() {
         : `${host && p.id !== s.me ? `<button class="ghost rm-smbtn" data-a="rmKick" data-v="${p.id}" aria-label="移出 ${esc(p.name)}">移出</button>` : ''}<span class="dot ${p.online ? 'on' : ''}" role="img" aria-label="${p.online ? '在線' : '離線'}" style="margin:0"></span>`}
     </div>`).join('')}
     <div class="rm-prog" aria-hidden="true"><div class="rm-prog-fill" style="width:${progPct}%"></div></div>
-    <p class="mute" style="margin:4px 0 0;font-size:var(--s1)">${need ? (host && hasBot ? `再邀請 ${need} 位朋友，或點「🤖 +電腦」補位就能開始（${rng} 人）` : `再邀請 ${need} 位朋友就能開始（${rng} 人）`) : needFaction ? '隨機派系不足，請先選擇尚未被選走的森林聯盟或神秘遊俠。' : host ? '人數已達標，隨時可以開始遊戲！' : '人數已達標，等待房主按下開始…'}</p>
+    <p class="mute" style="margin:4px 0 0;font-size:var(--s1)">${need ? (host && hasBot ? `再邀請 ${need} 位朋友，或新增電腦對手補位就能開始（${rng} 人）` : `再邀請 ${need} 位朋友就能開始（${rng} 人）`) : needFaction ? '隨機派系不足，請先選擇尚未被選走的森林聯盟或神秘遊俠。' : host ? '人數已達標，隨時可以開始遊戲！' : '人數已達標，等待房主按下開始…'}</p>
   </div>
-  ${rtFac}${rulesPanel}
+  ${rtFac}${rtBots}${rulesPanel}
   <div class="cta"><div class="row"><button class="ghost" data-a="leave" style="min-height:48px">離開</button>${host ? `<span class="w" data-why="${need ? `至少需要 ${s.min} 人` : needFaction ? '請先分配好派系' : ''}"><button data-a="start" ${need || needFaction ? 'disabled' : ''}>開始遊戲</button></span>` : '<span class="mute" style="flex:1;text-align:center">⏳ 等待房主開始…</span>'}</div></div>`;
 }
 
@@ -2750,7 +2766,7 @@ const RT_RULES = [
   '勝利：先到 30 分的人立刻獲勝（同時到的話，輪到回合的人贏）。三人以上時，達到 10 分後也能在白天啟動支配卡，改以統治指定空地取勝。',
   '每個回合依序是鳥鳴、白天、傍晚，之後換對手。手牌上限 5 張，傍晚超過要棄牌。',
   '統治空地：戰士加建築最多的人統治；飛鷹王朝並列最多也算統治。移動時，你必須統治出發或目的空地。',
-  '戰鬥：防守方可在開始時打出伏擊（立刻造成 2 個命中），攻擊方可打出配對的伏擊取消它。接著擲兩顆骰，高的給攻擊方、低的給防守方，擲骰命中不超過己方戰士數；防守方沒有戰士時攻擊方多 1 個命中。每移除一個敵方建築或標記得 1 分。',
+  '戰鬥開始時，防守方可以伏擊，造成 2 個命中。攻擊方可以打出相符的伏擊牌反制。接著由攻擊方點擊或向上滑動，擲出兩顆戰鬥骰。通常攻擊方取高點，防守方取低點。森林聯盟防守時剛好相反。擲骰命中不超過己方戰士數，防守方沒有戰士時攻擊方多 1 個命中。每移除一個敵方建築或標記得 1 分。',
   '製作：用製作點（貓咪貴族的工坊、飛鷹王朝的棲木、森林聯盟的同情標記或神秘遊俠的錘子）的花色湊出牌的費用，每個製作點每回合一次。道具照牌面得分，持續效果做出來就留在場上，伏擊牌不能製作。',
   '貓咪貴族：鳥鳴每間鋸木廠放 1 個木頭。白天先製作，再做 3 個行動（戰鬥、行軍最多兩次移動、招募每回合一次、建造、加班），每花一張鳥牌多 1 個行動。傍晚抽牌數 = 1 加已蓋出的招募所加抽格。戰士被移除時可花同花色的牌讓戰士回到要塞（野戰醫院）。',
   '飛鷹王朝：鳥鳴把 1 到 2 張手牌（最多 1 張鳥牌）加進命令表的任一欄，沒有棲木就放一個。白天先製作，再由左到右（招募、移動、戰鬥、建造）逐張執行命令表上的牌，每張牌要用同花色的空地（鳥牌萬用）。傍晚依地圖上的棲木數得分並抽牌。製作道具固定得 1 分（建築師例外）。',
@@ -5124,6 +5140,15 @@ const A = {
     const g = snap?.game;
     if (g && g.round) showNjRoundBan(g.round, g.players.filter((p) => p.in).length, g.win);
   },
+  rtBot: faction=>call('addBot',{faction}),
+  rtLevel: difficulty=>call('settings',{difficulty}),
+  async rtLoad(id) {
+    if (sess) return;
+    const entry=RootTable.saves().find(x=>x.id===id);
+    if (!entry) return toast('這個瀏覽器沒有該存檔');
+    try { enter(await post('rootLoad',{id,key:entry.key})); }
+    catch(e) { toast(e.message); }
+  },
   rtShowPractice() { $('#practice')?.scrollIntoView({block:'center'}); },
   async rtPractice(practice, button) {
     if (sess || button.disabled) return;
@@ -5131,9 +5156,12 @@ const A = {
     buttons.forEach(b=>b.disabled=true);
     try {
       const name = ($('#name')?.value || lb.name || '').trim().slice(0,12) || '練習玩家';
-      enter(await post('create', { kind:'root', name, practice }));
+      const room=await post('create', { kind:'root', name, practice, difficulty:RootTable.level });
+      RootTable.dealOnStart(room.code);
+      enter(room);
     } catch (e) { toast(e.message); buttons.forEach(b=>b.disabled=false); }
   },
+  rtAlbum: () => RootTable.album(),
   rtUI: (v) => RootTable.click(v),
   rtFaction: (v) => call('faction', { faction: v || null }),
   // 馬尼拉動作
@@ -5430,10 +5458,12 @@ $('#app').addEventListener('change', (e) => {
     call('settings', { rules: { [e.target.dataset.rmr]: e.target.checked } });
     return;
   }
+  if(e.target.id==="rtDifficulty") RootTable.level=e.target.value;
   const k = e.target.dataset.c;
   if (k) e.target.blur(); // 選完就放開焦點，不然「焦點在 select 時略過重繪」會讓房主一直看不到新加入的玩家
   if (k) call('settings', { [k]: e.target.type === 'checkbox' ? e.target.checked : (k === 'target' || k === 'rounds' ? +e.target.value : e.target.value) });
 });
+if(sess?.kind==='root'&&'scrollRestoration' in history) history.scrollRestoration='manual';
 if (sess) connect();
 else {
   render();
@@ -5441,6 +5471,7 @@ else {
   if (urlRoom) fetchRoomPreview(urlRoom, true);
   else fetchRooms(true);
 }
+if (urlGame === 'root' && location.hash === '#cards' && RootCatalog.cards) RootTable.album();
 </script>
 </body>
 </html>
