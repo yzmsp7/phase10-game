@@ -1185,98 +1185,122 @@ body.ninja-mode .modal{background:linear-gradient(180deg,#231d3a,#171326);border
 .ma-opt-grid.sw-options button{flex:auto;min-width:44px;white-space:normal;overflow-wrap:anywhere;justify-content:center}
 /* root */
 body.root-mode{--bg:#0d2216;--panel:#17382a;--panel2:#214d39;--ink:#f4f1e6;--mute:#d3e6d9;--accent:#e3b04b;background:var(--bg)}
-/* 拉密（Rummikub）：深青石桌布＋象牙麻將感數字牌 */
+/* 拉密（Rummikub）：深青石桌布＋象牙麻將感數字牌（行動端零跳動 100dvh 固定框架 + 拖曳支援） */
 body.rummikub-mode{--bg:#0d222b;--panel:#153340;--panel2:#1d4454;--ink:#f8f5ec;--mute:#b9d4df;--accent:#f5b83d;background:radial-gradient(circle at 50% 0%,#1a4252 0%,#0d222b 72%)}
 body.rummikub-mode input,body.rummikub-mode select{background:#091a21;border-color:#2a5c70}
 body.rummikub-mode .rule{background:#00000038}
 body.rummikub-mode .rule:has(input:checked){background:var(--panel2);border-color:var(--accent)}
-body.rummikub-mode .tray{background:linear-gradient(180deg,#1a3b49,#112833);border-top:2px solid #2e667a;box-shadow:0 -10px 24px #061217cc}
 body.rummikub-mode .rxp{border-color:#2e667a;box-shadow:0 8px 20px #061217cc}
-.rmk-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.rmk-top .ttl{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rmk-pool{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;background:#091a21;border:1px solid #2e667a;font-size:var(--s1);color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+body.rummikub-play{overflow:hidden;height:100vh;height:100dvh}
+body.rummikub-play #app{height:100vh;height:100dvh;max-height:100dvh;min-height:0;padding:8px 12px 0;display:flex;flex-direction:column;overflow:hidden}
+.rmk-top{flex:none;display:flex;align-items:center;gap:6px;margin-bottom:6px;min-height:38px}
+.rmk-top .ttl{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--s2)}
+.rmk-pool{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;background:#091a21;border:1px solid #2e667a;font-size:var(--s1);color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .rmk-pool b{color:var(--ink)}
-.rmk-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px}
-.rmk-p{background:var(--panel);border:2px solid transparent;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;transition:border-color .16s,box-shadow .16s}
-.rmk-p.turn{border-color:var(--accent);background:var(--panel2);box-shadow:0 0 14px #f5b83d33}
+.rmk-players{flex:none;display:flex;gap:6px;margin-bottom:6px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.rmk-players::-webkit-scrollbar{display:none}
+.rmk-p{flex:1 1 0;min-width:104px;background:var(--panel);border:2px solid transparent;border-radius:10px;padding:5px 8px;display:flex;align-items:center;gap:6px;transition:border-color .15s,background .15s}
+.rmk-p.turn{border-color:var(--accent);background:var(--panel2);box-shadow:0 0 10px #f5b83d33}
 .rmk-p.out{opacity:.45}
-.rmk-p-hd{display:flex;align-items:center;gap:6px;min-width:0}
-.rmk-p-hd .av{width:24px;height:24px;font-size:12px}
-.rmk-p-nm{flex:1;min-width:0;font-weight:600;font-size:var(--s1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rmk-p-ft{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:var(--s1);color:var(--mute)}
-.rmk-badge{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
-.rmk-badge.ice{background:#1b4e63;color:#9ee2ff;border:1px solid #49a6cc44}
-.rmk-badge.fire{background:#245a3d;color:#9ff3c2;border:1px solid #5fe08a44}
-.rmk-badge.hot{background:#7a2626;color:#ffd0ca;border:1px solid #ff8a8066;animation:glow 1.2s ease-in-out infinite alternate}
-.rmk-cnt{font-size:var(--s3);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1}
-.rmk-cnt small{font-size:11px;font-weight:400;color:var(--mute);margin-left:2px}
-.rmk-meldbar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0c2630;border:1.5px solid #2e667a;margin-bottom:10px}
-.rmk-meldbar.ok{border-color:#5fe08a;background:#10382a}
-.rmk-meldbar-track{flex:1;height:8px;border-radius:999px;background:#ffffff1a;overflow:hidden}
+.rmk-p-info{flex:1;min-width:0}
+.rmk-p-nm{display:block;font-weight:600;font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rmk-p-sub{display:flex;align-items:center;gap:4px;margin-top:2px;font-size:11px;color:var(--mute);white-space:nowrap}
+.rmk-badge{display:inline-flex;align-items:center;gap:2px;padding:0 5px;border-radius:999px;font-size:10px;font-weight:600;white-space:nowrap;line-height:16px}
+.rmk-badge.ice{background:#1b4e63;color:#9ee2ff}
+.rmk-badge.fire{background:#245a3d;color:#9ff3c2}
+.rmk-badge.hot{background:#7a2626;color:#ffd0ca}
+.rmk-cnt{font-size:18px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1;flex:none;text-align:right}
+.rmk-cnt small{display:block;font-size:10px;font-weight:400;color:var(--mute);margin-top:1px}
+.rmk-main{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:8px;padding-bottom:8px}
+.rmk-meldbar-track{height:6px;border-radius:999px;background:#ffffff1a;overflow:hidden}
 .rmk-meldbar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#67d5f0,#f5b83d);transition:width .2s ease}
-.rmk-meldbar.ok .rmk-meldbar-fill{background:#5fe08a}
-.rmk-stage{background:linear-gradient(180deg,#113240,#0c242f);border:2px solid #397991;border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:0 6px 18px #05111766}
+.rmk-stage{flex:none;background:linear-gradient(180deg,#113240,#0c242f);border:2px solid #397991;border-radius:12px;padding:10px;transition:border-color .15s,background .15s}
 .rmk-stage.ok{border-color:#5fe08a;background:linear-gradient(180deg,#123c2f,#0c2820)}
-.rmk-stage-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-.rmk-stage-pts{display:inline-flex;align-items:center;gap:6px;font-size:var(--s2);font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent)}
+.rmk-stage.ok .rmk-meldbar-fill{background:#5fe08a}
+.rmk-stage-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;min-height:26px}
+.rmk-stage-pts{font-size:var(--s2);font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent);white-space:nowrap}
 .rmk-stage.ok .rmk-stage-pts{color:#7ff0a9}
-.rmk-stage-tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#ffffff14;color:var(--mute);font-weight:600}
-.rmk-board{background:radial-gradient(circle at 50% 30%,#143947 0%,#0b212a 100%);border:2px solid #2b5c6f;border-radius:14px;padding:12px;margin-bottom:12px;min-height:168px;box-shadow:inset 0 0 28px #05111788}
-.rmk-board-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
-.rmk-board-hd h2{margin:0;color:var(--mute);font-size:var(--s1)}
-.rmk-sets{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
-.rmk-set{position:relative;background:#091c24b8;border:2px solid #2c5b6d;border-radius:12px;padding:8px 8px 10px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,box-shadow .15s,transform .15s}
+.rmk-stage-tag{font-size:10px;padding:1px 6px;border-radius:999px;background:#ffffff14;color:var(--mute);font-weight:600}
+.rmk-board{flex:1 0 auto;background:radial-gradient(circle at 50% 30%,#143947 0%,#0b212a 100%);border:2px solid #2b5c6f;border-radius:12px;padding:10px;min-height:132px;box-shadow:inset 0 0 24px #05111788;transition:border-color .15s,box-shadow .15s}
+.rmk-board.drop-hover,.rmk-stage.drop-hover{border-color:var(--accent)!important;box-shadow:inset 0 0 24px #f5b83d28,0 0 0 1px var(--accent)}
+.rmk-board-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;min-height:28px}
+.rmk-board-hd h2{margin:0;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rmk-sets{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.rmk-set{position:relative;background:#091c24c8;border:2px solid #2c5b6d;border-radius:10px;padding:6px 7px 8px;display:flex;flex-direction:column;gap:5px;transition:border-color .14s,box-shadow .14s,background .14s}
 .rmk-set.ok{border-color:#448a6b}
-.rmk-set.newset{border-color:#f5b83d88;background:#1e3528b8}
-.rmk-set.bad{border-style:dashed;border-color:#ff7b72;background:#3a181ab8}
+.rmk-set.newset{border-color:#f5b83d88;background:#1e3528c8}
+.rmk-set.bad{border-style:dashed;border-color:#ff7b72;background:#3a181ac8}
 .rmk-set.can-drop{cursor:pointer}
-.rmk-set.fit{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 14px #f5b83d44}
-.rmk-set.locked{opacity:.88}
-.rmk-set-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:var(--mute);min-height:18px}
+.rmk-set.fit{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 12px #f5b83d38}
+.rmk-set.drop-hover{border-color:#67d5f0!important;background:#143a49e6;box-shadow:0 0 0 2px #67d5f0,0 0 14px #67d5f044}
+.rmk-set.drop-fit{border-color:#5fe08a!important;background:#153f2de6;box-shadow:0 0 0 2px #5fe08a,0 0 16px #5fe08a55}
+.rmk-set.locked{opacity:.85}
+.rmk-set-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:var(--mute);height:22px;line-height:22px;white-space:nowrap}
 .rmk-set-hd .err{color:#ff9e96;font-weight:600}
 .rmk-set-hd .pts{color:#a8f0c6;font-weight:600;font-variant-numeric:tabular-nums}
-.rmk-set-hd .fit-tag{color:#261c00;background:var(--accent);border-radius:999px;padding:0 6px;font-weight:600}
-.rmk-jflip{min-height:24px!important;min-width:28px;padding:1px 6px!important;font-size:12px!important;border-radius:6px;background:#ffffff1a;color:var(--ink);border:1px solid #ffffff33}
-.rmk-set-tiles{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
-.rmk-dropzone{min-height:74px;min-width:120px;flex:1 1 130px;border:2px dashed #5aa0b8;border-radius:12px;background:#0e2c3880;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px;font-size:var(--s1);font-weight:600;cursor:pointer;transition:all .15s}
-.rmk-dropzone.hot{border-color:var(--accent);background:#f5b83d22;color:var(--accent);box-shadow:0 0 14px #f5b83d33}
-.rmk-empty{width:100%;text-align:center;padding:24px 12px;color:var(--mute);font-size:var(--s1);line-height:1.6}
+.rmk-jflip{height:22px!important;min-height:22px!important;min-width:26px;padding:0 6px!important;font-size:11px!important;line-height:20px;border-radius:6px;background:#ffffff1a;color:var(--ink);border:1px solid #ffffff33}
+.rmk-jflip.hot{background:var(--accent);color:#261c00;border-color:transparent;font-weight:700}
+.rmk-set.cutting{border-color:var(--accent)!important;box-shadow:0 0 0 2px var(--accent),0 0 16px #f5b83d44}
+.rmk-cutbtn{width:24px;height:36px;min-height:36px!important;padding:0!important;border-radius:8px;border:1.5px dashed #7aa8b8;background:#0f2e3a;color:#cfe7f0;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;transition:transform .12s,background .12s,border-color .12s}
+.rmk-cutbtn:active{transform:scale(.92)}
+.rmk-cutbtn.ok{border-style:solid;border-color:#5fe08a;background:#1a593a;color:#eafff2;box-shadow:0 0 10px #5fe08a55}
+.rmk-set-tiles{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.rmk-empty{width:100%;text-align:center;padding:18px 8px;color:var(--mute);font-size:12px;line-height:1.55}
 /* 象牙麻將牌面 */
-.rmk-tile{position:relative;width:42px;height:58px;border-radius:8px;border:1.5px solid #e6dcc4;background:linear-gradient(180deg,#fffdf8 0%,#f2e8d2 100%);box-shadow:0 3px 0 #b8aa8d,0 4px 8px #00000044,inset 0 1px 0 #ffffff;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;padding:0 0 2px;flex:none;cursor:pointer;-webkit-user-select:none;user-select:none;transition:transform .13s ease,box-shadow .13s ease,border-color .13s ease}
+.rmk-tile{position:relative;width:42px;height:56px;border-radius:8px;border:1.5px solid #e6dcc4;background:linear-gradient(180deg,#fffdf8 0%,#f2e8d2 100%);box-shadow:0 3px 0 #b8aa8d,0 4px 8px #00000044,inset 0 1px 0 #ffffff;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;padding:0 0 2px;flex:none;cursor:grab;-webkit-user-select:none;user-select:none;transition:transform .12s ease,box-shadow .12s ease,border-color .12s ease,opacity .12s ease}
+.rmk-tile[data-rkdrag]{touch-action:none}
 .rmk-tile::before{content:'';position:absolute;inset:4px 5px 7px;border-radius:6px;background:radial-gradient(circle at 50% 45%,#00000007 0%,transparent 70%);pointer-events:none}
 .rmk-tile b{font-size:21px;line-height:1;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums;position:relative;z-index:1}
 .rmk-tile i{font-style:normal;font-size:9px;line-height:1;margin-top:2px;opacity:.72;position:relative;z-index:1}
 .rmk-tile.K{color:#1d2228}.rmk-tile.R{color:#d62839}.rmk-tile.B{color:#1964c6}.rmk-tile.O{color:#df6905}
 .rmk-tile.J{background:linear-gradient(180deg,#fffdf4 0%,#f7e7c0 100%);border-color:#e5bd67}
-.rmk-tile.J svg{width:28px;height:28px;display:block;position:relative;z-index:1}
+.rmk-tile.J svg{width:27px;height:27px;display:block;position:relative;z-index:1}
 .rmk-tile u{position:absolute;bottom:1px;right:3px;font-size:10px;font-weight:700;text-decoration:none;background:#1d2228cc;color:#fff;border-radius:4px;padding:0 3px;line-height:13px;z-index:2}
-.rmk-tile.sm{width:34px;height:46px;border-radius:6px;box-shadow:0 2px 0 #b8aa8d,0 2px 4px #00000038}.rmk-tile.sm b{font-size:17px}.rmk-tile.sm i{font-size:7px}.rmk-tile.sm.J svg{width:22px;height:22px}
-.rmk-tile.sel{transform:translateY(-10px);border-color:var(--accent);box-shadow:0 0 0 2.5px var(--accent),0 10px 16px #00000066}
+.rmk-tile.sm{width:34px;height:46px;border-radius:6px;box-shadow:0 2px 0 #b8aa8d,0 2px 4px #00000038}.rmk-tile.sm b{font-size:17px}.rmk-tile.sm i{font-size:7px}.rmk-tile.sm.J svg{width:21px;height:21px}
+.rmk-tile.sel{transform:translateY(-6px);border-color:var(--accent);box-shadow:0 0 0 2.5px var(--accent),0 7px 12px #00000066}
+.rmk-tile.ghost-src{opacity:.25;transform:scale(.94)}
 .rmk-tile.mine{border-color:#f5b83d;box-shadow:0 3px 0 #c99224,0 4px 8px #00000044}
-.rmk-tile.mine::after{content:'';position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:#f5b83d}
+.rmk-tile.mine::after{content:'';position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:#f5b83d}
 .rmk-tile.just{border-color:#67d5f0;box-shadow:0 0 0 2px #67d5f0,0 3px 0 #378da3,0 0 12px #67d5f066}
-.rmk-tile.new{box-shadow:0 0 0 2.5px var(--accent),0 3px 0 #b8aa8d,0 0 14px #f5b83d88}
-.rmk-tile.new::after{content:'新';position:absolute;top:-7px;left:-6px;background:var(--accent);color:#261c00;font-size:10px;font-weight:700;line-height:15px;border-radius:6px;padding:0 5px;z-index:3}
+.rmk-tile.new{box-shadow:0 0 0 2px var(--accent),0 3px 0 #b8aa8d,0 0 10px #f5b83d66}
+.rmk-tile.new::after{content:'新';position:absolute;top:-6px;left:-5px;background:var(--accent);color:#261c00;font-size:10px;font-weight:700;line-height:14px;border-radius:5px;padding:0 4px;z-index:3}
 .rmk-tile.pop{animation:pop .55s cubic-bezier(.2,1.4,.4,1)}
 .rmk-tile.static{cursor:default}
-.rmk-selbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;margin-bottom:8px;border-radius:10px;background:#0d2934;border:1.5px solid var(--accent)}
-.rmk-selbar span{font-size:var(--s1);color:var(--accent);font-weight:600;margin-right:auto}
-.rmk-selbar button{min-height:36px;padding:5px 12px;font-size:var(--s1)}
-.rmk-rack-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap}
-.rmk-rack-hd b{font-size:var(--s1);line-height:1.3}
-.rmk-sorts{display:flex;gap:4px}
-.rmk-sorts button{min-height:34px;padding:4px 10px;font-size:12px;border-radius:8px}
-.rmk-rack{display:flex;flex-wrap:wrap;gap:6px;padding:12px 4px 10px;background:#0c2028;border-radius:10px;border:1px solid #264f60;box-shadow:inset 0 2px 8px #040d1188}
-.rmk-tools{display:flex;gap:6px;margin-top:8px;flex-wrap:nowrap}
-.rmk-tools .w{flex:1;display:flex}.rmk-tools button{min-height:46px;font-size:var(--s1);padding:8px 10px}
-.rmk-tools .go{flex:1.4;font-size:var(--s2);box-shadow:inset 0 1px 0 #ffffff66,0 4px 12px #00000044}
+/* 固定底部牌架區（高度穩定，絕不跳動） */
+.rmk-dock{flex:none;margin:0 -12px;padding:6px 12px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#1a3b49,#112833);border-top:2px solid #2e667a;box-shadow:0 -8px 20px #061217cc}
+.rmk-bar{height:36px;display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;overflow:hidden}
+.rmk-bar .st{flex:1;min-width:0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.rmk-bar .sel-act{display:flex;align-items:center;gap:5px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.rmk-bar .sel-act::-webkit-scrollbar{display:none}
+.rmk-bar .sel-cnt{font-size:12px;font-weight:700;color:var(--accent);white-space:nowrap;margin-right:auto}
+.rmk-bar button{height:32px;min-height:32px!important;padding:0 10px;font-size:12px;border-radius:8px;white-space:nowrap;flex:none}
+.rmk-sorts{display:flex;gap:4px;flex:none}
+.rmk-rack{display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px;padding:9px 6px 8px;min-height:126px;max-height:136px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#0c2028;border-radius:10px;border:1.5px solid #264f60;box-shadow:inset 0 2px 8px #040d1188;transition:border-color .14s,background .14s}
+.rmk-rack.drop-hover{border-color:#5fe08a;background:#103229}
+.rmk-tools{display:flex;gap:6px;margin-top:6px;height:44px;align-items:stretch}
+.rmk-tools .w{flex:1.4;display:flex}.rmk-tools button{min-height:44px!important;height:44px;font-size:13px;padding:0 10px;white-space:nowrap}
+.rmk-tools .go{flex:1.4;font-size:14px;box-shadow:inset 0 1px 0 #ffffff66,0 4px 10px #00000044}
+.rmk-tools .wait-bar{flex:1;display:flex;align-items:center;justify-content:center;border-radius:8px;background:#0c202899;border:1px solid #264f60;font-size:12px;color:var(--mute);padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 浮動拖曳預覽層 */
+#rkGhost{position:fixed;left:0;top:0;z-index:20;pointer-events:none;display:none;flex-direction:column;align-items:center;gap:4px;will-change:transform}
+#rkGhost.on{display:flex}
+#rkGhost .rmk-tile{transform:scale(1.1);box-shadow:0 12px 24px #00000088,0 0 0 2.5px var(--accent)}
+#rkGhost .gcnt{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--accent);color:#261c00;font-size:11px;font-weight:700;display:grid;place-items:center;box-shadow:0 2px 6px #0008;z-index:4}
+#rkGhost .gpill{padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700;background:#0a1d24ee;color:var(--ink);border:1.5px solid var(--accent);white-space:nowrap;box-shadow:0 4px 10px #0008}
+#rkGhost .gpill.ok{background:#12422aee;border-color:#5fe08a;color:#c9ffe0}
+#rkGhost .gpill.bad{background:#4a1717ee;border-color:#ff8a80;color:#ffd0ca}
 @media(max-width:600px){
-  .rmk-players{grid-template-columns:repeat(2,1fr);gap:6px}
-  .rmk-tile{width:38px;height:52px}.rmk-tile b{font-size:19px}
-  .rmk-tile.sm{width:31px;height:42px}.rmk-tile.sm b{font-size:15px}
-  .rmk-board{padding:10px}.rmk-sets{gap:8px}.rmk-rack{gap:5px;padding:10px 4px 8px}
+  body.rummikub-play #app{padding:6px 8px 0}
+  .rmk-dock{margin:0 -8px;padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
+  .rmk-tile{width:38px;height:50px}.rmk-tile b{font-size:19px}.rmk-tile.J svg{width:24px;height:24px}
+  .rmk-tile.sm{width:31px;height:42px}.rmk-tile.sm b{font-size:15px}.rmk-tile.sm.J svg{width:19px;height:19px}
+  .rmk-rack{gap:5px;padding:8px 5px 6px;min-height:112px;max-height:122px}
+  .rmk-board,.rmk-stage{padding:8px}.rmk-sets{gap:6px}
 }
-@media(max-height:500px){.rmk-rack{flex-wrap:nowrap;overflow-x:auto}.rmk-tools button{min-height:38px}}
+@media(max-height:520px){
+  .rmk-rack{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;min-height:60px;max-height:64px;padding:6px 5px}
+  .rmk-tools{height:38px}.rmk-tools button{min-height:38px!important;height:38px}
+}
 </style>
 <link rel="stylesheet" href="/assets/woodland/table.css">
 </head>
@@ -1289,6 +1313,7 @@ body.rummikub-mode .rxp{border-color:#2e667a;box-shadow:0 8px 20px #061217cc}
 <div id="maFX" role="status"></div>
 <div id="mDiceStage" role="dialog" aria-label="擲骰結果動畫"></div>
 <div id="njRoundBan" role="status" aria-live="polite"></div>
+<div id="rkGhost" aria-hidden="true"></div>
 <script src="/assets/woodland/layout.js"></script>
 <script src="/assets/woodland/catalog.js"></script>
 <script src="/assets/woodland/choices.js"></script>
@@ -1681,8 +1706,10 @@ const stopMaThrow = () => {
   mThrow = null;
 };
 const resetMa = () => { clearMaFX(); stopMaThrow(); clearMaMoves(); clearTimeout(maRoTimer); maRoTimer = null; ma = { draftSel: null, pickSel: [], guess: null, inspect: null, dex: false, flipOpen: false, animPos: null, movingIds: null, trailCells: null, moveBanner: null, holdOverlay: false, roState: 'ready' }; closeManilaDice(); };
-let rk = { turnKey: null, sets: [], hand: [], staged: [], origHandIds: new Set(), origTableIds: new Set(), origSets: [], undo: [], sel: [], sortBy: 'num', evNo: undefined, drawnId: null, prevHandIds: null, prevRound: 0, setSeq: 0 };
-const resetRk = () => { rk = { turnKey: null, sets: [], hand: [], staged: [], origHandIds: new Set(), origTableIds: new Set(), origSets: [], undo: [], sel: [], sortBy: rk.sortBy || 'num', evNo: undefined, drawnId: null, prevHandIds: null, prevRound: 0, setSeq: 0 }; };
+let rk = { turnKey: null, sets: [], hand: [], staged: [], origHandIds: new Set(), origTableIds: new Set(), origSets: [], undo: [], sel: [], cutId: null, sortBy: 'num', evNo: undefined, drawnId: null, prevHandIds: null, prevRound: 0, setSeq: 0 };
+let rkDrag = null, rkScrollRaf = 0;
+const stopRkScroll = () => { if (rkScrollRaf) { cancelAnimationFrame(rkScrollRaf); rkScrollRaf = 0; } };
+const resetRk = () => { stopRkScroll(); rkDrag = null; const gh = $('#rkGhost'); if (gh) { gh.classList.remove('on'); gh.innerHTML = ''; } rk = { turnKey: null, sets: [], hand: [], staged: [], origHandIds: new Set(), origTableIds: new Set(), origSets: [], undo: [], sel: [], cutId: null, sortBy: rk.sortBy || 'num', evNo: undefined, drawnId: null, prevHandIds: null, prevRound: 0, setSeq: 0 }; };
 if (sess && urlRoom && sess.code !== urlRoom) sess = null; // 邀請連結指向另一間房 → 先顯示加入畫面
 // 在 localhost 開頁面時，邀請連結／QR 要換成手機連得到的區網 IP（undefined = 查詢中，null = 查不到）。部署後網址不是 localhost，這段不會跑。
 const isLocal = /^(localhost|127\.|\[?::1)/.test(location.hostname);
@@ -1738,7 +1765,7 @@ function connect() {
     if(d.checkpoint) RootTable.remember(d);
     if(d.kind==='root'&&d.game&&snap?.code===d.code&&!snap.game)RootTable.dealOnStart(d.code);
     snap = d; dl = d.turnLeft == null ? null : Date.now() + d.turnLeft; // 伺服器傳剩餘毫秒，用本機時鐘算期限
-    if (!document.activeElement?.matches?.('select,#rmRenameIn') && !drag && !maRoDrag) render(); else tick();
+    if (!document.activeElement?.matches?.('select,#rmRenameIn') && !drag && !maRoDrag && !rkDrag?.moved) render(); else tick();
     playRx(d.rx); // 要在 render 之後：玩家卡是剛重建的，位置才對
   };
   es.onerror = (e) => { if (e.target === es && es.readyState === EventSource.CLOSED) { toast('連線中斷或房間已過期'); exit(); } };
@@ -5207,6 +5234,7 @@ function rkSync(g, me, mine) {
   if (rk.turnKey !== key) {
     rk.turnKey = key;
     rk.undo = [];
+    rk.cutId = null;
     if (mine.melded) rk.sel = [];
     rk.origHandIds = new Set(g.hand.map((t) => t.id));
     rk.origTableIds = new Set(g.table.flatMap((s) => s.tiles.map((t) => t.id)));
@@ -5284,11 +5312,125 @@ function rkFindTileLoc(id) {
   return null;
 }
 
+// 從牌組陣列中抽出 idSet 指定的牌；若原本是順子且從中間抽出造成斷口，自動原地切分為兩組（不必再手動切開！）
+function rkExtractFromSets(setsArr, idSet, skipSet = null) {
+  const moved = [];
+  for (let i = setsArr.length - 1; i >= 0; i--) {
+    const s = setsArr[i];
+    if (s === skipSet) continue;
+    if (!s.tiles.some((t) => idSet.has(t.id))) continue;
+    const prevVal = rkValidateSet(s.tiles);
+    const isRun = prevVal.ok && prevVal.kind === 'run';
+    if (isRun) {
+      const segs = [];
+      let cur = [];
+      for (const t of s.tiles) {
+        if (idSet.has(t.id)) {
+          moved.push(t);
+          if (cur.length) { segs.push(cur); cur = []; }
+        } else {
+          cur.push(t);
+        }
+      }
+      if (cur.length) segs.push(cur);
+      if (segs.length === 0) {
+        setsArr.splice(i, 1);
+      } else if (segs.length === 1) {
+        s.tiles = segs[0];
+      } else {
+        setsArr.splice(i, 1, ...segs.map((tiles) => ({ id: -(++rk.setSeq), orig: false, origKey: null, tiles })));
+      }
+    } else {
+      s.tiles = s.tiles.filter((t) => (idSet.has(t.id) ? (moved.push(t), false) : true));
+      if (!s.tiles.length) setsArr.splice(i, 1);
+    }
+  }
+  return moved;
+}
+
+// 嘗試把一組同色重疊牌（例如 [4,5,6,7]+[5,6] 或 [5,6,7,8,9]+[7]）自動切分成兩組合法順子
+function rkTryOverlapSplit(targetTiles, movingTiles) {
+  const all = [...targetTiles, ...movingTiles];
+  if (all.length < 6 || all.some((x) => x.t !== 'n')) return null;
+  const c0 = all[0].c;
+  if (!all.every((x) => x.c === c0)) return null;
+  const buckets = new Map();
+  for (const t of all) {
+    if (!buckets.has(t.n)) buckets.set(t.n, []);
+    buckets.get(t.n).push(t);
+    if (buckets.get(t.n).length > 2) return null;
+  }
+  const nums = [...buckets.keys()].sort((a, b) => a - b);
+  const min = nums[0], max = nums[nums.length - 1];
+  const dups = nums.filter((n) => buckets.get(n).length === 2);
+  if (!dups.length) return null;
+  const dupMin = dups[0], dupMax = dups[dups.length - 1];
+  if (dupMax - min + 1 < 3 || max - dupMin + 1 < 3) return null;
+  for (let v = min; v <= max; v++) {
+    const cnt = buckets.get(v)?.length || 0;
+    const need = (v >= dupMin && v <= dupMax) ? 2 : 1;
+    if (cnt !== need) return null;
+  }
+  const left = [], right = [];
+  for (let v = min; v <= dupMax; v++) left.push(buckets.get(v)[0]);
+  for (let v = dupMin; v <= max; v++) right.push(buckets.get(v).length === 2 ? buckets.get(v)[1] : buckets.get(v)[0]);
+  const vL = rkValidateSet(left), vR = rkValidateSet(right);
+  return vL.ok && vR.ok ? { left: vL.tiles, right: vR.tiles } : null;
+}
+
+// 判斷把 movingTiles 放入 targetTiles 時的智慧行為：
+// 若直接拖到某張百搭上（onJokerIdx >= 0），優先替換該百搭；否則依序判斷：直接合法加入 / 重疊順子自動切分 / 替換百搭 / 自由重組放入
+function rkClassifySetDrop(targetTiles, movingTiles, allowSmart = true, onJokerIdx = -1) {
+  if (!movingTiles.length) return { mode: 'none' };
+  const tryJokerSwap = (idx) => {
+    if (!allowSmart || movingTiles.length !== 1 || movingTiles[0].t !== 'n') return null;
+    const jIdx = idx >= 0 ? idx : targetTiles.findIndex((x) => x.t === 'j');
+    if (jIdx < 0 || targetTiles[jIdx]?.t !== 'j') return null;
+    const swapped = targetTiles.map((x, k) => (k === jIdx ? movingTiles[0] : x));
+    const vSwap = rkValidateSet(swapped);
+    return vSwap.ok ? { mode: 'joker', jIdx, joker: targetTiles[jIdx], swapped: vSwap.tiles, label: '🃏 替換並取出百搭', cls: 'ok' } : null;
+  };
+  if (onJokerIdx >= 0) {
+    const directSwap = tryJokerSwap(onJokerIdx);
+    if (directSwap) return directSwap;
+  }
+  if (rkValidateSet([...targetTiles, ...movingTiles]).ok) return { mode: 'fit', label: '＋ 加入此組', cls: 'ok' };
+  if (allowSmart) {
+    const split = rkTryOverlapSplit(targetTiles, movingTiles);
+    if (split) return { mode: 'split', left: split.left, right: split.right, label: '✂️ 自動插入並切分', cls: 'ok' };
+    const swap = tryJokerSwap(-1);
+    if (swap) return swap;
+  }
+  return { mode: 'add', label: '放入此組', cls: '' };
+}
+
+function rkApplySmartSet(setsArr, targetIdx, moved, allowSmart = true, onJokerIdx = -1) {
+  const target = setsArr[targetIdx];
+  const info = rkClassifySetDrop(target.tiles, moved, allowSmart, onJokerIdx);
+  if (info.mode === 'split') {
+    setsArr.splice(targetIdx, 1,
+      { id: -(++rk.setSeq), orig: false, origKey: null, tiles: info.left },
+      { id: -(++rk.setSeq), orig: false, origKey: null, tiles: info.right });
+    toast('✂️ 已自動插入並切分為兩組順子');
+    return [];
+  }
+  if (info.mode === 'joker') {
+    target.tiles = info.swapped;
+    // 釋出的百搭直接放在該組旁邊，方便在多牌組時立刻看到並接著拖曳
+    setsArr.splice(targetIdx + 1, 0, { id: -(++rk.setSeq), orig: false, origKey: null, tiles: [info.joker] });
+    toast('🃏 已替換出百搭！已放在旁邊方便拖曳');
+    return [info.joker.id];
+  }
+  target.tiles = rkArrangeSet([...target.tiles, ...moved]);
+  return [];
+}
+
 function rummikub() {
   const s = snap, g = s.game, me = s.me;
   const mine = g.players.find((p) => p.id === me) || { id: me, hand: [], melded: false, in: false, score: 0 };
   const myTurn = g.status === 'play' && g.turn === me && mine.in;
   const preMeld = g.status === 'play' && mine.in && !mine.melded;
+  const postEdit = myTurn && mine.melded;
   if (g.status !== 'play') sheet = false;
   const freshId = rkSync(g, me, mine);
 
@@ -5296,102 +5438,83 @@ function rummikub() {
   const isBotMap = Object.fromEntries(s.players.map((p) => [p.id, !!p.bot]));
   const lastSet = new Set(g.lastPlayed || []);
   const selSet = new Set(rk.sel);
-  const draft = myTurn && mine.melded ? rkDraftStatus(g, mine) : null;
+  const draft = postEdit ? rkDraftStatus(g, mine) : null;
   const stg = preMeld ? rkStagedStatus(g) : null;
   const curName = g.players.find((p) => p.id === g.turn)?.name ?? '';
 
-  // 頂部玩家卡片列
+  // 精簡單排橫向玩家條（高度固定 ~46px，行動端省出大量桌面空間）
   const playersHtml = g.players.map((p) => {
     const isMe = p.id === me, isTurn = g.turn === p.id && g.status === 'play';
-    const badge = p.left ? '<span class="mute">已離開</span>'
-      : p.n <= 3 && p.n > 0 ? '<span class="rmk-badge hot">⚡ 聽牌</span>'
-      : p.melded ? '<span class="rmk-badge fire">🔥 已破冰</span>'
-      : `<span class="rmk-badge ice">❄️ 未破冰</span>`;
-    const scoreTxt = g.rounds > 1 ? ` · ${p.score > 0 ? '+' : ''}${p.score}分` : '';
+    const badge = p.left ? '<span class="mute">已離</span>'
+      : p.n <= 3 && p.n > 0 ? '<span class="rmk-badge hot">⚡聽牌</span>'
+      : p.melded ? '<span class="rmk-badge fire">🔥破冰</span>'
+      : '<span class="rmk-badge ice">❄️未破</span>';
+    const scoreTxt = g.rounds > 1 ? `${p.score > 0 ? '+' : ''}${p.score}分` : '張';
     return `<div class="rmk-p ${isTurn ? 'turn' : ''} ${p.in ? '' : 'out'}" data-pid="${p.id}">
-      <div class="rmk-p-hd">${isBotMap[p.id] ? '<span class="av" style="background:#3a5563" aria-hidden="true">🤖</span>' : av(p.name)}
-        <span class="rmk-p-nm">${esc(p.name)}${isMe ? '（你）' : ''}${online[p.id] ? '' : ' 💤'}</span></div>
-      <div class="rmk-p-ft">${badge}<span class="rmk-cnt">${p.left ? '—' : `${p.n}<small>張${scoreTxt}</small>`}</span></div>
+      <div class="rmk-p-info">
+        <span class="rmk-p-nm">${isBotMap[p.id] ? '🤖 ' : ''}${esc(p.name)}${isMe ? '(你)' : ''}${online[p.id] ? '' : ' 💤'}</span>
+        <div class="rmk-p-sub">${badge}</div>
+      </div>
+      <div class="rmk-cnt">${p.left ? '—' : `${p.n}<small>${scoreTxt}</small>`}</div>
     </div>`;
   }).join('');
 
-  // --- 破冰階段專用：跨回合預排區（隨時可試排並即時驗算總分） ---
+  // --- 破冰預排區（未破冰時固定置於捲動區最上方，隨時可拖曳或點擊預排並驗算總分） ---
   const stgSelTiles = preMeld ? rk.sel.map((id) => rkFindStagedLoc(g, id)).filter(Boolean) : [];
   const preMeldBox = preMeld ? (() => {
     const pct = g.meldMin > 0 ? Math.min(100, Math.round((stg.points / g.meldMin) * 100)) : 100;
     const ready = stg.canCommit;
-    const canStgSplit = stgSelTiles.length === 1 && stgSelTiles[0].where === 'staged' && stgSelTiles[0].ti >= 1;
-    const canStgReturn = stgSelTiles.some((x) => x.where === 'staged');
-    const stgSelBar = stgSelTiles.length > 0 ? `<div class="rmk-selbar">
-      <span>已選 ${stgSelTiles.length} 張</span>
-      <button data-a="rkStageNew">＋ 組成預排組</button>
-      ${canStgSplit ? '<button class="ghost" data-a="rkStageSplit">✂️ 從此切開</button>' : ''}
-      ${canStgReturn ? '<button class="ghost" data-a="rkStageReturn">↩ 收回手架</button>' : ''}
-      <button class="ghost" data-a="rkClearSel" aria-label="取消選取">✕</button>
-    </div>` : '';
     const stgSetsHtml = rk.staged.map((st, si) => {
       const v = stg.vals[si];
       const hasSelInside = st.tiles.some((t) => selSet.has(t.id));
       const canDrop = stgSelTiles.length > 0 && !hasSelInside;
-      const fits = canDrop && rkValidateSet([...st.tiles, ...stgSelTiles.map((x) => x.tile)]).ok;
-      const hdLeft = !v.ok
+      const dropInfo = canDrop ? rkClassifySetDrop(st.tiles, stgSelTiles.map((x) => x.tile), true) : { mode: 'none' };
+      const fits = dropInfo.cls === 'ok';
+      const isCut = rk.cutId === st.id && st.tiles.length >= 4;
+      const hdLeft = isCut
+        ? '<span style="color:var(--accent);font-weight:700">點牌縫 ✂ 切開</span>'
+        : !v.ok
         ? `<span class="err">⚠ ${esc(v.reason)}</span>`
-        : `<span class="pts">${v.kind === 'run' ? `${RK_CNAME[v.color]}順 ${v.lo}–${v.hi}` : `${v.num} 群組`} · ${v.points} 分</span>`;
-      const flipBtn = v.ok && v.canFlip
+        : `<span class="pts">${v.kind === 'run' ? `${RK_CNAME[v.color]}順 ${v.lo}–${v.hi}` : `${v.num} 群組`} · ${v.points}分</span>`;
+      const cutBtn = st.tiles.length >= 4
+        ? `<button class="rmk-jflip ${isCut ? 'hot' : ''}" data-a="rkCutMode" data-v="${st.id}" title="${isCut ? '完成切牌' : '在牌縫中直接切開此組'}">${isCut ? '完成' : '✂️'}</button>` : '';
+      const flipBtn = !isCut && v.ok && v.canFlip
         ? `<button class="rmk-jflip" data-a="rkStageFlip" data-v="${si}" title="移動百搭到另一端調整分數">⇄</button>` : '';
-      const dropBtn = canDrop
-        ? `<button class="rmk-jflip" style="${fits ? 'background:var(--accent);color:#261c00;border-color:transparent;font-weight:700' : ''}" data-a="rkStageJoin" data-v="${si}">＋ 放入</button>` : '';
+      const dropBtn = !isCut && canDrop
+        ? `<button class="rmk-jflip ${fits ? 'hot' : ''}" data-a="rkStageJoin" data-v="${si}">＋放入</button>` : '';
       const tilesHtml = st.tiles.map((t, ti) => {
         const sub = t.t === 'j' && v.ok && v.slots?.[ti] ? v.slots[ti] : '';
         const cls = `sm mine ${selSet.has(t.id) ? 'sel' : ''}`;
-        return rkTileHtml(t, { tag: 'button', cls, sub, attrs: `data-a="rkStagedTile" data-v="${t.id}"` });
+        const cutGap = isCut && ti > 0
+          ? `<button class="rmk-cutbtn ${rkValidateSet(st.tiles.slice(0, ti)).ok && rkValidateSet(st.tiles.slice(ti)).ok ? 'ok' : ''}" data-a="rkStageCutAt" data-v="${si}:${ti}" aria-label="從這裡切開">✂</button>` : '';
+        const jAttr = t.t === 'j' ? ` data-rkjoker="${si}:${ti}"` : '';
+        return cutGap + rkTileHtml(t, { tag: 'button', cls, sub, attrs: `data-a="rkStagedTile" data-v="${t.id}" data-rkdrag="${t.id}"${jAttr}` });
       }).join('');
-      return `<div class="rmk-set ${v.ok ? 'ok newset' : 'bad'} ${fits ? 'fit' : ''} ${canDrop ? 'can-drop' : ''}" ${canDrop ? `data-a="rkStageJoin" data-v="${si}"` : ''}>
-        <div class="rmk-set-hd">${hdLeft}<span style="display:flex;gap:4px;align-items:center">${flipBtn}${dropBtn}</span></div>
+      return `<div class="rmk-set ${v.ok ? 'ok newset' : 'bad'} ${fits ? 'fit' : ''} ${isCut ? 'cutting' : ''} ${canDrop && !isCut ? 'can-drop' : ''}" data-rkdrop="stage-set" data-si="${si}" ${canDrop && !isCut ? `data-a="rkStageJoin" data-v="${si}"` : ''}>
+        <div class="rmk-set-hd">${hdLeft}<span style="display:flex;gap:3px;align-items:center">${cutBtn}${flipBtn}${dropBtn}</span></div>
         <div class="rmk-set-tiles">${tilesHtml}</div>
       </div>`;
     }).join('');
-    const stgDrop = stgSelTiles.length > 0
-      ? `<button class="rmk-dropzone hot" data-a="rkStageNew"><span>＋ 組成預排牌組</span><small>將已選的 ${stgSelTiles.length} 張放入預排並計分</small></button>` : '';
-    const stgEmpty = !rk.staged.length && !stgSelTiles.length
-      ? `<div class="mute" style="font-size:var(--s1);padding:6px 2px;line-height:1.5">點選下方手牌即可預先排出組合並即時計算總分（等別人出牌時也能先排，不會因換人而被清空）。</div>` : '';
-    const hintLine = ready
-      ? (myTurn ? '✨ 預排牌組已全部合法且達標，按下方「破冰出牌」即可送出！' : '✅ 已達破冰門檻！等輪到你時按一鍵即可破冰出牌。')
-      : (stg.badCount > 0 ? `⚠ 尚有 ${stg.badCount} 組未完成（未合法牌組不計入分數）`
-        : `目前合計 ${stg.points} 分，距離破冰還差 ${Math.max(0, g.meldMin - stg.points)} 分（僅計算手牌，不可動用桌面現有牌組）`);
-    return `<div class="rmk-stage ${ready ? 'ok' : ''}">
+    const stgEmpty = !rk.staged.length
+      ? `<div class="rmk-empty" style="padding:10px 4px">直接把下方手牌<b>拖曳到此區</b>，或點選多張後按「＋新組」，系統會即時驗算破冰總分！</div>` : '';
+    return `<div class="rmk-stage ${ready ? 'ok' : ''}" data-rkdrop="stage-board">
       <div class="rmk-stage-hd">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-          <b>${ready ? '🔥 破冰預排區（已達標）' : '❄️ 破冰預排區'}</b>
+        <div style="display:flex;align-items:center;gap:5px;min-width:0">
+          <b style="font-size:13px">${ready ? '🔥 破冰預排（已達標）' : '❄️ 破冰預排區'}</b>
           <span class="rmk-stage-tag">僅自己可見</span>
         </div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <span class="rmk-stage-pts">${stg.points} / ${g.meldMin} 分</span>
-          ${rk.staged.length ? '<button class="ghost rm-smbtn" data-a="rkStageClear">↺ 全部收回</button>' : ''}
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="rmk-stage-pts">${stg.points}/${g.meldMin} 分</span>
+          ${rk.staged.length ? '<button class="ghost rmk-jflip" data-a="rkStageClear">清空</button>' : ''}
         </div>
       </div>
-      <div class="rmk-meldbar-track" style="margin-bottom:6px"><div class="rmk-meldbar-fill" style="width:${pct}%"></div></div>
-      <div class="mute" style="font-size:11px;margin-bottom:8px">${hintLine}</div>
-      ${stgSelBar}
-      <div class="rmk-sets">${stgSetsHtml}${stgDrop}${stgEmpty}</div>
+      <div class="rmk-meldbar-track" style="margin-bottom:8px"><div class="rmk-meldbar-fill" style="width:${pct}%"></div></div>
+      <div class="rmk-sets">${stgSetsHtml}${stgEmpty}</div>
     </div>`;
   })() : '';
 
-  // --- 破冰後：桌面自由重組模式 ---
-  const postEdit = myTurn && mine.melded;
+  // --- 公開桌面牌組（破冰後輪到自己時可直接拖曳／點擊拆併；未破冰時唯讀參考） ---
   const selTiles = postEdit ? rk.sel.map((id) => rkFindTileLoc(id)).filter(Boolean) : [];
-  const canSplit = postEdit && selTiles.length === 1 && selTiles[0].where === 'set' && selTiles[0].ti >= 1;
-  const canReturn = postEdit && selTiles.some((x) => x.where === 'set' && rk.origHandIds.has(x.tile.id));
-
-  const selBar = postEdit && selTiles.length > 0 ? `<div class="rmk-selbar">
-    <span>已選 ${selTiles.length} 張</span>
-    <button data-a="rkNewSet">＋ 組成新組</button>
-    ${canSplit ? '<button class="ghost" data-a="rkSplitSet">✂️ 從此切開</button>' : ''}
-    ${canReturn ? '<button class="ghost" data-a="rkReturnHand">↩ 收回手架</button>' : ''}
-    <button class="ghost" data-a="rkClearSel" aria-label="取消選取">✕</button>
-  </div>` : '';
-
-  // 公開桌面牌組（未破冰時鎖定唯讀；破冰後輪到自己時可直接編輯）
   const displaySets = postEdit ? rk.sets : g.table.map((st) => ({ id: st.id, orig: true, tiles: st.tiles }));
   const setsHtml = displaySets.map((st, si) => {
     const v = postEdit ? draft.vals[si] : rkValidateSet(st.tiles);
@@ -5399,14 +5522,20 @@ function rummikub() {
     const isNewSet = postEdit && !hasOrig;
     const hasSelInside = postEdit && st.tiles.some((t) => selSet.has(t.id));
     const canDrop = postEdit && selTiles.length > 0 && !hasSelInside;
-    const fits = canDrop && rkValidateSet([...st.tiles, ...selTiles.map((x) => x.tile)]).ok;
-    const hdLeft = !v.ok
+    const dropInfo = canDrop ? rkClassifySetDrop(st.tiles, selTiles.map((x) => x.tile), true) : { mode: 'none' };
+    const fits = dropInfo.cls === 'ok';
+    const isCut = postEdit && rk.cutId === st.id && st.tiles.length >= 4;
+    const hdLeft = isCut
+      ? '<span style="color:var(--accent);font-weight:700">點牌縫 ✂ 切開</span>'
+      : !v.ok
       ? `<span class="err">⚠ ${esc(v.reason)}</span>`
       : `<span>${v.kind === 'run' ? `${RK_CNAME[v.color]}順 ${v.lo}–${v.hi}` : `${v.num} 群組`}</span>`;
-    const flipBtn = postEdit && v.ok && v.canFlip
+    const cutBtn = postEdit && st.tiles.length >= 4
+      ? `<button class="rmk-jflip ${isCut ? 'hot' : ''}" data-a="rkCutMode" data-v="${st.id}" title="${isCut ? '完成切牌' : '在牌縫中直接切開此組'}">${isCut ? '完成' : '✂️'}</button>` : '';
+    const flipBtn = postEdit && !isCut && v.ok && v.canFlip
       ? `<button class="rmk-jflip" data-a="rkShiftJoker" data-v="${si}" title="移動百搭到另一端">⇄</button>` : '';
-    const dropBtn = canDrop
-      ? `<button class="rmk-jflip" style="${fits ? 'background:var(--accent);color:#261c00;border-color:transparent;font-weight:700' : ''}" data-a="rkJoinSet" data-v="${si}">＋ 放入</button>` : '';
+    const dropBtn = !isCut && canDrop
+      ? `<button class="rmk-jflip ${fits ? 'hot' : ''}" data-a="rkJoinSet" data-v="${si}">${dropInfo.mode === 'split' ? '✂️切入' : dropInfo.mode === 'joker' ? '🃏換百搭' : '＋放入'}</button>` : '';
 
     const tilesHtml = st.tiles.map((t, ti) => {
       const sub = t.t === 'j' && v.ok && v.slots?.[ti] ? v.slots[ti] : '';
@@ -5417,23 +5546,32 @@ function rummikub() {
         !postEdit && lastSet.has(t.id) ? 'just' : '',
         !postEdit ? 'static' : '',
       ].filter(Boolean).join(' ');
-      const attrs = postEdit ? `data-a="rkTableTile" data-v="${t.id}"` : '';
-      return rkTileHtml(t, { tag: postEdit ? 'button' : 'div', cls, sub, attrs });
+      const cutGap = isCut && ti > 0
+        ? `<button class="rmk-cutbtn ${rkValidateSet(st.tiles.slice(0, ti)).ok && rkValidateSet(st.tiles.slice(ti)).ok ? 'ok' : ''}" data-a="rkCutAt" data-v="${si}:${ti}" aria-label="從這裡切開">✂</button>` : '';
+      const jAttr = postEdit && t.t === 'j' ? ` data-rkjoker="${si}:${ti}"` : '';
+      const attrs = postEdit ? `data-a="rkTableTile" data-v="${t.id}" data-rkdrag="${t.id}"${jAttr}` : '';
+      return cutGap + rkTileHtml(t, { tag: postEdit ? 'button' : 'div', cls, sub, attrs });
     }).join('');
 
-    return `<div class="rmk-set ${v.ok ? 'ok' : 'bad'} ${isNewSet ? 'newset' : ''} ${fits ? 'fit' : ''} ${canDrop ? 'can-drop' : ''} ${preMeld ? 'locked' : ''}" ${canDrop ? `data-a="rkJoinSet" data-v="${si}"` : ''}>
-      <div class="rmk-set-hd">${hdLeft}<span style="display:flex;gap:4px;align-items:center">${flipBtn}${dropBtn}</span></div>
+    return `<div class="rmk-set ${v.ok ? 'ok' : 'bad'} ${isNewSet ? 'newset' : ''} ${fits ? 'fit' : ''} ${isCut ? 'cutting' : ''} ${canDrop && !isCut ? 'can-drop' : ''} ${preMeld ? 'locked' : ''}" ${postEdit ? `data-rkdrop="set" data-si="${si}"` : ''} ${canDrop && !isCut ? `data-a="rkJoinSet" data-v="${si}"` : ''}>
+      <div class="rmk-set-hd">${hdLeft}<span style="display:flex;gap:3px;align-items:center">${cutBtn}${flipBtn}${dropBtn}</span></div>
       <div class="rmk-set-tiles">${tilesHtml}</div>
     </div>`;
   }).join('');
 
-  const dropZone = postEdit && selTiles.length > 0
-    ? `<button class="rmk-dropzone hot" data-a="rkNewSet"><span>＋ 組成新牌組</span><small>將已選的 ${selTiles.length} 張排成一組</small></button>` : '';
+  const emptyBoard = !displaySets.length
+    ? `<div class="rmk-empty">🀄 公開桌面目前沒有牌組<br>${preMeld ? '先在上方「破冰預排區」湊滿 ' + g.meldMin + ' 分破冰' : postEdit ? '將下方手牌直接<b>拖曳到桌面</b>，或點選多張按「＋新組」' : `等待 ${esc(curName)} 出牌…`}</div>` : '';
 
-  const emptyBoard = !displaySets.length && !(postEdit && selTiles.length > 0)
-    ? `<div class="rmk-empty">🀄 公開桌面目前還沒有牌組<br>${preMeld ? '先在下方「破冰預排區」湊滿 ' + g.meldMin + ' 分破冰吧！' : myTurn ? '點選下方手牌，按「＋ 組成新組」開始出牌！' : `等待 ${esc(curName)} 出牌…`}</div>` : '';
+  const dirty = postEdit && (draft.playedCount > 0 || rk.undo.length > 0);
+  const boardBox = `<div class="rmk-board" ${postEdit ? 'data-rkdrop="board"' : ''}>
+    <div class="rmk-board-hd">
+      <h2>公開桌面（${displaySets.length} 組）${preMeld ? ' · 破冰後可自由拖曳重組' : postEdit ? ' · 可直接拖曳牌組拆併' : ''}</h2>
+      ${dirty ? '<div class="row" style="gap:4px"><button class="ghost rmk-jflip" data-a="rkUndo" ' + (rk.undo.length ? '' : 'disabled') + '>↩復原</button><button class="ghost rmk-jflip" data-a="rkReset">↺重設</button></div>' : ''}
+    </div>
+    <div class="rmk-sets">${setsHtml}${emptyBoard}</div>
+  </div>`;
 
-  // 底部手牌架與操作列
+  // --- 底部固定牌架區（固定高度 3 層結構，點選／拖曳／換人皆 0px 跳動） ---
   const stagedIds = preMeld ? new Set(rk.staged.flatMap((st) => st.tiles.map((t) => t.id))) : null;
   const rackSource = preMeld ? g.hand.filter((t) => !stagedIds.has(t.id)) : (postEdit ? rk.hand : g.hand);
   const rackTiles = rkSortTiles(rackSource);
@@ -5442,32 +5580,54 @@ function rummikub() {
     ? rackTiles.map((t) => {
         const isNew = t.id === rk.drawnId;
         const cls = `${rackInteractive && selSet.has(t.id) ? 'sel' : ''} ${isNew ? 'new' : ''} ${t.id === freshId ? 'pop' : ''} ${rackInteractive ? '' : 'static'}`;
-        return rkTileHtml(t, { tag: 'button', cls, attrs: rackInteractive ? `data-a="rkTile" data-v="${t.id}"` : 'disabled' });
+        return rkTileHtml(t, { tag: 'button', cls, attrs: rackInteractive ? `data-a="rkTile" data-v="${t.id}" data-rkdrag="${t.id}"` : 'disabled' });
       }).join('')
-    : `<span class="mute" style="padding:12px 8px;font-size:var(--s1)">${preMeld ? '手牌已全部放入破冰預排區' : myTurn ? '🎉 手牌全部上桌了！按下方「確認出牌」喊 Rummikub！' : '手牌已空'}</span>`;
+    : `<span class="mute" style="padding:12px 6px;font-size:12px">${preMeld ? '手牌已全數移至破冰預排區' : myTurn ? '🎉 手牌全部上桌！按下方「喊 Rummikub！」獲勝' : '手牌已空'}</span>`;
 
-  const dirty = postEdit && (draft.playedCount > 0 || rk.undo.length > 0);
+  // 固定高度 36px 上方上下文工具列（選牌時原地切換為操作按鈕，不推擠桌面！）
+  const activeSel = preMeld ? stgSelTiles : selTiles;
+  const canSplit = preMeld
+    ? (stgSelTiles.length === 1 && stgSelTiles[0].where === 'staged' && stgSelTiles[0].ti >= 1)
+    : (postEdit && selTiles.length === 1 && selTiles[0].where === 'set' && selTiles[0].ti >= 1);
+  const canReturn = preMeld
+    ? stgSelTiles.some((x) => x.where === 'staged')
+    : (postEdit && selTiles.some((x) => x.where === 'set' && rk.origHandIds.has(x.tile.id)));
+
+  const statusHint = preMeld
+    ? (myTurn ? (stg.canCommit ? `🔥 已達 ${stg.points} 分！按下方破冰出牌` : `拖曳或點牌預排（還差 ${Math.max(0, g.meldMin - stg.points)} 分）`) : '可拖曳或點牌先預排破冰')
+    : postEdit
+    ? (dirty ? (draft.canCommit ? '✨ 全部合法！按確認出牌' : `⚠ ${draft.commitWhy}`) : '輪到你 · 拖曳或點牌上桌重組')
+    : `⏳ 輪到 ${esc(curName)} 思考中…`;
+
+  const barHtml = rackInteractive && activeSel.length > 0
+    ? `<div class="rmk-bar"><div class="sel-act">
+        <span class="sel-cnt">已選 ${activeSel.length} 張</span>
+        <button data-a="${preMeld ? 'rkStageNew' : 'rkNewSet'}">＋新組</button>
+        ${canSplit ? `<button class="ghost" data-a="${preMeld ? 'rkStageSplit' : 'rkSplitSet'}">✂️切開</button>` : ''}
+        ${canReturn ? `<button class="ghost" data-a="${preMeld ? 'rkStageReturn' : 'rkReturnHand'}">↩收回</button>` : ''}
+        <button class="ghost" data-a="rkClearSel" aria-label="取消選取">✕</button>
+      </div></div>`
+    : `<div class="rmk-bar">
+        <span class="st">${statusHint}</span>
+        <div class="rmk-sorts">
+          <button class="${rk.sortBy === 'num' ? '' : 'ghost'}" data-a="rkSort" data-v="num" aria-pressed="${rk.sortBy === 'num'}">777</button>
+          <button class="${rk.sortBy === 'color' ? '' : 'ghost'}" data-a="rkSort" data-v="color" aria-pressed="${rk.sortBy === 'color'}">123</button>
+        </div>
+      </div>`;
+
+  // 固定高度 44px 底部主操作按鈕列（永遠保持 44px，換人也不會跳動）
   const wb = (label, a, why, cls = '') => `<span class="w" data-why="${esc(why)}"><button class="${cls}" data-a="${a}" ${why ? 'disabled' : ''}>${label}</button></span>`;
   let toolsHtml = '';
-  if (preMeld) {
-    if (myTurn) {
-      if (rk.staged.length > 0) {
-        const goLabel = stg.canCommit ? (rackTiles.length === 0 ? '🏆 破冰並喊 Rummikub！' : `🔥 破冰出牌（${stg.points} 分）`) : `🔥 破冰出牌（${stg.points}/${g.meldMin}）`;
-        toolsHtml = `<div class="rmk-tools">
-          ${stgSelTiles.length > 0 ? `<button class="ghost" data-a="rkStageNew">＋ 預排組</button>` : ''}
-          <button class="ghost" data-a="rkDraw">${g.poolCount > 0 ? '🂠 抽牌' : '⏭ 跳過'}</button>
-          ${wb(goLabel, 'rkStageCommit', stg.commitWhy, `go ${stg.canCommit ? '' : 'ghost'}`)}
-        </div>`;
-      } else {
-        toolsHtml = `<div class="rmk-tools">
-          ${stgSelTiles.length > 0 ? `<button class="go" data-a="rkStageNew">＋ 放入預排區（${stgSelTiles.length} 張）</button>` : ''}
-          <button class="${stgSelTiles.length > 0 ? 'ghost' : 'go'}" data-a="rkDraw">${g.poolCount > 0 ? '🂠 抽一張牌（結束回合）' : '⏭ 跳過回合（牌池已空）'}</button>
-        </div>`;
-      }
-    } else if (stgSelTiles.length > 0) {
+  if (myTurn && preMeld) {
+    if (rk.staged.length > 0) {
+      const goLabel = stg.canCommit ? (rackTiles.length === 0 ? '🏆 破冰並喊 Rummikub！' : `🔥 破冰出牌（${stg.points}分）`) : `🔥 破冰（${stg.points}/${g.meldMin}）`;
       toolsHtml = `<div class="rmk-tools">
-        <button class="go" data-a="rkStageNew">＋ 放入破冰預排區（${stgSelTiles.length} 張）</button>
-        <button class="ghost" data-a="rkClearSel">取消</button>
+        <button class="ghost" data-a="rkDraw">${g.poolCount > 0 ? '🂠 抽牌' : '⏭ 跳過'}</button>
+        ${wb(goLabel, 'rkStageCommit', stg.commitWhy, `go ${stg.canCommit ? '' : 'ghost'}`)}
+      </div>`;
+    } else {
+      toolsHtml = `<div class="rmk-tools">
+        <button class="go" data-a="rkDraw">${g.poolCount > 0 ? '🂠 抽一張牌（結束回合）' : '⏭ 跳過回合（牌池已空）'}</button>
       </div>`;
     }
   } else if (postEdit) {
@@ -5478,23 +5638,19 @@ function rummikub() {
           ${wb(draft.canCommit ? (rk.hand.length === 0 ? '🏆 喊 Rummikub！' : `✅ 確認出牌（${draft.playedCount}）`) : '✅ 確認出牌', 'rkCommit', draft.commitWhy, `go ${draft.canCommit ? '' : 'ghost'}`)}
         </div>`
       : `<div class="rmk-tools">
-          ${selTiles.length > 0 ? `<button class="go" data-a="rkNewSet">＋ 放上桌面（${selTiles.length} 張）</button>` : ''}
-          <button class="${selTiles.length > 0 ? 'ghost' : 'go'}" data-a="rkDraw">${g.poolCount > 0 ? (selTiles.length > 0 ? '🂠 抽牌' : '🂠 抽一張牌（結束回合）') : '⏭ 跳過回合（牌池已空）'}</button>
+          <button class="go" data-a="rkDraw">${g.poolCount > 0 ? '🂠 抽一張牌（結束回合）' : '⏭ 跳過回合（牌池已空）'}</button>
         </div>`;
+  } else {
+    const waitTxt = preMeld && rk.staged.length > 0
+      ? `⏳ 等待 ${esc(curName)} · 已預排 ${stg.points}/${g.meldMin} 分${stg.canCommit ? ' ✅' : ''}`
+      : `⏳ 輪到 ${esc(curName)} 出牌中…`;
+    toolsHtml = `<div class="rmk-tools"><div class="wait-bar">${waitTxt}</div></div>`;
   }
-
-  const statusText = g.status !== 'play' ? ''
-    : preMeld
-    ? (myTurn
-      ? (stg.canCommit ? `🔥 輪到你了！已預排 ${stg.points} 分，可直接破冰出牌` : `輪到你了：預排湊滿 ${g.meldMin} 分破冰，或直接抽牌`)
-      : (stg.canCommit ? `⏳ 輪到 ${esc(curName)}…（你已預排 ${stg.points} 分 ✅）` : `⏳ 輪到 ${esc(curName)}…（可先點手牌預排破冰）`))
-    : myTurn
-    ? (dirty ? (draft.canCommit ? '✨ 全部合法！按下確認出牌結束回合' : `⚠ ${draft.commitWhy}`) : '輪到你了：點牌組新組、接牌或拆併桌面')
-    : `⏳ 輪到 ${esc(curName)} 思考中…`;
 
   const sheetUI = sheet && g.status === 'play' ? `<div class="overlay sheet"><div class="bd" data-a="sheet"></div><div class="modal">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">對局資訊與規則</h2><button class="ghost ic" data-a="sheet" aria-label="關閉">✕</button></div>
     <p class="mute" style="margin:8px 0">破冰門檻：<b>${g.meldMin ? `${g.meldMin} 分` : '免破冰'}</b> · 牌池剩餘 <b>${g.poolCount}</b> 張${g.rounds > 1 ? ` · 第 ${g.round}/${g.rounds} 局` : ''}</p>
+    <p class="mute" style="margin:6px 0;font-size:12px">💡 操作提示：可<b>直接拖曳</b>手牌或桌上牌到目標牌組／空白處（支援自動插入切分順子、替換取出百搭），也可<b>多選點擊</b>再按「＋新組」或「＋放入」。排序 <b>777</b>＝依數字、<b>123</b>＝依顏色。</p>
     ${g.rounds > 1 ? `<h2 style="margin-top:12px">累計積分</h2><table>${[...g.players].filter((p) => !p.left).sort((a, b) => b.score - a.score).map((p, idx) => `<tr class="${p.id === me ? 'me' : ''}"><td>${idx + 1}</td><td>${esc(p.name)}</td><td>${p.score > 0 ? '+' : ''}${p.score} 分</td></tr>`).join('')}</table>` : ''}
     <h2 style="margin-top:14px">拉密規則速查</h2>${rummikubRules()}
     <h2 style="margin-top:14px">最近動態</h2><div class="log">${g.log.map(esc).join('<br>')}</div>
@@ -5508,24 +5664,10 @@ function rummikub() {
     <button class="ghost ic" data-a="sheet" aria-label="規則與紀錄">📋</button>
   </div>
   <div class="rmk-players">${playersHtml}</div>
-  <div class="rmk-board">
-    <div class="rmk-board-hd">
-      <h2>桌面牌組（${displaySets.length} 組）${preMeld ? ' · 破冰後可拆併' : postEdit ? ' · 點選桌上牌即可拆組重排' : ''}</h2>
-      ${dirty ? '<div class="row" style="gap:4px"><button class="ghost rm-smbtn" data-a="rkUndo" ' + (rk.undo.length ? '' : 'disabled') + '>↩ 復原</button><button class="ghost rm-smbtn" data-a="rkReset">↺ 重設</button></div>' : ''}
-    </div>
-    ${selBar}
-    <div class="rmk-sets">${setsHtml}${dropZone}${emptyBoard}</div>
-  </div>
-  ${preMeldBox}
-  ${g.status !== 'play' ? rummikubOverlay(g, s) : `<div class="tray">
-    <div class="rmk-rack-hd">
-      <b>${statusText}</b>
-      <div class="rmk-sorts">
-        <button class="${rk.sortBy === 'num' ? '' : 'ghost'}" data-a="rkSort" data-v="num" aria-pressed="${rk.sortBy === 'num'}">777 同數</button>
-        <button class="${rk.sortBy === 'color' ? '' : 'ghost'}" data-a="rkSort" data-v="color" aria-pressed="${rk.sortBy === 'color'}">123 同色</button>
-      </div>
-    </div>
-    <div class="rmk-rack">${rackHtml}</div>
+  <div class="rmk-main">${preMeld ? preMeldBox + boardBox : boardBox}</div>
+  ${g.status !== 'play' ? rummikubOverlay(g, s) : `<div class="rmk-dock">
+    ${barHtml}
+    <div class="rmk-rack" ${rackInteractive ? 'data-rkdrop="rack"' : ''}>${rackHtml}</div>
     ${toolsHtml}
   </div>`}${sheetUI}`;
 }
@@ -5556,6 +5698,9 @@ function rummikubOverlay(g, s) {
 function render() {
   if (!snap?.game) { seen = null; resetMs(); resetMa(); resetRk(); } // 離開／重開一場遊戲後不要沿用舊手牌
   const activeKind = snap?.kind || null;
+  const rmkMainTop = $('.rmk-main')?.scrollTop ?? 0;
+  const rmkRackTop = $('.rmk-rack')?.scrollTop ?? 0;
+  const rmkRackLeft = $('.rmk-rack')?.scrollLeft ?? 0;
   document.body.classList.toggle('fuji-mode', !!(activeKind === 'fuji' && !snap.game));
   document.body.classList.toggle('cats-mode', activeKind === 'cats');
   document.body.classList.toggle('manila-mode', activeKind === 'manila');
@@ -5564,8 +5709,14 @@ function render() {
   document.body.classList.toggle('ninja-mode', activeKind === 'ninja');
   document.body.classList.toggle('root-mode', activeKind === 'root');
   document.body.classList.toggle('rummikub-mode', activeKind === 'rummikub');
+  document.body.classList.toggle('rummikub-play', activeKind === 'rummikub' && !!snap?.game);
   document.title = snap ? `${GAMES[snap.kind].icon} ${GAMES[snap.kind].name}${snap.game ? '' : ` · 房號 ${snap.code}`}` : '線上桌遊大廳｜8 款派對與策略桌遊';
   $('#app').innerHTML = !sess ? lobby() : !snap ? '<p>連線中…</p>' : snap.game ? (snap.kind === 'fuji' ? fuji() : snap.kind === 'cats' ? cats() : snap.kind === 'manila' ? manila() : snap.kind === 'magical' ? magical() : snap.kind === 'ninja' ? ninja() : snap.kind === 'root' ? root() : snap.kind === 'rummikub' ? rummikub() : game()) : room();
+  if (activeKind === 'rummikub' && snap?.game) {
+    const m = $('.rmk-main'), rkEl = $('.rmk-rack');
+    if (m) m.scrollTop = rmkMainTop;
+    if (rkEl) { rkEl.scrollTop = rmkRackTop; rkEl.scrollLeft = rmkRackLeft; }
+  }
   if (snap?.kind === 'root' && snap.game) RootTable.mount(); else RootTable.unmount();
   if (activeKind === 'magical') {
     // Keep the current racer visible in the horizontal score strips without scrolling the page.
@@ -5702,8 +5853,40 @@ const A = {
   next: () => call('act', { action: { type: 'next' } }),
   // 拉密動作
   rkSort(v) { rk.sortBy = v; render(); },
+  rkCutMode(v) {
+    const id = +v;
+    rk.cutId = rk.cutId === id ? null : id;
+    rk.sel = [];
+    render();
+  },
+  rkCutAt(v) {
+    const [si, ti] = v.split(':').map(Number);
+    const src = rk.sets[si];
+    if (!src || ti < 1 || ti >= src.tiles.length) return;
+    rkPushUndo();
+    rk.sets.splice(si, 1,
+      { id: -(++rk.setSeq), orig: false, origKey: null, tiles: src.tiles.slice(0, ti) },
+      { id: -(++rk.setSeq), orig: false, origKey: null, tiles: src.tiles.slice(ti) });
+    rk.cutId = null;
+    rk.sel = [];
+    navigator.vibrate?.(12);
+    render();
+  },
+  rkStageCutAt(v) {
+    const [si, ti] = v.split(':').map(Number);
+    const src = rk.staged[si];
+    if (!src || ti < 1 || ti >= src.tiles.length) return;
+    rk.staged.splice(si, 1,
+      { id: -(++rk.setSeq), tiles: src.tiles.slice(0, ti) },
+      { id: -(++rk.setSeq), tiles: src.tiles.slice(ti) });
+    rk.cutId = null;
+    rk.sel = [];
+    navigator.vibrate?.(12);
+    render();
+  },
   rkTile(v) {
     const id = +v;
+    rk.cutId = null;
     rk.sel = rk.sel.includes(id) ? rk.sel.filter((x) => x !== id) : [...rk.sel, id];
     render();
   },
@@ -5711,6 +5894,7 @@ const A = {
     const g = snap?.game, mine = g?.players?.find((p) => p.id === snap.me);
     const id = +v;
     if (!mine?.melded && rk.origTableIds.has(id)) return toast(`尚未破冰前，只能用自己的手牌湊滿 ${g.meldMin} 分破冰！`);
+    rk.cutId = null;
     rk.sel = rk.sel.includes(id) ? rk.sel.filter((x) => x !== id) : [...rk.sel, id];
     render();
   },
@@ -5724,13 +5908,11 @@ const A = {
     rkPushUndo();
     const moved = [];
     rk.hand = rk.hand.filter((t) => (movingIds.has(t.id) ? (moved.push(t), false) : true));
-    for (const s of rk.sets) {
-      if (s === target) continue;
-      s.tiles = s.tiles.filter((t) => (movingIds.has(t.id) ? (moved.push(t), false) : true));
-    }
-    target.tiles = rkArrangeSet([...target.tiles, ...moved]);
-    rk.sets = rk.sets.filter((s) => s.tiles.length > 0);
-    rk.sel = [];
+    moved.push(...rkExtractFromSets(rk.sets, movingIds, target));
+    const curIdx = rk.sets.indexOf(target);
+    const nextSel = curIdx >= 0 ? rkApplySmartSet(rk.sets, curIdx, moved, true) : [];
+    rk.cutId = null;
+    rk.sel = nextSel;
     render();
   },
   rkNewSet() {
@@ -5739,11 +5921,9 @@ const A = {
     rkPushUndo();
     const moved = [];
     rk.hand = rk.hand.filter((t) => (movingIds.has(t.id) ? (moved.push(t), false) : true));
-    for (const s of rk.sets) {
-      s.tiles = s.tiles.filter((t) => (movingIds.has(t.id) ? (moved.push(t), false) : true));
-    }
-    rk.sets = rk.sets.filter((s) => s.tiles.length > 0);
+    moved.push(...rkExtractFromSets(rk.sets, movingIds));
     rk.sets.push({ id: -(++rk.setSeq), orig: false, origKey: null, tiles: rkArrangeSet(moved) });
+    rk.cutId = null;
     rk.sel = [];
     render();
   },
@@ -5757,6 +5937,7 @@ const A = {
     rk.sets.splice(loc.si, 1,
       { id: -(++rk.setSeq), orig: false, origKey: null, tiles: left },
       { id: -(++rk.setSeq), orig: false, origKey: null, tiles: right });
+    rk.cutId = null;
     rk.sel = [];
     render();
   },
@@ -5764,10 +5945,8 @@ const A = {
     const toRet = new Set(rk.sel.filter((id) => rk.origHandIds.has(id)));
     if (!toRet.length) return toast('原本就在桌上的牌不能收回手架');
     rkPushUndo();
-    for (const s of rk.sets) {
-      s.tiles = s.tiles.filter((t) => (toRet.has(t.id) ? (rk.hand.push(t), false) : true));
-    }
-    rk.sets = rk.sets.filter((s) => s.tiles.length > 0);
+    rk.hand.push(...rkExtractFromSets(rk.sets, toRet));
+    rk.cutId = null;
     rk.sel = rk.sel.filter((id) => !toRet.has(id));
     render();
   },
@@ -5786,19 +5965,22 @@ const A = {
     if (!prev) return;
     rk.sets = prev.sets;
     rk.hand = prev.hand;
+    rk.cutId = null;
     rk.sel = [];
     render();
   },
   rkReset() {
     const g = snap?.game, mine = g?.players?.find((p) => p.id === snap.me);
     rk.turnKey = null;
+    rk.cutId = null;
     if (g && mine) rkSync(g, snap.me, mine);
     render();
   },
-  rkClearSel() { rk.sel = []; render(); },
+  rkClearSel() { rk.sel = []; rk.cutId = null; render(); },
   // 破冰預排區操作（未破冰時隨時可用）
   rkStagedTile(v) {
     const id = +v;
+    rk.cutId = null;
     rk.sel = rk.sel.includes(id) ? rk.sel.filter((x) => x !== id) : [...rk.sel, id];
     render();
   },
@@ -5813,9 +5995,9 @@ const A = {
       if (t) moved.push(t);
     }
     if (!moved.length) return;
-    for (const s of rk.staged) s.tiles = s.tiles.filter((t) => !movingIds.has(t.id));
-    rk.staged = rk.staged.filter((s) => s.tiles.length > 0);
+    rkExtractFromSets(rk.staged, movingIds);
     rk.staged.push({ id: -(++rk.setSeq), tiles: rkArrangeSet(moved) });
+    rk.cutId = null;
     rk.sel = [];
     render();
   },
@@ -5831,10 +6013,11 @@ const A = {
       if (t) moved.push(t);
     }
     if (!moved.length) return;
-    for (const s of rk.staged) if (s !== target) s.tiles = s.tiles.filter((t) => !movingIds.has(t.id));
-    target.tiles = rkArrangeSet([...target.tiles, ...moved]);
-    rk.staged = rk.staged.filter((s) => s.tiles.length > 0);
-    rk.sel = [];
+    rkExtractFromSets(rk.staged, movingIds, target);
+    const curIdx = rk.staged.indexOf(target);
+    const nextSel = curIdx >= 0 ? rkApplySmartSet(rk.staged, curIdx, moved, true) : [];
+    rk.cutId = null;
+    rk.sel = nextSel;
     render();
   },
   rkStageSplit() {
@@ -5846,13 +6029,14 @@ const A = {
     rk.staged.splice(loc.si, 1,
       { id: -(++rk.setSeq), tiles: src.tiles.slice(0, loc.ti) },
       { id: -(++rk.setSeq), tiles: src.tiles.slice(loc.ti) });
+    rk.cutId = null;
     rk.sel = [];
     render();
   },
   rkStageReturn() {
     const toRet = new Set(rk.sel);
-    for (const s of rk.staged) s.tiles = s.tiles.filter((t) => !toRet.has(t.id));
-    rk.staged = rk.staged.filter((s) => s.tiles.length > 0);
+    rkExtractFromSets(rk.staged, toRet);
+    rk.cutId = null;
     rk.sel = [];
     render();
   },
@@ -6192,6 +6376,211 @@ const endDrag = (e) => {
 };
 $('#app').addEventListener('pointerup', endDrag);
 $('#app').addEventListener('pointercancel', endDrag);
+
+// 拉密直接拖曳引擎（手機觸控 + 電腦滑鼠通用；支援單張／多選整批拖曳、自動插入切分順子、替換百搭、拖回手牌）
+function rkClearHover() {
+  document.querySelectorAll('.drop-hover,.drop-fit').forEach((el) => el.classList.remove('drop-hover', 'drop-fit'));
+}
+function rkGetDraggedTiles(ids) {
+  const g = snap?.game;
+  if (!g) return [];
+  const mine = g.players.find((p) => p.id === snap.me);
+  if (!mine) return [];
+  if (!mine.melded) {
+    const map = new Map(g.hand.map((t) => [t.id, t]));
+    return ids.map((id) => map.get(id)).filter(Boolean);
+  }
+  return ids.map((id) => rkFindTileLoc(id)?.tile).filter(Boolean);
+}
+function rkHitDrop(x, y, ids, preMeld) {
+  const els = document.elementsFromPoint(x, y);
+  const moved = rkGetDraggedTiles(ids);
+  const idSet = new Set(ids);
+  // 偵測手指是否直接對準某張百搭牌（直接丟在百搭上＝優先替換該百搭）
+  let jokerHit = null;
+  for (const el of els) {
+    if (el.dataset?.rkjoker) {
+      const [jsi, jti] = el.dataset.rkjoker.split(':').map(Number);
+      jokerHit = { si: jsi, ti: jti };
+      break;
+    }
+  }
+  for (const el of els) {
+    const kind = el.dataset?.rkdrop;
+    if (!kind) continue;
+    if (kind === 'rack') {
+      const canRet = preMeld
+        ? rk.staged.some((s) => s.tiles.some((t) => idSet.has(t.id)))
+        : ids.some((id) => rk.origHandIds.has(id) && !rk.hand.some((t) => t.id === id));
+      const allOrigTable = !preMeld && ids.every((id) => rk.origTableIds.has(id));
+      if (canRet) return { kind, el, label: '↩ 放回手牌', cls: 'ok' };
+      if (allOrigTable) return { kind: 'blocked', el, label: '🔒 原桌牌不可收回', cls: 'bad' };
+      return { kind: 'noop', el, label: '', cls: '' };
+    }
+    if (kind === 'stage-set' && preMeld) {
+      const si = +el.dataset.si, st = rk.staged[si];
+      if (!st || st.tiles.some((t) => idSet.has(t.id))) return { kind: 'noop', el, label: '', cls: '' };
+      const jIdx = jokerHit && jokerHit.si === si ? jokerHit.ti : -1;
+      const info = rkClassifySetDrop(st.tiles, moved, true, jIdx);
+      return { kind, si, jIdx, el, label: info.label, cls: info.cls };
+    }
+    if (kind === 'set' && !preMeld) {
+      const si = +el.dataset.si, st = rk.sets[si];
+      if (!st || st.tiles.some((t) => idSet.has(t.id))) return { kind: 'noop', el, label: '', cls: '' };
+      const jIdx = jokerHit && jokerHit.si === si ? jokerHit.ti : -1;
+      const info = rkClassifySetDrop(st.tiles, moved, true, jIdx);
+      return { kind, si, jIdx, el, label: info.label, cls: info.cls };
+    }
+    if (kind === 'stage-board' && preMeld) return { kind, el, label: '＋ 放成新預排組', cls: 'ok' };
+    if (kind === 'board' && !preMeld) return { kind, el, label: '＋ 放成新牌組', cls: 'ok' };
+  }
+  return null;
+}
+function rkApplyDrop(ids, hit, preMeld) {
+  if (!hit || hit.kind === 'noop') return;
+  if (hit.kind === 'blocked') { toast('原本就在桌面上的牌不能收回手牌'); return; }
+  const idSet = new Set(ids);
+  rk.cutId = null;
+  if (preMeld) {
+    const g = snap?.game;
+    if (!g) return;
+    if (hit.kind === 'rack') {
+      rkExtractFromSets(rk.staged, idSet);
+      rk.sel = [];
+      return;
+    }
+    const handById = new Map(g.hand.map((t) => [t.id, t]));
+    const moved = ids.map((id) => handById.get(id)).filter(Boolean);
+    if (!moved.length) return;
+    if (hit.kind === 'stage-set') {
+      const target = rk.staged[hit.si];
+      if (!target) return;
+      rkExtractFromSets(rk.staged, idSet, target);
+      const curIdx = rk.staged.indexOf(target);
+      rk.sel = curIdx >= 0 ? rkApplySmartSet(rk.staged, curIdx, moved, true, hit.jIdx ?? -1) : [];
+    } else if (hit.kind === 'stage-board') {
+      rkExtractFromSets(rk.staged, idSet);
+      rk.staged.push({ id: -(++rk.setSeq), tiles: rkArrangeSet(moved) });
+      rk.sel = [];
+    }
+    return;
+  }
+  // 破冰後桌面編輯模式
+  if (hit.kind === 'rack') {
+    const toRet = new Set(ids.filter((id) => rk.origHandIds.has(id)));
+    if (!toRet.size) { toast('原本就在桌面上的牌不能收回手牌'); return; }
+    rkPushUndo();
+    rk.hand.push(...rkExtractFromSets(rk.sets, toRet));
+    rk.sel = [];
+    return;
+  }
+  rkPushUndo();
+  const moved = [];
+  rk.hand = rk.hand.filter((t) => (idSet.has(t.id) ? (moved.push(t), false) : true));
+  const target = hit.kind === 'set' ? rk.sets[hit.si] : null;
+  moved.push(...rkExtractFromSets(rk.sets, idSet, target));
+  if (target) {
+    const curIdx = rk.sets.indexOf(target);
+    rk.sel = curIdx >= 0 ? rkApplySmartSet(rk.sets, curIdx, moved, true, hit.jIdx ?? -1) : [];
+  } else if (hit.kind === 'board') {
+    rk.sets.push({ id: -(++rk.setSeq), orig: false, origKey: null, tiles: rkArrangeSet(moved) });
+    rk.sel = [];
+  }
+}
+function rkDragScrollLoop() {
+  const d = rkDrag;
+  if (!d?.moved) { rkScrollRaf = 0; return; }
+  const main = $('.rmk-main');
+  if (main) {
+    const r = main.getBoundingClientRect();
+    const edge = 48, y = d.cy;
+    if (y > r.top - 16 && y < r.top + edge) {
+      main.scrollTop -= Math.ceil(((r.top + edge - y) / edge) * 9);
+    } else if (y > r.bottom - edge && y < r.bottom + 28) {
+      main.scrollTop += Math.ceil(((y - (r.bottom - edge)) / edge) * 9);
+    }
+  }
+  rkScrollRaf = requestAnimationFrame(rkDragScrollLoop);
+}
+$('#app').addEventListener('pointerdown', (e) => {
+  if (e.button) return;
+  const el = e.target.closest('[data-rkdrag]');
+  if (!el || snap?.kind !== 'rummikub' || snap?.game?.status !== 'play') return;
+  const g = snap.game, mine = g.players.find((p) => p.id === snap.me);
+  if (!mine?.in) return;
+  const preMeld = !mine.melded;
+  if (!preMeld && g.turn !== snap.me) return;
+  const id = +el.dataset.rkdrag;
+  const ids = rk.sel.includes(id) ? [...rk.sel] : [id];
+  rkDrag = { pid: e.pointerId, id, ids, preMeld, x0: e.clientX, y0: e.clientY, cx: e.clientX, cy: e.clientY, isTouch: e.pointerType === 'touch', moved: false, hit: null };
+});
+window.addEventListener('pointermove', (e) => {
+  const d = rkDrag;
+  if (!d || e.pointerId !== d.pid) return;
+  d.cx = e.clientX; d.cy = e.clientY;
+  const dist = Math.hypot(e.clientX - d.x0, e.clientY - d.y0);
+  if (!d.moved) {
+    if (dist < 8) return;
+    d.moved = true;
+    noClick = true;
+    rk.cutId = null;
+    navigator.vibrate?.(10);
+    const tiles = rkGetDraggedTiles(d.ids);
+    const first = tiles[0];
+    const gh = $('#rkGhost');
+    if (gh && first) {
+      gh.innerHTML = `<div style="position:relative">${rkTileHtml(first, { tag: 'div', cls: 'static' })}${d.ids.length > 1 ? `<span class="gcnt">+${d.ids.length - 1}</span>` : ''}</div><span class="gpill" style="display:none"></span>`;
+      gh.classList.add('on');
+    }
+    for (const id of d.ids) document.querySelectorAll(`[data-rkdrag="${id}"]`).forEach((n) => n.classList.add('ghost-src'));
+    if (!rkScrollRaf) rkScrollRaf = requestAnimationFrame(rkDragScrollLoop);
+  }
+  const gh = $('#rkGhost');
+  const aimY = d.isTouch ? Math.max(8, e.clientY - 36) : e.clientY;
+  if (gh) {
+    const yOff = d.isTouch ? -44 : -26;
+    gh.style.transform = `translate3d(${e.clientX}px,${e.clientY + yOff}px,0) translate(-50%,-50%)`;
+  }
+  rkClearHover();
+  let hit = rkHitDrop(e.clientX, aimY, d.ids, d.preMeld);
+  if (d.isTouch && (!hit || hit.kind === 'board' || hit.kind === 'stage-board')) {
+    const fingerHit = rkHitDrop(e.clientX, e.clientY, d.ids, d.preMeld);
+    if (fingerHit && (fingerHit.kind === 'rack' || fingerHit.kind === 'blocked' || fingerHit.kind === 'set' || fingerHit.kind === 'stage-set')) hit = fingerHit;
+  }
+  d.hit = hit;
+  if (hit && hit.kind !== 'noop' && hit.kind !== 'blocked') {
+    hit.el.classList.add(hit.cls === 'ok' && (hit.kind === 'set' || hit.kind === 'stage-set') ? 'drop-fit' : 'drop-hover');
+  }
+  const pill = gh?.querySelector('.gpill');
+  if (pill) {
+    if (hit?.label) {
+      pill.textContent = hit.label;
+      pill.className = `gpill ${hit.cls || ''}`;
+      pill.style.display = 'block';
+    } else {
+      pill.style.display = 'none';
+    }
+  }
+}, { passive: true });
+const endRkDrag = (e) => {
+  const d = rkDrag;
+  if (!d || (e.pointerId != null && e.pointerId !== d.pid)) return;
+  stopRkScroll();
+  rkDrag = null;
+  if (!d.moved) return;
+  rkClearHover();
+  const gh = $('#rkGhost');
+  if (gh) { gh.classList.remove('on'); gh.innerHTML = ''; }
+  document.querySelectorAll('.ghost-src').forEach((n) => n.classList.remove('ghost-src'));
+  if (e.type === 'pointerup' && d.hit) {
+    rkApplyDrop(d.ids, d.hit, d.preMeld);
+    navigator.vibrate?.(14);
+  }
+  setTimeout(() => { noClick = false; }, 0);
+  render();
+};
+window.addEventListener('pointerup', endRkDrag);
+window.addEventListener('pointercancel', endRkDrag);
 $('#app').addEventListener('click', (e) => {
   if (noClick) { noClick = false; return; }
   if (rxOpen && !e.target.closest('.rxw')) { rxOpen = false; render(); } // 點選單外面 → 收起（點到別的按鈕時仍照常執行）
