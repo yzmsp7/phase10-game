@@ -12,16 +12,18 @@ const M = require('./manila');
 const MA = require('./magical');
 const NJ = require('./ninja');
 const RT = require('./root-game');
+const RK = require('./rummikub');
 const rootTable = require('./root-table');
 const saves = require('./root-saves');
 
 const TURN_SEC = 60; // 每回合預設秒數；建房時可改（10–600），手機切去 LINE 回訊息再回來要來得及，所以下限不能太短
-const KINDS = { phase10: { eng: G, min: 2, max: 6 }, fuji: { eng: F, min: 3, max: 8 }, cats: { eng: C, min: 3, max: 6 }, manila: { eng: M, min: 3, max: 5 }, magical: { eng: MA, min: 2, max: 6 }, ninja: { eng: NJ, min: 4, max: 11 }, root: { eng: RT, min: 2, max: 4 } }; // 遊戲種類：規則引擎（同一組介面 create/act/leave/autoPlay/view）與人數；新增遊戲在這裡加一行
+const KINDS = { phase10: { eng: G, min: 2, max: 6 }, fuji: { eng: F, min: 3, max: 8 }, cats: { eng: C, min: 3, max: 6 }, manila: { eng: M, min: 3, max: 5 }, magical: { eng: MA, min: 2, max: 6 }, ninja: { eng: NJ, min: 4, max: 11 }, root: { eng: RT, min: 2, max: 4 }, rummikub: { eng: RK, min: 2, max: 4 } }; // 遊戲種類：規則引擎（同一組介面 create/act/leave/autoPlay/view）與人數；新增遊戲在這裡加一行
 const K = (room) => KINDS[room.kind];
 const EMOJI = ['😮', '😡', '😂', '👏', '😭', '😎', '🙏', '😴']; // 白名單；index.html 有同一份，改的時候兩邊一起改
 const RULES = ['catchUp', 'first', 'rv', 'sh', 'xn', 'xc']; // 建房時可開的特殊規則（見 game.js），全部預設關 = 標準 Phase 10；index.html 有同一份鍵名，test.js 會比對
 const BOT_NAMES = ['老船長(電腦)', '海盜王(電腦)', '香料商(電腦)', '黑市通(電腦)'];
 const MA_BOT_NAMES = ['閃電豹(電腦)', '火箭龜(電腦)', '香蕉俠(電腦)', '魔術兔(電腦)', '狂野喵(電腦)'];
+const RK_BOT_NAMES = ['拉密博士(電腦)', '破冰高手(電腦)', '順子大師(電腦)'];
 const rooms = new Map();
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 
@@ -43,12 +45,19 @@ function defaultExtra(kind, b = {}) {
     if (!Object.hasOwn(MA.SCHEDULES, schedule)) G.err('無效的賽程組合');
     return { schedule, double3p: b.double3p === true };
   }
+  if (kind === 'rummikub') {
+    const meldMin = b.meldMin ?? RK.DEFAULT_MELD;
+    if (![0, 20, 30].includes(meldMin)) G.err('破冰門檻必須是 0、20 或 30 分');
+    const rounds = b.rounds ?? RK.DEFAULT_ROUNDS;
+    if (!Number.isInteger(rounds) || rounds < 1 || rounds > 5) G.err('遊戲局數要在 1–5 之間');
+    return { meldMin, rounds };
+  }
   return {};
 }
 
 function pushBot(room) {
   const used = new Set(room.players.map((x) => x.name));
-  const pool = room.kind === 'magical' ? MA_BOT_NAMES : BOT_NAMES;
+  const pool = room.kind === 'magical' ? MA_BOT_NAMES : room.kind === 'rummikub' ? RK_BOT_NAMES : BOT_NAMES;
   let name = pool.find((n) => !used.has(n));
   if (!name) { let k = 1; while (used.has(`電腦${k}`)) k++; name = `電腦${k}`; }
   room.players.push({ id: randomUUID().slice(0, 8), token: null, name, bot: true });
@@ -298,6 +307,10 @@ const actions = {
       if (typeof b.schedule === 'string' && Object.hasOwn(MA.SCHEDULES, b.schedule)) room.settings.schedule = b.schedule;
       if (typeof b.double3p === 'boolean') room.settings.double3p = b.double3p;
     }
+    if (room.kind === 'rummikub') {
+      if ([0, 20, 30].includes(b.meldMin)) room.settings.meldMin = b.meldMin;
+      if (Number.isInteger(b.rounds) && b.rounds >= 1 && b.rounds <= 5) room.settings.rounds = b.rounds;
+    }
   },
   changeKind(room, p, b) {
     if (room.host !== p.id) G.err('只有房主可以更換遊戲');
@@ -307,7 +320,7 @@ const actions = {
     if (kind === room.kind) return;
     const humans = room.players.filter((x) => !x.bot);
     if (humans.length > KINDS[kind].max) G.err(`目前有 ${humans.length} 位玩家，超過該遊戲上限（${KINDS[kind].max} 人）`);
-    const supportsBot = kind === 'manila' || kind === 'magical';
+    const supportsBot = kind === 'manila' || kind === 'magical' || kind === 'rummikub';
     if (!supportsBot) {
       room.players = humans;
     } else if (room.players.length > KINDS[kind].max) {
@@ -342,14 +355,14 @@ const actions = {
     }
   },
   addBot(room, p, b) {
-    if (!['manila','magical','root'].includes(room.kind)) G.err('這個遊戲不支援電腦玩家');
+    if (!['manila','magical','root','rummikub'].includes(room.kind)) G.err('這個遊戲不支援電腦玩家');
     if (room.host !== p.id) G.err('只有房主可以新增電腦玩家');
     if (room.game) G.err('遊戲進行中不能新增電腦玩家');
     if (room.players.length >= K(room).max) G.err(`房間已滿（最多 ${K(room).max} 人）`);
     if(room.kind==='root') rootBot(room,b.faction); else pushBot(room);
   },
   removeBot(room, p, b) {
-    if (!['manila','magical','root'].includes(room.kind)) G.err('這個遊戲不支援電腦玩家');
+    if (!['manila','magical','root','rummikub'].includes(room.kind)) G.err('這個遊戲不支援電腦玩家');
     if (room.host !== p.id) G.err('只有房主可以移除電腦玩家');
     if (room.game) G.err('遊戲進行中不能移除電腦玩家');
     const idx = b.id
@@ -544,7 +557,7 @@ const server = http.createServer(async (req, res) => {
           for (const {key} of rootTable.catalog.factions) if (key!==p.faction) rootBot(room,key);
           actions.start(room, p);
         }
-        if (name === 'create' && Number.isInteger(b.bots) && b.bots > 0 && (room.kind === 'manila' || room.kind === 'magical')) {
+        if (name === 'create' && Number.isInteger(b.bots) && b.bots > 0 && (room.kind === 'manila' || room.kind === 'magical' || room.kind === 'rummikub')) {
           const cnt = Math.min(b.bots, K(room).max - room.players.length);
           for (let i = 0; i < cnt; i++) pushBot(room);
         }
@@ -571,6 +584,6 @@ setInterval(() => {
 
 if (require.main === module) {
   const port = process.env.PORT || 3000;
-  server.listen(port, '0.0.0.0', () => console.log(`Phase 10 / 富士流 / 貓貓食堂 / 馬尼拉 / 瘋狂運動會 / 忍者之夜 →http://localhost:${port}`));
+  server.listen(port, '0.0.0.0', () => console.log(`Phase 10 / 富士流 / 貓貓食堂 / 馬尼拉 / 瘋狂運動會 / 忍者之夜 / Root / 拉密 →http://localhost:${port}`));
 }
 module.exports = Object.assign(server, { rooms }); // rooms 只給測試改狀態用

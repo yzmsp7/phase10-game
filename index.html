@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>線上桌遊大廳｜Phase 10・富士流・貓貓食堂・馬尼拉・瘋狂運動會・忍者之夜・Root</title>
+<title>線上桌遊大廳｜Phase 10・富士流・貓貓食堂・馬尼拉・瘋狂運動會・忍者之夜・Root・拉密</title>
 <style>
 /* 字級只有 4 級、字重只有 400/600；間距走 4/8 格線。--mute 在 --panel2 上 4.84:1（原 #a8c7b8 只有 3.57） */
 :root{--s1:12px;--s2:16px;--s3:20px;--s4:28px;--bg:#0f3d2e;--panel:#165740;--panel2:#1d6a4f;--ink:#f6f3ea;--mute:#cfe3d8;--accent:#f6c945;--R:#d64545;--B:#3b73d4;--G:#2e9e5b;--Y:#e0b020}
@@ -1185,6 +1185,98 @@ body.ninja-mode .modal{background:linear-gradient(180deg,#231d3a,#171326);border
 .ma-opt-grid.sw-options button{flex:auto;min-width:44px;white-space:normal;overflow-wrap:anywhere;justify-content:center}
 /* root */
 body.root-mode{--bg:#0d2216;--panel:#17382a;--panel2:#214d39;--ink:#f4f1e6;--mute:#d3e6d9;--accent:#e3b04b;background:var(--bg)}
+/* 拉密（Rummikub）：深青石桌布＋象牙麻將感數字牌 */
+body.rummikub-mode{--bg:#0d222b;--panel:#153340;--panel2:#1d4454;--ink:#f8f5ec;--mute:#b9d4df;--accent:#f5b83d;background:radial-gradient(circle at 50% 0%,#1a4252 0%,#0d222b 72%)}
+body.rummikub-mode input,body.rummikub-mode select{background:#091a21;border-color:#2a5c70}
+body.rummikub-mode .rule{background:#00000038}
+body.rummikub-mode .rule:has(input:checked){background:var(--panel2);border-color:var(--accent)}
+body.rummikub-mode .tray{background:linear-gradient(180deg,#1a3b49,#112833);border-top:2px solid #2e667a;box-shadow:0 -10px 24px #061217cc}
+body.rummikub-mode .rxp{border-color:#2e667a;box-shadow:0 8px 20px #061217cc}
+.rmk-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.rmk-top .ttl{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rmk-pool{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;background:#091a21;border:1px solid #2e667a;font-size:var(--s1);color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rmk-pool b{color:var(--ink)}
+.rmk-players{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px}
+.rmk-p{background:var(--panel);border:2px solid transparent;border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;transition:border-color .16s,box-shadow .16s}
+.rmk-p.turn{border-color:var(--accent);background:var(--panel2);box-shadow:0 0 14px #f5b83d33}
+.rmk-p.out{opacity:.45}
+.rmk-p-hd{display:flex;align-items:center;gap:6px;min-width:0}
+.rmk-p-hd .av{width:24px;height:24px;font-size:12px}
+.rmk-p-nm{flex:1;min-width:0;font-weight:600;font-size:var(--s1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rmk-p-ft{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:var(--s1);color:var(--mute)}
+.rmk-badge{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.rmk-badge.ice{background:#1b4e63;color:#9ee2ff;border:1px solid #49a6cc44}
+.rmk-badge.fire{background:#245a3d;color:#9ff3c2;border:1px solid #5fe08a44}
+.rmk-badge.hot{background:#7a2626;color:#ffd0ca;border:1px solid #ff8a8066;animation:glow 1.2s ease-in-out infinite alternate}
+.rmk-cnt{font-size:var(--s3);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1}
+.rmk-cnt small{font-size:11px;font-weight:400;color:var(--mute);margin-left:2px}
+.rmk-meldbar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#0c2630;border:1.5px solid #2e667a;margin-bottom:10px}
+.rmk-meldbar.ok{border-color:#5fe08a;background:#10382a}
+.rmk-meldbar-track{flex:1;height:8px;border-radius:999px;background:#ffffff1a;overflow:hidden}
+.rmk-meldbar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#67d5f0,#f5b83d);transition:width .2s ease}
+.rmk-meldbar.ok .rmk-meldbar-fill{background:#5fe08a}
+.rmk-stage{background:linear-gradient(180deg,#113240,#0c242f);border:2px solid #397991;border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:0 6px 18px #05111766}
+.rmk-stage.ok{border-color:#5fe08a;background:linear-gradient(180deg,#123c2f,#0c2820)}
+.rmk-stage-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.rmk-stage-pts{display:inline-flex;align-items:center;gap:6px;font-size:var(--s2);font-weight:600;font-variant-numeric:tabular-nums;color:var(--accent)}
+.rmk-stage.ok .rmk-stage-pts{color:#7ff0a9}
+.rmk-stage-tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#ffffff14;color:var(--mute);font-weight:600}
+.rmk-board{background:radial-gradient(circle at 50% 30%,#143947 0%,#0b212a 100%);border:2px solid #2b5c6f;border-radius:14px;padding:12px;margin-bottom:12px;min-height:168px;box-shadow:inset 0 0 28px #05111788}
+.rmk-board-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.rmk-board-hd h2{margin:0;color:var(--mute);font-size:var(--s1)}
+.rmk-sets{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
+.rmk-set{position:relative;background:#091c24b8;border:2px solid #2c5b6d;border-radius:12px;padding:8px 8px 10px;display:flex;flex-direction:column;gap:6px;transition:border-color .15s,box-shadow .15s,transform .15s}
+.rmk-set.ok{border-color:#448a6b}
+.rmk-set.newset{border-color:#f5b83d88;background:#1e3528b8}
+.rmk-set.bad{border-style:dashed;border-color:#ff7b72;background:#3a181ab8}
+.rmk-set.can-drop{cursor:pointer}
+.rmk-set.fit{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 0 14px #f5b83d44}
+.rmk-set.locked{opacity:.88}
+.rmk-set-hd{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:var(--mute);min-height:18px}
+.rmk-set-hd .err{color:#ff9e96;font-weight:600}
+.rmk-set-hd .pts{color:#a8f0c6;font-weight:600;font-variant-numeric:tabular-nums}
+.rmk-set-hd .fit-tag{color:#261c00;background:var(--accent);border-radius:999px;padding:0 6px;font-weight:600}
+.rmk-jflip{min-height:24px!important;min-width:28px;padding:1px 6px!important;font-size:12px!important;border-radius:6px;background:#ffffff1a;color:var(--ink);border:1px solid #ffffff33}
+.rmk-set-tiles{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.rmk-dropzone{min-height:74px;min-width:120px;flex:1 1 130px;border:2px dashed #5aa0b8;border-radius:12px;background:#0e2c3880;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px;font-size:var(--s1);font-weight:600;cursor:pointer;transition:all .15s}
+.rmk-dropzone.hot{border-color:var(--accent);background:#f5b83d22;color:var(--accent);box-shadow:0 0 14px #f5b83d33}
+.rmk-empty{width:100%;text-align:center;padding:24px 12px;color:var(--mute);font-size:var(--s1);line-height:1.6}
+/* 象牙麻將牌面 */
+.rmk-tile{position:relative;width:42px;height:58px;border-radius:8px;border:1.5px solid #e6dcc4;background:linear-gradient(180deg,#fffdf8 0%,#f2e8d2 100%);box-shadow:0 3px 0 #b8aa8d,0 4px 8px #00000044,inset 0 1px 0 #ffffff;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;padding:0 0 2px;flex:none;cursor:pointer;-webkit-user-select:none;user-select:none;transition:transform .13s ease,box-shadow .13s ease,border-color .13s ease}
+.rmk-tile::before{content:'';position:absolute;inset:4px 5px 7px;border-radius:6px;background:radial-gradient(circle at 50% 45%,#00000007 0%,transparent 70%);pointer-events:none}
+.rmk-tile b{font-size:21px;line-height:1;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums;position:relative;z-index:1}
+.rmk-tile i{font-style:normal;font-size:9px;line-height:1;margin-top:2px;opacity:.72;position:relative;z-index:1}
+.rmk-tile.K{color:#1d2228}.rmk-tile.R{color:#d62839}.rmk-tile.B{color:#1964c6}.rmk-tile.O{color:#df6905}
+.rmk-tile.J{background:linear-gradient(180deg,#fffdf4 0%,#f7e7c0 100%);border-color:#e5bd67}
+.rmk-tile.J svg{width:28px;height:28px;display:block;position:relative;z-index:1}
+.rmk-tile u{position:absolute;bottom:1px;right:3px;font-size:10px;font-weight:700;text-decoration:none;background:#1d2228cc;color:#fff;border-radius:4px;padding:0 3px;line-height:13px;z-index:2}
+.rmk-tile.sm{width:34px;height:46px;border-radius:6px;box-shadow:0 2px 0 #b8aa8d,0 2px 4px #00000038}.rmk-tile.sm b{font-size:17px}.rmk-tile.sm i{font-size:7px}.rmk-tile.sm.J svg{width:22px;height:22px}
+.rmk-tile.sel{transform:translateY(-10px);border-color:var(--accent);box-shadow:0 0 0 2.5px var(--accent),0 10px 16px #00000066}
+.rmk-tile.mine{border-color:#f5b83d;box-shadow:0 3px 0 #c99224,0 4px 8px #00000044}
+.rmk-tile.mine::after{content:'';position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:#f5b83d}
+.rmk-tile.just{border-color:#67d5f0;box-shadow:0 0 0 2px #67d5f0,0 3px 0 #378da3,0 0 12px #67d5f066}
+.rmk-tile.new{box-shadow:0 0 0 2.5px var(--accent),0 3px 0 #b8aa8d,0 0 14px #f5b83d88}
+.rmk-tile.new::after{content:'新';position:absolute;top:-7px;left:-6px;background:var(--accent);color:#261c00;font-size:10px;font-weight:700;line-height:15px;border-radius:6px;padding:0 5px;z-index:3}
+.rmk-tile.pop{animation:pop .55s cubic-bezier(.2,1.4,.4,1)}
+.rmk-tile.static{cursor:default}
+.rmk-selbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px;margin-bottom:8px;border-radius:10px;background:#0d2934;border:1.5px solid var(--accent)}
+.rmk-selbar span{font-size:var(--s1);color:var(--accent);font-weight:600;margin-right:auto}
+.rmk-selbar button{min-height:36px;padding:5px 12px;font-size:var(--s1)}
+.rmk-rack-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.rmk-rack-hd b{font-size:var(--s1);line-height:1.3}
+.rmk-sorts{display:flex;gap:4px}
+.rmk-sorts button{min-height:34px;padding:4px 10px;font-size:12px;border-radius:8px}
+.rmk-rack{display:flex;flex-wrap:wrap;gap:6px;padding:12px 4px 10px;background:#0c2028;border-radius:10px;border:1px solid #264f60;box-shadow:inset 0 2px 8px #040d1188}
+.rmk-tools{display:flex;gap:6px;margin-top:8px;flex-wrap:nowrap}
+.rmk-tools .w{flex:1;display:flex}.rmk-tools button{min-height:46px;font-size:var(--s1);padding:8px 10px}
+.rmk-tools .go{flex:1.4;font-size:var(--s2);box-shadow:inset 0 1px 0 #ffffff66,0 4px 12px #00000044}
+@media(max-width:600px){
+  .rmk-players{grid-template-columns:repeat(2,1fr);gap:6px}
+  .rmk-tile{width:38px;height:52px}.rmk-tile b{font-size:19px}
+  .rmk-tile.sm{width:31px;height:42px}.rmk-tile.sm b{font-size:15px}
+  .rmk-board{padding:10px}.rmk-sets{gap:8px}.rmk-rack{gap:5px;padding:10px 4px 8px}
+}
+@media(max-height:500px){.rmk-rack{flex-wrap:nowrap;overflow-x:auto}.rmk-tools button{min-height:38px}}
 </style>
 <link rel="stylesheet" href="/assets/woodland/table.css">
 </head>
@@ -1227,7 +1319,7 @@ const store = {
   set(v) { try { v ? localStorage.setItem('p10', JSON.stringify(v)) : localStorage.removeItem('p10'); } catch {} },
 };
 // 遊戲種類（鍵名跟 server.js 的 KINDS 同一份）。邀請連結帶 &game=，收到的人直接進該遊戲的加入畫面；舊連結沒帶 = Phase 10
-const GAMES = { phase10: { name: 'Phase 10', icon: '🃏', people: '2–6', sub: '湊齊 10 個階段' }, fuji: { name: '富士流', icon: '🌊', people: '3–8', sub: '順水流走，先出完' }, cats: { name: '貓貓食堂', icon: '🐱', people: '3–6', sub: '猜首領去哪吃，別吃得比老大好！' }, manila: { name: '馬尼拉', icon: '⚓', people: '3–5', sub: '走私、競標、股票與海盜的博弈' }, magical: { name: '瘋狂運動會', icon: '🏃', people: '2–6', sub: '新版 Second Wind 登場！36 位新選手、轉折卡與漩渦傳送。' }, ninja: { name: '忍者之夜', icon: '🥷', people: '4–11', sub: '蓮花對仙鶴，找出同伴、斬殺對手' }, root: { name: 'Root', icon: '🦊', people: '2–4', sub: '不對稱的森林戰爭' } };
+const GAMES = { phase10: { name: 'Phase 10', icon: '🃏', people: '2–6', sub: '湊齊 10 個階段' }, fuji: { name: '富士流', icon: '🌊', people: '3–8', sub: '順水流走，先出完' }, cats: { name: '貓貓食堂', icon: '🐱', people: '3–6', sub: '猜首領去哪吃，別吃得比老大好！' }, manila: { name: '馬尼拉', icon: '⚓', people: '3–5', sub: '走私、競標、股票與海盜的博弈' }, magical: { name: '瘋狂運動會', icon: '🏃', people: '2–6', sub: '新版 Second Wind 登場！36 位新選手、轉折卡與漩渦傳送。' }, ninja: { name: '忍者之夜', icon: '🥷', people: '4–11', sub: '蓮花對仙鶴，找出同伴、斬殺對手' }, root: { name: 'Root', icon: '🦊', people: '2–4', sub: '不對稱的森林戰爭' }, rummikub: { name: '拉密', icon: '🀄', people: '2–4', sub: '破冰 30 分，自由拆解重組數字牌！' } };
 const PHASE10_RULES = [
   '每人發 10 張牌，依序挑戰第 1 到第 10 階段（例如 2 組 3 張同數、順子、同色牌等）。',
   '輪到你時先抽 1 張（牌堆或棄牌堆），湊齊本階段組合即可「放下階段」，放下後還能把牌「接」到場上其他人的組合，最後棄 1 張結束回合。',
@@ -1244,6 +1336,7 @@ const GAME_META = {
   magical: { min: 2, max: 6, dur: '20–30 分', tag: '🤖 爆笑連鎖', ai: true, soloBots: 3, thumb: '/assets/magical/rocket_scientist.jpg', arts: ['/assets/magical/kraken.jpg', '/assets/magical/hopfrog.jpg', '/assets/magical/icarus.jpg'], c1: '#352b66', c2: '#1a1533', accent: '#ffd23f', how: [['📋', '蛇行選秀組隊'], ['🎲', '擲骰觸發連鎖'], ['🏆', '4 場總分奪冠']] },
   ninja: { min: 4, max: 11, dur: '15–25 分', tag: '🎭 陣營推理', ai: false, bg: '/assets/ninja/banner_round.svg', thumb: '/assets/ninja/jonin.svg', arts: ['/assets/ninja/assassin.svg', '/assets/ninja/jonin.svg', '/assets/ninja/clan_lotus.svg'], c1: '#38295c', c2: '#19132b', accent: '#ff6b81', how: [['🪷', '蓮花對決仙鶴'], ['🗡️', '找同伴斬對手'], ['🏆', '先到 10 分獲勝']] },
   root: { min: 2, max: 4, dur: '60–90 分', tag: '不對稱策略', ai: false, c1: '#1f4d2e', c2: '#0c2316', accent: '#e3b04b', how: [['🌲', '統治空地'], ['⚒️', '製作與戰鬥'], ['🏆', '先到 30 分']] },
+  rummikub: { min: 2, max: 4, dur: '15–25 分', tag: '🤖 燒腦重組', ai: true, soloBots: 2, c1: '#1b4a5e', c2: '#0d2530', accent: '#f5b83d', how: [['❄️', '湊 30 分破冰'], ['🧩', '自由拆併桌面'], ['🏆', '清空牌架獲勝']] },
 };
 const TURN_PRESETS = [30, 60, 120, 300];
 const LB_FILTERS = [['all', '全部'], ['small', '2–3 人'], ['mid', '4–6 人'], ['party', '7+ 人派對'], ['ai', '🤖 支援電腦']];
@@ -1429,6 +1522,18 @@ const CAT_RULES = [
   '打完設定輪數（預設 3 輪）後，累計得分標記最高者榮獲「喵喵之王」稱號！',
 ];
 const catsRules = () => `<ul style="margin:8px 0;padding-left:20px">${CAT_RULES.map((t) => `<li style="margin-top:8px">${t}</li>`).join('')}</ul>`;
+const RK_COLORS = ['K', 'R', 'B', 'O'];
+const RK_CNAME = { K: '黑', R: '紅', B: '藍', O: '橘' };
+const RK_CSYM = { K: '●', R: '♦', B: '■', O: '▲' };
+const RK_RULES = [
+  '共 106 張牌：黑、紅、藍、橘 4 種顏色各 1–13 號兩套（104 張）＋ 2 張百搭鬼牌（Joker）。每人起始抽 14 張。',
+  '合法牌組至少 3 張，分兩種：① 群組（3–4 張同數字、不同顏色）② 順子（3–13 張同顏色、數字連續，1 與 13 不可相連）。',
+  '破冰（30 分規則）：首次出牌時，只能使用自己手上的牌（不能動用桌面現有牌組），排出總點數 ≥ 30 分的合法組合（百搭依其代表的數字計分）。',
+  '破冰後即可盡情操作！你可以把自己的手牌接上桌面、切開長順子、抽走 4 張群組的第 4 張，甚至用對應數字牌換出桌面上的百搭牌（換出的百搭須當回合立刻用在桌上）。',
+  '每回合結束時，必須至少從手牌打出 1 張牌，且桌面上每一組都必須合法；若無法出牌則從牌池抽 1 張牌結束回合。',
+  '最先清空手牌的玩家喊出「Rummikub！」獲勝；若牌池抽乾且全員連續過牌，手牌剩餘點數最少者勝（數字照面值、百搭扣 30 分）。',
+];
+const rummikubRules = () => `<ul style="margin:8px 0;padding-left:20px">${RK_RULES.map((t) => `<li style="margin-top:8px">${t}</li>`).join('')}</ul>`;
 // 6 款貓貓頭像（橘貓、三花、黑貓、藍灰、暹羅、奶油白），純 inline SVG
 const CAT_BREEDS = [
   { fur: '#eb9440', ear: '#f7c59f', eye: '#2b1a0e', mark: '<path d="M13 11v4M16 10v5M19 11v4" stroke="#b55d1c" stroke-width="1.3" stroke-linecap="round"/>' },
@@ -1460,7 +1565,7 @@ const savedName = () => { try { return localStorage.getItem('p10name') || ''; } 
 const saveName = (v) => { try { localStorage.setItem('p10name', v); } catch {} };
 let lb = {
   tab: 'create', filter: 'all', name: savedName(), editingName: false, cfgOpen: false,
-  pub: true, turn: 60, target: 10, rounds: 3, pirateKick: false, maSched: 'wind', maDouble3p: false,
+  pub: true, turn: 60, target: 10, rounds: 3, pirateKick: false, maSched: 'wind', maDouble3p: false, rkMeld: 30, rkRounds: 1,
   p10Rules: Object.fromEntries(RULES.map(([k]) => [k, false])),
   code: urlRoom, preview: null, previewCode: '', previewLoading: false,
   rooms: [], roomsLoaded: false, roomsLoading: false,
@@ -1576,6 +1681,8 @@ const stopMaThrow = () => {
   mThrow = null;
 };
 const resetMa = () => { clearMaFX(); stopMaThrow(); clearMaMoves(); clearTimeout(maRoTimer); maRoTimer = null; ma = { draftSel: null, pickSel: [], guess: null, inspect: null, dex: false, flipOpen: false, animPos: null, movingIds: null, trailCells: null, moveBanner: null, holdOverlay: false, roState: 'ready' }; closeManilaDice(); };
+let rk = { turnKey: null, sets: [], hand: [], staged: [], origHandIds: new Set(), origTableIds: new Set(), origSets: [], undo: [], sel: [], sortBy: 'num', evNo: undefined, drawnId: null, prevHandIds: null, prevRound: 0, setSeq: 0 };
+const resetRk = () => { rk = { turnKey: null, sets: [], hand: [], staged: [], origHandIds: new Set(), origTableIds: new Set(), origSets: [], undo: [], sel: [], sortBy: rk.sortBy || 'num', evNo: undefined, drawnId: null, prevHandIds: null, prevRound: 0, setSeq: 0 }; };
 if (sess && urlRoom && sess.code !== urlRoom) sess = null; // 邀請連結指向另一間房 → 先顯示加入畫面
 // 在 localhost 開頁面時，邀請連結／QR 要換成手機連得到的區網 IP（undefined = 查詢中，null = 查不到）。部署後網址不是 localhost，這段不會跑。
 const isLocal = /^(localhost|127\.|\[?::1)/.test(location.hostname);
@@ -1645,7 +1752,7 @@ window.addEventListener('pageshow', e => { if(e.persisted && sess && !es) connec
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sess) connect(); });
 function exit() {
   if(sess?.kind==='root'){urlRoom='';pick='root';lb.tab='create';}
-  es?.close(); sess = snap = null; xs = { target: null, v: null, give: null }; resetMs(); resetMa(); sel.clear(); slots = {}; los = {}; rxOpen = false; histFor = null; sheet = false; folds.clear(); lb.rmRename = false; lb.rmSwitch = false; lb.rmQr = false; store.set(null);
+  es?.close(); sess = snap = null; xs = { target: null, v: null, give: null }; resetMs(); resetMa(); resetRk(); sel.clear(); slots = {}; los = {}; rxOpen = false; histFor = null; sheet = false; folds.clear(); lb.rmRename = false; lb.rmSwitch = false; lb.rmQr = false; store.set(null);
   history.replaceState(null, '', '/'); render(); fetchRooms(true);
 }
 function enter(r) {
@@ -1753,7 +1860,7 @@ function qrBox(link) {
     <p class="mute" style="margin:8px 0 0">面對面可以直接用手機相機掃描加入。</p>`;
 }
 
-const gameRulesHtml = (k) => (k === 'fuji' ? fujiRules() : k === 'cats' ? catsRules() : k === 'manila' ? manilaRules() : k === 'magical' ? magicalRules() : k === 'ninja' ? njRules() : k === 'root' ? rootRules() : phase10Rules());
+const gameRulesHtml = (k) => (k === 'fuji' ? fujiRules() : k === 'cats' ? catsRules() : k === 'manila' ? manilaRules() : k === 'magical' ? magicalRules() : k === 'ninja' ? njRules() : k === 'root' ? rootRules() : k === 'rummikub' ? rummikubRules() : phase10Rules());
 
 function lobby() {
   const inv = lb.inv;
@@ -1829,7 +1936,7 @@ function lobby() {
           </div>`;
         }).join('')}</div>`
       : `<div class="lb-empty"><span class="lb-empty-ico">🎲</span><p>${lb.roomsLoading ? '正在尋找公開房間…' : '目前沒有公開等待中的房間。<br>輸入朋友的 4 碼代碼，或直接開一間新房吧！'}</p><button class="ghost" data-a="lbTab" data-v="create" style="min-height:44px">✨ 去開新房間</button></div>`;
-    return `<div class="lb-top"><div class="lb-brand"><h1>🎴 線上桌遊廳</h1><small>7 款派對與策略桌遊 · 免登入開玩</small></div>${profBtn}</div>
+    return `<div class="lb-top"><div class="lb-brand"><h1>🎴 線上桌遊廳</h1><small>8 款派對與策略桌遊 · 免登入開玩</small></div>${profBtn}</div>
       ${nameBox}${tabs}
       <div class="panel">
         <h2>輸入 4 碼房間代碼</h2>
@@ -1894,6 +2001,8 @@ function lobby() {
     kind === 'manila' ? (lb.pirateKick ? '海盜可踢人' : '標準海盜') : null,
     kind === 'magical' ? MA_SCHED_LABELS[lb.maSched].split('（')[0] : null,
     kind === 'magical' && lb.maDouble3p ? '3人雙選手' : null,
+    kind === 'rummikub' ? (lb.rkMeld ? `破冰 ${lb.rkMeld} 分` : '無破冰門檻') : null,
+    kind === 'rummikub' ? `共 ${lb.rkRounds} 局` : null,
     `${lb.turn}秒/回合`,
     lb.pub ? '🌐 公開' : '🔒 私密',
   ].filter(Boolean).join(' · ');
@@ -1917,6 +2026,11 @@ function lobby() {
     : kind === 'magical'
     ? `<div class="fld" style="margin-top:12px"><label for="maSched">四場賽道賽程</label><select id="maSched">${Object.entries(MA_SCHED_LABELS).map(([k, t]) => `<option value="${k}" ${lb.maSched === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
       <label class="rule" style="margin-top:12px"><input id="maDouble3p" type="checkbox" ${lb.maDouble3p ? 'checked' : ''}><i aria-hidden="true">✓</i><span><b>👥 3 人雙選手變體規則</b><small>剛好 3 人時每人招募 8 位、每場各派 2 位出戰（6 位選手同場大亂鬥！）</small></span></label>`
+    : kind === 'rummikub'
+    ? `<div class="row" style="margin-top:12px">
+        <div class="fld"><label for="rkMeld">破冰門檻</label><select id="rkMeld"><option value="30" ${lb.rkMeld === 30 ? 'selected' : ''}>30 分（標準）</option><option value="20" ${lb.rkMeld === 20 ? 'selected' : ''}>20 分（輕鬆）</option><option value="0" ${lb.rkMeld === 0 ? 'selected' : ''}>0 分（免破冰）</option></select></div>
+        <div class="fld"><label for="rkRounds">遊戲局數</label><select id="rkRounds">${[1, 3, 5].map((n) => `<option value="${n}" ${lb.rkRounds === n ? 'selected' : ''}>${n} 局${n === 1 ? '（單局）' : '（計分賽）'}</option>`).join('')}</select></div>
+      </div>`
     : '';
 
   const cfgPanel = `<div class="lb-cfg">
@@ -1933,7 +2047,7 @@ function lobby() {
     ? `<div class="cta"><div class="row"><button class="ghost" data-a="createSolo" style="min-height:48px">🤖 單人試玩</button><button data-a="create">建立 ${GM.name} 房間</button></div></div>`
     : `<div class="cta"><button data-a="create">建立 ${GM.name} 房間</button></div>`;
 
-  return `<div class="lb-top"><div class="lb-brand"><h1>🎴 線上桌遊廳</h1><small>7 款派對與策略桌遊 · 免登入開玩</small></div>${profBtn}</div>
+  return `<div class="lb-top"><div class="lb-brand"><h1>🎴 線上桌遊廳</h1><small>8 款派對與策略桌遊 · 免登入開玩</small></div>${profBtn}</div>
     ${nameBox}${tabs}
     <div class="panel" style="padding:12px">
       ${filters}${cards}
@@ -1947,8 +2061,8 @@ function lobby() {
 
 function room() {
   const s = snap, host = s.me === s.host, n = s.players.length, st = s.settings;
-  const fj = s.kind === 'fuji', ct = s.kind === 'cats', mn = s.kind === 'manila', mg = s.kind === 'magical', nj = s.kind === 'ninja', ro = s.kind === 'root';
-  const hasBot = mn || mg || ro, GM = GAMES[s.kind], MT = GAME_META[s.kind];
+  const fj = s.kind === 'fuji', ct = s.kind === 'cats', mn = s.kind === 'manila', mg = s.kind === 'magical', nj = s.kind === 'ninja', ro = s.kind === 'root', rmk = s.kind === 'rummikub';
+  const hasBot = mn || mg || ro || rmk, GM = GAMES[s.kind], MT = GAME_META[s.kind];
   const link = inviteLink(s.code, s.kind), need = Math.max(0, s.min - n);
   const humans = s.players.filter((p) => !p.bot).length;
   const myPlayer = s.players.find((p) => p.id === s.me);
@@ -1991,7 +2105,13 @@ function room() {
     ? `<div class="row"><select data-c="schedule">${Object.entries(MA_SCHED_LABELS).map(([k, t]) => `<option value="${k}" ${(st.schedule || 'std') === k ? 'selected' : ''}>賽程：${t}</option>`).join('')}</select></div>
       <label class="rule"><input type="checkbox" data-c="double3p" ${st.double3p ? 'checked' : ''}><i aria-hidden="true">✓</i><span><b>👥 3 人雙選手變體規則</b><small>剛好 3 人時每人招募 8 位、每場各派 2 位出戰（共 6 位同場競速）</small></span></label>`
     : `<div>四場賽程：<b>${MA_SCHED_LABELS[st.schedule || 'std']}</b>${st.double3p ? ' · <b>3 人雙選手變體</b>' : ''}</div>`;
-  const p10RoomRules = !fj && !ct && !mn && !mg && !nj && !ro ? (host
+  const rkSet = host
+    ? `<div class="row">
+        <select data-c="meldMin"><option value="30" ${(st.meldMin ?? 30) === 30 ? 'selected' : ''}>破冰門檻：30 分（標準）</option><option value="20" ${st.meldMin === 20 ? 'selected' : ''}>破冰門檻：20 分（輕鬆）</option><option value="0" ${st.meldMin === 0 ? 'selected' : ''}>破冰門檻：0 分（免破冰）</option></select>
+        <select data-c="rounds">${[1, 3, 5].map((n) => `<option value="${n}" ${(st.rounds ?? 1) === n ? 'selected' : ''}>遊戲局數：${n} 局${n === 1 ? '（單局）' : ''}</option>`).join('')}</select>
+      </div>`
+    : `<div>破冰門檻：<b>${st.meldMin ? `${st.meldMin} 分` : '免破冰'}</b> · 共 <b>${st.rounds || 1} 局</b></div>`;
+  const p10RoomRules = !fj && !ct && !mn && !mg && !nj && !ro && !rmk ? (host
     ? fold('p10r', `特殊規則（已開 ${RULES.filter(([k]) => st.rules?.[k]).length} 項）`,
         `${RULES.map(([k, t, d]) => `<label class="rule"><input type="checkbox" data-rmr="${k}" ${st.rules?.[k] ? 'checked' : ''}><i aria-hidden="true">✓</i><span><b>${t}</b><small>${d}</small></span></label>`).join('')}<p class="mute" style="margin:8px 0 0;font-size:var(--s1)">${SP_NOTE}</p>`)
     : (RULES.some(([k]) => st.rules?.[k])
@@ -1999,7 +2119,7 @@ function room() {
         : '<p class="mute" style="margin:8px 0 0">標準規則</p>')) : '';
 
   const rulesPanel = `<div class="panel"><h2>規則與設定</h2>
-    ${fj ? '<p style="margin:0">3–6 人每人發 6 張，7–8 人發 5 張。</p>' : ct ? catSet : mn ? manilaSet : nj ? '<p style="margin:0">累積 10 分以上的一輪結束後，最高分者獲勝。</p>' : mg ? maSet : ro ? '<p style="margin:0">2 至 4 人對戰。隨機只會分配貓咪貴族或飛鷹王朝。想玩森林聯盟或神秘遊俠，請先選好派系。</p>' : set}
+    ${fj ? '<p style="margin:0">3–6 人每人發 6 張，7–8 人發 5 張。</p>' : ct ? catSet : mn ? manilaSet : nj ? '<p style="margin:0">累積 10 分以上的一輪結束後，最高分者獲勝。</p>' : mg ? maSet : ro ? '<p style="margin:0">2 至 4 人對戰。隨機只會分配貓咪貴族或飛鷹王朝。想玩森林聯盟或神秘遊俠，請先選好派系。</p>' : rmk ? rkSet : set}
     ${turnBar}${p10RoomRules}
     <div style="margin-top:4px">${fold('rules', `完整玩法（${GM.name}）`, gameRulesHtml(s.kind))}</div>
   </div>`;
@@ -4963,8 +5083,478 @@ function magicalOverlay(g, s) {
   </div><div class="foot">${readyBar}<div class="row act">${foot}</div></div></div></div>`;
 }
 
+const rkSetKey = (tiles) => tiles.map((x) => x.id).sort((a, b) => a - b).join(',');
+const rkJokerSvg = (col) => {
+  const stroke = col === 'R' ? '#d62839' : '#1d2228';
+  return `<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17" r="10.5" fill="none" stroke="${stroke}" stroke-width="2.2"/><path d="M9 10l3.5-5.5L16 8.5l3.5-4L23 10" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12.5" cy="16" r="1.7" fill="${stroke}"/><circle cx="19.5" cy="16" r="1.7" fill="${stroke}"/><path d="M11.5 20.5c1.5 2.4 7.5 2.4 9 0" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/></svg>`;
+};
+const rkTileHtml = (t, o = {}) => {
+  const cls = t.t === 'j' ? `J ${t.c}` : t.c;
+  const label = t.t === 'j' ? `${t.c === 'R' ? '紅' : '黑'}百搭牌` : `${RK_CNAME[t.c]}${t.n}`;
+  const inner = t.t === 'j' ? `${rkJokerSvg(t.c)}${o.sub ? `<u>${o.sub}</u>` : ''}` : `<b>${t.n}</b><i>${RK_CSYM[t.c]}</i>`;
+  return `<${o.tag || 'button'} class="rmk-tile ${cls} ${o.cls || ''}" aria-label="${label}" ${o.attrs || ''}>${inner}</${o.tag || 'button'}>`;
+};
+
+function rkValidateSet(tiles) {
+  if (!Array.isArray(tiles) || tiles.length < 3) return { ok: false, reason: `還差 ${Math.max(1, 3 - (tiles?.length || 0))} 張` };
+  const nat = tiles.filter((x) => x.t === 'n');
+  const jokers = tiles.filter((x) => x.t === 'j');
+  if (!nat.length) return { ok: false, reason: '至少需 1 張數字牌' };
+
+  let groupRes = null;
+  if (tiles.length <= 4) {
+    const n0 = nat[0].n;
+    const cols = new Set(nat.map((x) => x.c));
+    if (nat.every((x) => x.n === n0) && cols.size === nat.length) {
+      const ordered = [...nat].sort((a, b) => RK_COLORS.indexOf(a.c) - RK_COLORS.indexOf(b.c)).concat(jokers);
+      groupRes = { ok: true, kind: 'group', num: n0, tiles: ordered, slots: ordered.map(() => n0), points: n0 * tiles.length, canFlip: false };
+    }
+  }
+
+  let runRes = null, exactRun = false;
+  if (tiles.length <= 13) {
+    const c0 = nat[0].c;
+    const ns = nat.map((x) => x.n);
+    if (nat.every((x) => x.c === c0) && new Set(ns).size === nat.length) {
+      const i0 = tiles.findIndex((x) => x.t === 'n');
+      const startExact = tiles[i0].n - i0;
+      const endExact = startExact + tiles.length - 1;
+      if (startExact >= 1 && endExact <= 13 && tiles.every((x, i) => x.t === 'j' || x.n === startExact + i)) {
+        exactRun = true;
+        const slots = Array.from({ length: tiles.length }, (_, i) => startExact + i);
+        const canFlip = (tiles[0].t === 'j' && endExact < 13) || (tiles[tiles.length - 1].t === 'j' && startExact > 1);
+        runRes = { ok: true, kind: 'run', color: c0, lo: startExact, hi: endExact, tiles: [...tiles], slots, points: (tiles.length * (startExact + endExact)) / 2, canFlip };
+      } else {
+        const min = Math.min(...ns), max = Math.max(...ns);
+        if (max - min + 1 <= tiles.length) {
+          const end = Math.min(13, min + tiles.length - 1), start = end - tiles.length + 1;
+          const byNum = new Map(nat.map((x) => [x.n, x])), js = [...jokers];
+          const arranged = [], slots = [];
+          for (let v = start; v <= end; v++) { arranged.push(byNum.get(v) || js.pop()); slots.push(v); }
+          const canFlip = (arranged[0].t === 'j' && end < 13) || (arranged[arranged.length - 1].t === 'j' && start > 1);
+          runRes = { ok: true, kind: 'run', color: c0, lo: start, hi: end, tiles: arranged, slots, points: (tiles.length * (start + end)) / 2, canFlip };
+        }
+      }
+    }
+  }
+
+  if (groupRes && runRes) return (exactRun && runRes.points >= groupRes.points) ? runRes : (groupRes.points >= runRes.points ? groupRes : runRes);
+  if (runRes) return runRes;
+  if (groupRes) return groupRes;
+  const sameCol = nat.every((x) => x.c === nat[0].c);
+  const sameNum = nat.every((x) => x.n === nat[0].n);
+  if (sameNum) return { ok: false, reason: tiles.length > 4 ? '群組最多 4 張' : '顏色重複' };
+  if (sameCol) return { ok: false, reason: new Set(nat.map((x) => x.n)).size < nat.length ? '數字重複' : '數字未連續' };
+  return { ok: false, reason: '非群組或順子' };
+}
+
+function rkArrangeSet(tiles) {
+  const v = rkValidateSet(tiles);
+  if (v.ok) return v.tiles;
+  const nat = tiles.filter((x) => x.t === 'n');
+  const js = tiles.filter((x) => x.t === 'j');
+  nat.sort((a, b) => (a.n - b.n) || (RK_COLORS.indexOf(a.c) - RK_COLORS.indexOf(b.c)));
+  return [...nat, ...js];
+}
+
+function rkPushUndo() {
+  rk.undo.push({
+    sets: rk.sets.map((s) => ({ ...s, tiles: [...s.tiles] })),
+    hand: [...rk.hand],
+  });
+  if (rk.undo.length > 30) rk.undo.shift();
+}
+
+function rkSync(g, me, mine) {
+  const key = `${g.round}:${g.turnNo}:${g.turn}`;
+  const handIds = new Set(g.hand.map((t) => t.id));
+  const handById = new Map(g.hand.map((t) => [t.id, t]));
+  let freshId = null;
+  if (rk.prevRound !== g.round) {
+    rk.prevRound = g.round;
+    rk.prevHandIds = handIds;
+    rk.drawnId = null;
+    rk.staged = [];
+    rk.sel = [];
+  } else if (rk.prevHandIds) {
+    const added = [...handIds].filter((id) => !rk.prevHandIds.has(id));
+    if (added.length === 1) { rk.drawnId = added[0]; freshId = added[0]; }
+    else if (!handIds.has(rk.drawnId)) rk.drawnId = null;
+    rk.prevHandIds = handIds;
+  } else {
+    rk.prevHandIds = handIds;
+  }
+
+  // 破冰預排區跨回合保留：只清掉已不在手上的牌；破冰完成後自動清空
+  if (mine.melded) {
+    rk.staged = [];
+  } else {
+    rk.staged = rk.staged
+      .map((s) => ({ ...s, tiles: s.tiles.map((t) => handById.get(t.id)).filter(Boolean) }))
+      .filter((s) => s.tiles.length > 0);
+    rk.sel = rk.sel.filter((id) => handIds.has(id));
+  }
+
+  if (rk.evNo !== undefined && g.ev && g.ev.no !== rk.evNo) {
+    const who = g.players.find((p) => p.id === g.ev.by)?.name ?? '';
+    if (g.ev.kind === 'play' && g.ev.melded) {
+      if (g.ev.by === me) { navigator.vibrate?.(35); toast(`🔥 破冰成功！（${g.ev.points} 分）`); }
+      else toast(`🔥 ${who} 破冰成功！（${g.ev.points} 分）`);
+    }
+  }
+  rk.evNo = g.ev ? g.ev.no : null;
+
+  if (rk.turnKey !== key) {
+    rk.turnKey = key;
+    rk.undo = [];
+    if (mine.melded) rk.sel = [];
+    rk.origHandIds = new Set(g.hand.map((t) => t.id));
+    rk.origTableIds = new Set(g.table.flatMap((s) => s.tiles.map((t) => t.id)));
+    rk.origSets = g.table.map((s) => ({ origKey: rkSetKey(s.tiles), tiles: [...s.tiles] }));
+    rk.sets = g.table.map((s) => ({ id: s.id, orig: true, origKey: rkSetKey(s.tiles), tiles: [...s.tiles] }));
+    rk.hand = [...g.hand];
+  }
+  return freshId;
+}
+
+function rkStagedStatus(g) {
+  const vals = rk.staged.map((s) => rkValidateSet(s.tiles));
+  const badCount = vals.filter((v) => !v.ok).length;
+  const points = vals.reduce((sum, v) => sum + (v.ok ? v.points : 0), 0);
+  const tileCount = rk.staged.reduce((sum, s) => sum + s.tiles.length, 0);
+  let commitWhy = '';
+  if (!rk.staged.length) commitWhy = `請先在破冰預排區排出至少 ${g.meldMin} 分的合法牌組`;
+  else if (badCount > 0) commitWhy = `預排區還有 ${badCount} 組牌尚未合法`;
+  else if (points < g.meldMin) commitWhy = `破冰需要 ${g.meldMin} 分（目前預排 ${points} 分，還差 ${g.meldMin - points} 分）`;
+  return { vals, badCount, points, tileCount, canCommit: !commitWhy, commitWhy };
+}
+
+function rkFindStagedLoc(g, id) {
+  for (let si = 0; si < rk.staged.length; si++) {
+    const ti = rk.staged[si].tiles.findIndex((t) => t.id === id);
+    if (ti >= 0) return { where: 'staged', si, ti, tile: rk.staged[si].tiles[ti] };
+  }
+  const tile = g.hand.find((t) => t.id === id);
+  return tile ? { where: 'hand', tile } : null;
+}
+
+function rkDraftStatus(g, mine) {
+  const playedCount = rk.origHandIds.size - rk.hand.length;
+  const vals = rk.sets.map((s) => rkValidateSet(s.tiles));
+  const badCount = vals.filter((v) => !v.ok).length;
+  const oldKeys = new Map();
+  for (const s of rk.origSets) oldKeys.set(s.origKey, (oldKeys.get(s.origKey) || 0) + 1);
+  const matchedOld = new Map();
+  let newPts = 0;
+  let touchedOld = false;
+  for (let i = 0; i < rk.sets.length; i++) {
+    const k = rkSetKey(rk.sets[i].tiles);
+    const need = oldKeys.get(k) || 0, got = matchedOld.get(k) || 0;
+    if (got < need) {
+      matchedOld.set(k, got + 1);
+    } else {
+      if (rk.sets[i].tiles.some((t) => rk.origTableIds.has(t.id))) touchedOld = true;
+      else if (vals[i].ok) newPts += vals[i].points;
+    }
+  }
+  for (const [k, need] of oldKeys) if ((matchedOld.get(k) || 0) !== need) touchedOld = true;
+
+  let commitWhy = '';
+  if (playedCount <= 0) commitWhy = '至少要從手牌打出 1 張牌才能結束回合';
+  else if (badCount > 0) commitWhy = `桌面上還有 ${badCount} 組牌尚未合法`;
+  else if (!mine.melded && touchedOld) commitWhy = '尚未破冰前，不能更動桌面原有的牌組';
+  else if (!mine.melded && newPts < g.meldMin) commitWhy = `破冰需要 ${g.meldMin} 分（目前 ${newPts} 分，還差 ${g.meldMin - newPts} 分）`;
+  return { playedCount, vals, badCount, newPts, canCommit: !commitWhy, commitWhy };
+}
+
+function rkSortTiles(list) {
+  const rank = (t) => (t.t === 'j' ? 999 + (t.c === 'R' ? 0 : 1)
+    : rk.sortBy === 'color' ? RK_COLORS.indexOf(t.c) * 20 + t.n
+    : t.n * 5 + RK_COLORS.indexOf(t.c));
+  return [...list].sort((a, b) => rank(a) - rank(b) || a.id - b.id);
+}
+
+function rkFindTileLoc(id) {
+  const hi = rk.hand.findIndex((t) => t.id === id);
+  if (hi >= 0) return { where: 'hand', hi, tile: rk.hand[hi] };
+  for (let si = 0; si < rk.sets.length; si++) {
+    const ti = rk.sets[si].tiles.findIndex((t) => t.id === id);
+    if (ti >= 0) return { where: 'set', si, ti, tile: rk.sets[si].tiles[ti] };
+  }
+  return null;
+}
+
+function rummikub() {
+  const s = snap, g = s.game, me = s.me;
+  const mine = g.players.find((p) => p.id === me) || { id: me, hand: [], melded: false, in: false, score: 0 };
+  const myTurn = g.status === 'play' && g.turn === me && mine.in;
+  const preMeld = g.status === 'play' && mine.in && !mine.melded;
+  if (g.status !== 'play') sheet = false;
+  const freshId = rkSync(g, me, mine);
+
+  const online = Object.fromEntries(s.players.map((p) => [p.id, p.online]));
+  const isBotMap = Object.fromEntries(s.players.map((p) => [p.id, !!p.bot]));
+  const lastSet = new Set(g.lastPlayed || []);
+  const selSet = new Set(rk.sel);
+  const draft = myTurn && mine.melded ? rkDraftStatus(g, mine) : null;
+  const stg = preMeld ? rkStagedStatus(g) : null;
+  const curName = g.players.find((p) => p.id === g.turn)?.name ?? '';
+
+  // 頂部玩家卡片列
+  const playersHtml = g.players.map((p) => {
+    const isMe = p.id === me, isTurn = g.turn === p.id && g.status === 'play';
+    const badge = p.left ? '<span class="mute">已離開</span>'
+      : p.n <= 3 && p.n > 0 ? '<span class="rmk-badge hot">⚡ 聽牌</span>'
+      : p.melded ? '<span class="rmk-badge fire">🔥 已破冰</span>'
+      : `<span class="rmk-badge ice">❄️ 未破冰</span>`;
+    const scoreTxt = g.rounds > 1 ? ` · ${p.score > 0 ? '+' : ''}${p.score}分` : '';
+    return `<div class="rmk-p ${isTurn ? 'turn' : ''} ${p.in ? '' : 'out'}" data-pid="${p.id}">
+      <div class="rmk-p-hd">${isBotMap[p.id] ? '<span class="av" style="background:#3a5563" aria-hidden="true">🤖</span>' : av(p.name)}
+        <span class="rmk-p-nm">${esc(p.name)}${isMe ? '（你）' : ''}${online[p.id] ? '' : ' 💤'}</span></div>
+      <div class="rmk-p-ft">${badge}<span class="rmk-cnt">${p.left ? '—' : `${p.n}<small>張${scoreTxt}</small>`}</span></div>
+    </div>`;
+  }).join('');
+
+  // --- 破冰階段專用：跨回合預排區（隨時可試排並即時驗算總分） ---
+  const stgSelTiles = preMeld ? rk.sel.map((id) => rkFindStagedLoc(g, id)).filter(Boolean) : [];
+  const preMeldBox = preMeld ? (() => {
+    const pct = g.meldMin > 0 ? Math.min(100, Math.round((stg.points / g.meldMin) * 100)) : 100;
+    const ready = stg.canCommit;
+    const canStgSplit = stgSelTiles.length === 1 && stgSelTiles[0].where === 'staged' && stgSelTiles[0].ti >= 1;
+    const canStgReturn = stgSelTiles.some((x) => x.where === 'staged');
+    const stgSelBar = stgSelTiles.length > 0 ? `<div class="rmk-selbar">
+      <span>已選 ${stgSelTiles.length} 張</span>
+      <button data-a="rkStageNew">＋ 組成預排組</button>
+      ${canStgSplit ? '<button class="ghost" data-a="rkStageSplit">✂️ 從此切開</button>' : ''}
+      ${canStgReturn ? '<button class="ghost" data-a="rkStageReturn">↩ 收回手架</button>' : ''}
+      <button class="ghost" data-a="rkClearSel" aria-label="取消選取">✕</button>
+    </div>` : '';
+    const stgSetsHtml = rk.staged.map((st, si) => {
+      const v = stg.vals[si];
+      const hasSelInside = st.tiles.some((t) => selSet.has(t.id));
+      const canDrop = stgSelTiles.length > 0 && !hasSelInside;
+      const fits = canDrop && rkValidateSet([...st.tiles, ...stgSelTiles.map((x) => x.tile)]).ok;
+      const hdLeft = !v.ok
+        ? `<span class="err">⚠ ${esc(v.reason)}</span>`
+        : `<span class="pts">${v.kind === 'run' ? `${RK_CNAME[v.color]}順 ${v.lo}–${v.hi}` : `${v.num} 群組`} · ${v.points} 分</span>`;
+      const flipBtn = v.ok && v.canFlip
+        ? `<button class="rmk-jflip" data-a="rkStageFlip" data-v="${si}" title="移動百搭到另一端調整分數">⇄</button>` : '';
+      const dropBtn = canDrop
+        ? `<button class="rmk-jflip" style="${fits ? 'background:var(--accent);color:#261c00;border-color:transparent;font-weight:700' : ''}" data-a="rkStageJoin" data-v="${si}">＋ 放入</button>` : '';
+      const tilesHtml = st.tiles.map((t, ti) => {
+        const sub = t.t === 'j' && v.ok && v.slots?.[ti] ? v.slots[ti] : '';
+        const cls = `sm mine ${selSet.has(t.id) ? 'sel' : ''}`;
+        return rkTileHtml(t, { tag: 'button', cls, sub, attrs: `data-a="rkStagedTile" data-v="${t.id}"` });
+      }).join('');
+      return `<div class="rmk-set ${v.ok ? 'ok newset' : 'bad'} ${fits ? 'fit' : ''} ${canDrop ? 'can-drop' : ''}" ${canDrop ? `data-a="rkStageJoin" data-v="${si}"` : ''}>
+        <div class="rmk-set-hd">${hdLeft}<span style="display:flex;gap:4px;align-items:center">${flipBtn}${dropBtn}</span></div>
+        <div class="rmk-set-tiles">${tilesHtml}</div>
+      </div>`;
+    }).join('');
+    const stgDrop = stgSelTiles.length > 0
+      ? `<button class="rmk-dropzone hot" data-a="rkStageNew"><span>＋ 組成預排牌組</span><small>將已選的 ${stgSelTiles.length} 張放入預排並計分</small></button>` : '';
+    const stgEmpty = !rk.staged.length && !stgSelTiles.length
+      ? `<div class="mute" style="font-size:var(--s1);padding:6px 2px;line-height:1.5">點選下方手牌即可預先排出組合並即時計算總分（等別人出牌時也能先排，不會因換人而被清空）。</div>` : '';
+    const hintLine = ready
+      ? (myTurn ? '✨ 預排牌組已全部合法且達標，按下方「破冰出牌」即可送出！' : '✅ 已達破冰門檻！等輪到你時按一鍵即可破冰出牌。')
+      : (stg.badCount > 0 ? `⚠ 尚有 ${stg.badCount} 組未完成（未合法牌組不計入分數）`
+        : `目前合計 ${stg.points} 分，距離破冰還差 ${Math.max(0, g.meldMin - stg.points)} 分（僅計算手牌，不可動用桌面現有牌組）`);
+    return `<div class="rmk-stage ${ready ? 'ok' : ''}">
+      <div class="rmk-stage-hd">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <b>${ready ? '🔥 破冰預排區（已達標）' : '❄️ 破冰預排區'}</b>
+          <span class="rmk-stage-tag">僅自己可見</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="rmk-stage-pts">${stg.points} / ${g.meldMin} 分</span>
+          ${rk.staged.length ? '<button class="ghost rm-smbtn" data-a="rkStageClear">↺ 全部收回</button>' : ''}
+        </div>
+      </div>
+      <div class="rmk-meldbar-track" style="margin-bottom:6px"><div class="rmk-meldbar-fill" style="width:${pct}%"></div></div>
+      <div class="mute" style="font-size:11px;margin-bottom:8px">${hintLine}</div>
+      ${stgSelBar}
+      <div class="rmk-sets">${stgSetsHtml}${stgDrop}${stgEmpty}</div>
+    </div>`;
+  })() : '';
+
+  // --- 破冰後：桌面自由重組模式 ---
+  const postEdit = myTurn && mine.melded;
+  const selTiles = postEdit ? rk.sel.map((id) => rkFindTileLoc(id)).filter(Boolean) : [];
+  const canSplit = postEdit && selTiles.length === 1 && selTiles[0].where === 'set' && selTiles[0].ti >= 1;
+  const canReturn = postEdit && selTiles.some((x) => x.where === 'set' && rk.origHandIds.has(x.tile.id));
+
+  const selBar = postEdit && selTiles.length > 0 ? `<div class="rmk-selbar">
+    <span>已選 ${selTiles.length} 張</span>
+    <button data-a="rkNewSet">＋ 組成新組</button>
+    ${canSplit ? '<button class="ghost" data-a="rkSplitSet">✂️ 從此切開</button>' : ''}
+    ${canReturn ? '<button class="ghost" data-a="rkReturnHand">↩ 收回手架</button>' : ''}
+    <button class="ghost" data-a="rkClearSel" aria-label="取消選取">✕</button>
+  </div>` : '';
+
+  // 公開桌面牌組（未破冰時鎖定唯讀；破冰後輪到自己時可直接編輯）
+  const displaySets = postEdit ? rk.sets : g.table.map((st) => ({ id: st.id, orig: true, tiles: st.tiles }));
+  const setsHtml = displaySets.map((st, si) => {
+    const v = postEdit ? draft.vals[si] : rkValidateSet(st.tiles);
+    const hasOrig = st.tiles.some((t) => rk.origTableIds.has(t.id));
+    const isNewSet = postEdit && !hasOrig;
+    const hasSelInside = postEdit && st.tiles.some((t) => selSet.has(t.id));
+    const canDrop = postEdit && selTiles.length > 0 && !hasSelInside;
+    const fits = canDrop && rkValidateSet([...st.tiles, ...selTiles.map((x) => x.tile)]).ok;
+    const hdLeft = !v.ok
+      ? `<span class="err">⚠ ${esc(v.reason)}</span>`
+      : `<span>${v.kind === 'run' ? `${RK_CNAME[v.color]}順 ${v.lo}–${v.hi}` : `${v.num} 群組`}</span>`;
+    const flipBtn = postEdit && v.ok && v.canFlip
+      ? `<button class="rmk-jflip" data-a="rkShiftJoker" data-v="${si}" title="移動百搭到另一端">⇄</button>` : '';
+    const dropBtn = canDrop
+      ? `<button class="rmk-jflip" style="${fits ? 'background:var(--accent);color:#261c00;border-color:transparent;font-weight:700' : ''}" data-a="rkJoinSet" data-v="${si}">＋ 放入</button>` : '';
+
+    const tilesHtml = st.tiles.map((t, ti) => {
+      const sub = t.t === 'j' && v.ok && v.slots?.[ti] ? v.slots[ti] : '';
+      const cls = [
+        'sm',
+        postEdit && selSet.has(t.id) ? 'sel' : '',
+        postEdit && rk.origHandIds.has(t.id) ? 'mine' : '',
+        !postEdit && lastSet.has(t.id) ? 'just' : '',
+        !postEdit ? 'static' : '',
+      ].filter(Boolean).join(' ');
+      const attrs = postEdit ? `data-a="rkTableTile" data-v="${t.id}"` : '';
+      return rkTileHtml(t, { tag: postEdit ? 'button' : 'div', cls, sub, attrs });
+    }).join('');
+
+    return `<div class="rmk-set ${v.ok ? 'ok' : 'bad'} ${isNewSet ? 'newset' : ''} ${fits ? 'fit' : ''} ${canDrop ? 'can-drop' : ''} ${preMeld ? 'locked' : ''}" ${canDrop ? `data-a="rkJoinSet" data-v="${si}"` : ''}>
+      <div class="rmk-set-hd">${hdLeft}<span style="display:flex;gap:4px;align-items:center">${flipBtn}${dropBtn}</span></div>
+      <div class="rmk-set-tiles">${tilesHtml}</div>
+    </div>`;
+  }).join('');
+
+  const dropZone = postEdit && selTiles.length > 0
+    ? `<button class="rmk-dropzone hot" data-a="rkNewSet"><span>＋ 組成新牌組</span><small>將已選的 ${selTiles.length} 張排成一組</small></button>` : '';
+
+  const emptyBoard = !displaySets.length && !(postEdit && selTiles.length > 0)
+    ? `<div class="rmk-empty">🀄 公開桌面目前還沒有牌組<br>${preMeld ? '先在下方「破冰預排區」湊滿 ' + g.meldMin + ' 分破冰吧！' : myTurn ? '點選下方手牌，按「＋ 組成新組」開始出牌！' : `等待 ${esc(curName)} 出牌…`}</div>` : '';
+
+  // 底部手牌架與操作列
+  const stagedIds = preMeld ? new Set(rk.staged.flatMap((st) => st.tiles.map((t) => t.id))) : null;
+  const rackSource = preMeld ? g.hand.filter((t) => !stagedIds.has(t.id)) : (postEdit ? rk.hand : g.hand);
+  const rackTiles = rkSortTiles(rackSource);
+  const rackInteractive = preMeld || postEdit;
+  const rackHtml = rackTiles.length
+    ? rackTiles.map((t) => {
+        const isNew = t.id === rk.drawnId;
+        const cls = `${rackInteractive && selSet.has(t.id) ? 'sel' : ''} ${isNew ? 'new' : ''} ${t.id === freshId ? 'pop' : ''} ${rackInteractive ? '' : 'static'}`;
+        return rkTileHtml(t, { tag: 'button', cls, attrs: rackInteractive ? `data-a="rkTile" data-v="${t.id}"` : 'disabled' });
+      }).join('')
+    : `<span class="mute" style="padding:12px 8px;font-size:var(--s1)">${preMeld ? '手牌已全部放入破冰預排區' : myTurn ? '🎉 手牌全部上桌了！按下方「確認出牌」喊 Rummikub！' : '手牌已空'}</span>`;
+
+  const dirty = postEdit && (draft.playedCount > 0 || rk.undo.length > 0);
+  const wb = (label, a, why, cls = '') => `<span class="w" data-why="${esc(why)}"><button class="${cls}" data-a="${a}" ${why ? 'disabled' : ''}>${label}</button></span>`;
+  let toolsHtml = '';
+  if (preMeld) {
+    if (myTurn) {
+      if (rk.staged.length > 0) {
+        const goLabel = stg.canCommit ? (rackTiles.length === 0 ? '🏆 破冰並喊 Rummikub！' : `🔥 破冰出牌（${stg.points} 分）`) : `🔥 破冰出牌（${stg.points}/${g.meldMin}）`;
+        toolsHtml = `<div class="rmk-tools">
+          ${stgSelTiles.length > 0 ? `<button class="ghost" data-a="rkStageNew">＋ 預排組</button>` : ''}
+          <button class="ghost" data-a="rkDraw">${g.poolCount > 0 ? '🂠 抽牌' : '⏭ 跳過'}</button>
+          ${wb(goLabel, 'rkStageCommit', stg.commitWhy, `go ${stg.canCommit ? '' : 'ghost'}`)}
+        </div>`;
+      } else {
+        toolsHtml = `<div class="rmk-tools">
+          ${stgSelTiles.length > 0 ? `<button class="go" data-a="rkStageNew">＋ 放入預排區（${stgSelTiles.length} 張）</button>` : ''}
+          <button class="${stgSelTiles.length > 0 ? 'ghost' : 'go'}" data-a="rkDraw">${g.poolCount > 0 ? '🂠 抽一張牌（結束回合）' : '⏭ 跳過回合（牌池已空）'}</button>
+        </div>`;
+      }
+    } else if (stgSelTiles.length > 0) {
+      toolsHtml = `<div class="rmk-tools">
+        <button class="go" data-a="rkStageNew">＋ 放入破冰預排區（${stgSelTiles.length} 張）</button>
+        <button class="ghost" data-a="rkClearSel">取消</button>
+      </div>`;
+    }
+  } else if (postEdit) {
+    toolsHtml = dirty
+      ? `<div class="rmk-tools">
+          <button class="ghost" data-a="rkReset">↺ 重設</button>
+          <button class="ghost" data-a="rkDraw">${g.poolCount > 0 ? '🂠 抽牌' : '⏭ 跳過'}</button>
+          ${wb(draft.canCommit ? (rk.hand.length === 0 ? '🏆 喊 Rummikub！' : `✅ 確認出牌（${draft.playedCount}）`) : '✅ 確認出牌', 'rkCommit', draft.commitWhy, `go ${draft.canCommit ? '' : 'ghost'}`)}
+        </div>`
+      : `<div class="rmk-tools">
+          ${selTiles.length > 0 ? `<button class="go" data-a="rkNewSet">＋ 放上桌面（${selTiles.length} 張）</button>` : ''}
+          <button class="${selTiles.length > 0 ? 'ghost' : 'go'}" data-a="rkDraw">${g.poolCount > 0 ? (selTiles.length > 0 ? '🂠 抽牌' : '🂠 抽一張牌（結束回合）') : '⏭ 跳過回合（牌池已空）'}</button>
+        </div>`;
+  }
+
+  const statusText = g.status !== 'play' ? ''
+    : preMeld
+    ? (myTurn
+      ? (stg.canCommit ? `🔥 輪到你了！已預排 ${stg.points} 分，可直接破冰出牌` : `輪到你了：預排湊滿 ${g.meldMin} 分破冰，或直接抽牌`)
+      : (stg.canCommit ? `⏳ 輪到 ${esc(curName)}…（你已預排 ${stg.points} 分 ✅）` : `⏳ 輪到 ${esc(curName)}…（可先點手牌預排破冰）`))
+    : myTurn
+    ? (dirty ? (draft.canCommit ? '✨ 全部合法！按下確認出牌結束回合' : `⚠ ${draft.commitWhy}`) : '輪到你了：點牌組新組、接牌或拆併桌面')
+    : `⏳ 輪到 ${esc(curName)} 思考中…`;
+
+  const sheetUI = sheet && g.status === 'play' ? `<div class="overlay sheet"><div class="bd" data-a="sheet"></div><div class="modal">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">對局資訊與規則</h2><button class="ghost ic" data-a="sheet" aria-label="關閉">✕</button></div>
+    <p class="mute" style="margin:8px 0">破冰門檻：<b>${g.meldMin ? `${g.meldMin} 分` : '免破冰'}</b> · 牌池剩餘 <b>${g.poolCount}</b> 張${g.rounds > 1 ? ` · 第 ${g.round}/${g.rounds} 局` : ''}</p>
+    ${g.rounds > 1 ? `<h2 style="margin-top:12px">累計積分</h2><table>${[...g.players].filter((p) => !p.left).sort((a, b) => b.score - a.score).map((p, idx) => `<tr class="${p.id === me ? 'me' : ''}"><td>${idx + 1}</td><td>${esc(p.name)}</td><td>${p.score > 0 ? '+' : ''}${p.score} 分</td></tr>`).join('')}</table>` : ''}
+    <h2 style="margin-top:14px">拉密規則速查</h2>${rummikubRules()}
+    <h2 style="margin-top:14px">最近動態</h2><div class="log">${g.log.map(esc).join('<br>')}</div>
+    <button class="ghost" data-a="leave" style="width:100%;margin-top:16px">離開房間</button></div></div>` : '';
+
+  return `<div class="rmk-top">
+    <div class="ttl">🀄 ${s.code}${g.rounds > 1 ? ` · 第 ${g.round}/${g.rounds} 局` : ''}</div>
+    <span class="rmk-pool">🂠 牌池 <b>${g.poolCount}</b></span>
+    <b class="cd" aria-live="off"></b>
+    <span class="rxw"><button class="ghost ic" data-a="rxMenu" aria-label="送表情" aria-expanded="${rxOpen}">😀</button>${rxOpen ? `<div class="rxp">${EMOJI.map((e) => `<button data-a="react" data-v="${e}" aria-label="${e}">${e}</button>`).join('')}</div>` : ''}</span>
+    <button class="ghost ic" data-a="sheet" aria-label="規則與紀錄">📋</button>
+  </div>
+  <div class="rmk-players">${playersHtml}</div>
+  <div class="rmk-board">
+    <div class="rmk-board-hd">
+      <h2>桌面牌組（${displaySets.length} 組）${preMeld ? ' · 破冰後可拆併' : postEdit ? ' · 點選桌上牌即可拆組重排' : ''}</h2>
+      ${dirty ? '<div class="row" style="gap:4px"><button class="ghost rm-smbtn" data-a="rkUndo" ' + (rk.undo.length ? '' : 'disabled') + '>↩ 復原</button><button class="ghost rm-smbtn" data-a="rkReset">↺ 重設</button></div>' : ''}
+    </div>
+    ${selBar}
+    <div class="rmk-sets">${setsHtml}${dropZone}${emptyBoard}</div>
+  </div>
+  ${preMeldBox}
+  ${g.status !== 'play' ? rummikubOverlay(g, s) : `<div class="tray">
+    <div class="rmk-rack-hd">
+      <b>${statusText}</b>
+      <div class="rmk-sorts">
+        <button class="${rk.sortBy === 'num' ? '' : 'ghost'}" data-a="rkSort" data-v="num" aria-pressed="${rk.sortBy === 'num'}">777 同數</button>
+        <button class="${rk.sortBy === 'color' ? '' : 'ghost'}" data-a="rkSort" data-v="color" aria-pressed="${rk.sortBy === 'color'}">123 同色</button>
+      </div>
+    </div>
+    <div class="rmk-rack">${rackHtml}</div>
+    ${toolsHtml}
+  </div>`}${sheetUI}`;
+}
+
+function rummikubOverlay(g, s) {
+  const sm = g.summary, over = g.status === 'over', me = s.me, host = me === s.host;
+  const nm = (id) => esc(g.players.find((p) => p.id === id)?.name ?? '');
+  const head = over
+    ? (g.winners.includes(me) ? '<span class="trophy">🏆</span> Rummikub！你獲得冠軍！' : `🏆 ${g.winners.map(nm).join('、')} 獲勝！`)
+    : (sm.winners.includes(me) ? '🎉 Rummikub！本局你贏了！' : `🎉 ${sm.winners.map(nm).join('、')} 贏得本局！`);
+  const rows = sm.rows.map((r) => `<div class="res ${r.id === me ? 'me' : ''}">
+    <div class="row" style="justify-content:space-between;flex-wrap:nowrap">
+      <b>${r.isWin ? '👑 ' : ''}${esc(r.name)}${r.id === me ? '（你）' : ''}</b>
+      <span style="white-space:nowrap">剩 ${r.rem} 分 · <b>${r.delta >= 0 ? '+' : '−'}${Math.abs(r.delta)}</b>${g.rounds > 1 ? `（總計 ${r.score > 0 ? '+' : ''}${r.score}）` : ''}</span>
+    </div>
+    ${r.hand.length ? `<div class="row" style="margin-top:8px;gap:4px">${rkSortTiles(r.hand).map((t) => rkTileHtml(t, { tag: 'div', cls: 'sm static' })).join('')}</div>` : '<div class="mute" style="margin-top:4px;font-size:var(--s1)">✨ 手牌全數出清！</div>'}
+  </div>`).join('');
+  const foot = over
+    ? (host ? '<button data-a="back">回到房間再來一局</button><button class="ghost" data-a="leave">離開房間</button>' : `<span class="mute">等 ${nm(s.host)} 開新局…</span><button class="ghost" data-a="leave">離開房間</button>`)
+    : '<button data-a="next">開始下一局</button>';
+  return `<div class="overlay"><div class="modal res-m"><div class="body">
+    <div class="hd">${head}</div>
+    <p class="mute" style="margin:0 0 8px">${esc(sm.note)}</p>
+    ${rows}</div>
+    <div class="row act foot">${foot}</div></div></div>`;
+}
+
 function render() {
-  if (!snap?.game) { seen = null; resetMs(); resetMa(); } // 離開／重開一場遊戲後不要沿用舊手牌
+  if (!snap?.game) { seen = null; resetMs(); resetMa(); resetRk(); } // 離開／重開一場遊戲後不要沿用舊手牌
   const activeKind = snap?.kind || null;
   document.body.classList.toggle('fuji-mode', !!(activeKind === 'fuji' && !snap.game));
   document.body.classList.toggle('cats-mode', activeKind === 'cats');
@@ -4973,8 +5563,9 @@ function render() {
   document.body.classList.toggle('ma-fast-mode', activeKind === 'magical' && maFast);
   document.body.classList.toggle('ninja-mode', activeKind === 'ninja');
   document.body.classList.toggle('root-mode', activeKind === 'root');
-  document.title = snap ? `${GAMES[snap.kind].icon} ${GAMES[snap.kind].name}${snap.game ? '' : ` · 房號 ${snap.code}`}` : '線上桌遊大廳｜7 款派對與策略桌遊';
-  $('#app').innerHTML = !sess ? lobby() : !snap ? '<p>連線中…</p>' : snap.game ? (snap.kind === 'fuji' ? fuji() : snap.kind === 'cats' ? cats() : snap.kind === 'manila' ? manila() : snap.kind === 'magical' ? magical() : snap.kind === 'ninja' ? ninja() : snap.kind === 'root' ? root() : game()) : room();
+  document.body.classList.toggle('rummikub-mode', activeKind === 'rummikub');
+  document.title = snap ? `${GAMES[snap.kind].icon} ${GAMES[snap.kind].name}${snap.game ? '' : ` · 房號 ${snap.code}`}` : '線上桌遊大廳｜8 款派對與策略桌遊';
+  $('#app').innerHTML = !sess ? lobby() : !snap ? '<p>連線中…</p>' : snap.game ? (snap.kind === 'fuji' ? fuji() : snap.kind === 'cats' ? cats() : snap.kind === 'manila' ? manila() : snap.kind === 'magical' ? magical() : snap.kind === 'ninja' ? ninja() : snap.kind === 'root' ? root() : snap.kind === 'rummikub' ? rummikub() : game()) : room();
   if (snap?.kind === 'root' && snap.game) RootTable.mount(); else RootTable.unmount();
   if (activeKind === 'magical') {
     // Keep the current racer visible in the horizontal score strips without scrolling the page.
@@ -5023,6 +5614,7 @@ const A = {
     if (pick === 'cats') body.rounds = lb.rounds;
     if (pick === 'manila') body.pirateKick = !!lb.pirateKick;
     if (pick === 'magical') { body.schedule = lb.maSched || 'std'; body.double3p = !!lb.maDouble3p; }
+    if (pick === 'rummikub') { body.meldMin = lb.rkMeld; body.rounds = lb.rkRounds; }
     if (solo === true && GAME_META[pick]?.ai) { body.bots = GAME_META[pick].soloBots || 2; body.pub = false; }
     const r = await post('create', body).catch((e) => toast(e.message));
     if (r) { lb.editingName = false; enter(r); }
@@ -5108,6 +5700,201 @@ const A = {
   },
   back: () => call('back'),
   next: () => call('act', { action: { type: 'next' } }),
+  // 拉密動作
+  rkSort(v) { rk.sortBy = v; render(); },
+  rkTile(v) {
+    const id = +v;
+    rk.sel = rk.sel.includes(id) ? rk.sel.filter((x) => x !== id) : [...rk.sel, id];
+    render();
+  },
+  rkTableTile(v) {
+    const g = snap?.game, mine = g?.players?.find((p) => p.id === snap.me);
+    const id = +v;
+    if (!mine?.melded && rk.origTableIds.has(id)) return toast(`尚未破冰前，只能用自己的手牌湊滿 ${g.meldMin} 分破冰！`);
+    rk.sel = rk.sel.includes(id) ? rk.sel.filter((x) => x !== id) : [...rk.sel, id];
+    render();
+  },
+  rkJoinSet(v) {
+    const si = +v, g = snap?.game, mine = g?.players?.find((p) => p.id === snap.me);
+    const target = rk.sets[si];
+    if (!target || !rk.sel.length) return;
+    if (!mine?.melded && target.tiles.some((t) => rk.origTableIds.has(t.id))) return toast('尚未破冰前，不能接上桌面原有的牌組');
+    const movingIds = new Set(rk.sel);
+    if (target.tiles.some((t) => movingIds.has(t.id))) return;
+    rkPushUndo();
+    const moved = [];
+    rk.hand = rk.hand.filter((t) => (movingIds.has(t.id) ? (moved.push(t), false) : true));
+    for (const s of rk.sets) {
+      if (s === target) continue;
+      s.tiles = s.tiles.filter((t) => (movingIds.has(t.id) ? (moved.push(t), false) : true));
+    }
+    target.tiles = rkArrangeSet([...target.tiles, ...moved]);
+    rk.sets = rk.sets.filter((s) => s.tiles.length > 0);
+    rk.sel = [];
+    render();
+  },
+  rkNewSet() {
+    if (!rk.sel.length) return;
+    const movingIds = new Set(rk.sel);
+    rkPushUndo();
+    const moved = [];
+    rk.hand = rk.hand.filter((t) => (movingIds.has(t.id) ? (moved.push(t), false) : true));
+    for (const s of rk.sets) {
+      s.tiles = s.tiles.filter((t) => (movingIds.has(t.id) ? (moved.push(t), false) : true));
+    }
+    rk.sets = rk.sets.filter((s) => s.tiles.length > 0);
+    rk.sets.push({ id: -(++rk.setSeq), orig: false, origKey: null, tiles: rkArrangeSet(moved) });
+    rk.sel = [];
+    render();
+  },
+  rkSplitSet() {
+    if (rk.sel.length !== 1) return;
+    const loc = rkFindTileLoc(rk.sel[0]);
+    if (!loc || loc.where !== 'set' || loc.ti < 1) return;
+    rkPushUndo();
+    const src = rk.sets[loc.si];
+    const left = src.tiles.slice(0, loc.ti), right = src.tiles.slice(loc.ti);
+    rk.sets.splice(loc.si, 1,
+      { id: -(++rk.setSeq), orig: false, origKey: null, tiles: left },
+      { id: -(++rk.setSeq), orig: false, origKey: null, tiles: right });
+    rk.sel = [];
+    render();
+  },
+  rkReturnHand() {
+    const toRet = new Set(rk.sel.filter((id) => rk.origHandIds.has(id)));
+    if (!toRet.length) return toast('原本就在桌上的牌不能收回手架');
+    rkPushUndo();
+    for (const s of rk.sets) {
+      s.tiles = s.tiles.filter((t) => (toRet.has(t.id) ? (rk.hand.push(t), false) : true));
+    }
+    rk.sets = rk.sets.filter((s) => s.tiles.length > 0);
+    rk.sel = rk.sel.filter((id) => !toRet.has(id));
+    render();
+  },
+  rkShiftJoker(v) {
+    const si = +v, s = rk.sets[si];
+    if (!s) return;
+    const val = rkValidateSet(s.tiles);
+    if (!val.ok || val.kind !== 'run' || !val.canFlip) return;
+    rkPushUndo();
+    if (s.tiles[0].t === 'j' && val.hi < 13) s.tiles = [...s.tiles.slice(1), s.tiles[0]];
+    else if (s.tiles[s.tiles.length - 1].t === 'j' && val.lo > 1) s.tiles = [s.tiles[s.tiles.length - 1], ...s.tiles.slice(0, -1)];
+    render();
+  },
+  rkUndo() {
+    const prev = rk.undo.pop();
+    if (!prev) return;
+    rk.sets = prev.sets;
+    rk.hand = prev.hand;
+    rk.sel = [];
+    render();
+  },
+  rkReset() {
+    const g = snap?.game, mine = g?.players?.find((p) => p.id === snap.me);
+    rk.turnKey = null;
+    if (g && mine) rkSync(g, snap.me, mine);
+    render();
+  },
+  rkClearSel() { rk.sel = []; render(); },
+  // 破冰預排區操作（未破冰時隨時可用）
+  rkStagedTile(v) {
+    const id = +v;
+    rk.sel = rk.sel.includes(id) ? rk.sel.filter((x) => x !== id) : [...rk.sel, id];
+    render();
+  },
+  rkStageNew() {
+    const g = snap?.game;
+    if (!g || !rk.sel.length) return;
+    const movingIds = new Set(rk.sel);
+    const handById = new Map(g.hand.map((t) => [t.id, t]));
+    const moved = [];
+    for (const id of rk.sel) {
+      const t = handById.get(id);
+      if (t) moved.push(t);
+    }
+    if (!moved.length) return;
+    for (const s of rk.staged) s.tiles = s.tiles.filter((t) => !movingIds.has(t.id));
+    rk.staged = rk.staged.filter((s) => s.tiles.length > 0);
+    rk.staged.push({ id: -(++rk.setSeq), tiles: rkArrangeSet(moved) });
+    rk.sel = [];
+    render();
+  },
+  rkStageJoin(v) {
+    const si = +v, g = snap?.game, target = rk.staged[si];
+    if (!g || !target || !rk.sel.length) return;
+    const movingIds = new Set(rk.sel);
+    if (target.tiles.some((t) => movingIds.has(t.id))) return;
+    const handById = new Map(g.hand.map((t) => [t.id, t]));
+    const moved = [];
+    for (const id of rk.sel) {
+      const t = handById.get(id);
+      if (t) moved.push(t);
+    }
+    if (!moved.length) return;
+    for (const s of rk.staged) if (s !== target) s.tiles = s.tiles.filter((t) => !movingIds.has(t.id));
+    target.tiles = rkArrangeSet([...target.tiles, ...moved]);
+    rk.staged = rk.staged.filter((s) => s.tiles.length > 0);
+    rk.sel = [];
+    render();
+  },
+  rkStageSplit() {
+    const g = snap?.game;
+    if (!g || rk.sel.length !== 1) return;
+    const loc = rkFindStagedLoc(g, rk.sel[0]);
+    if (!loc || loc.where !== 'staged' || loc.ti < 1) return;
+    const src = rk.staged[loc.si];
+    rk.staged.splice(loc.si, 1,
+      { id: -(++rk.setSeq), tiles: src.tiles.slice(0, loc.ti) },
+      { id: -(++rk.setSeq), tiles: src.tiles.slice(loc.ti) });
+    rk.sel = [];
+    render();
+  },
+  rkStageReturn() {
+    const toRet = new Set(rk.sel);
+    for (const s of rk.staged) s.tiles = s.tiles.filter((t) => !toRet.has(t.id));
+    rk.staged = rk.staged.filter((s) => s.tiles.length > 0);
+    rk.sel = [];
+    render();
+  },
+  rkStageFlip(v) {
+    const s = rk.staged[+v];
+    if (!s) return;
+    const val = rkValidateSet(s.tiles);
+    if (!val.ok || val.kind !== 'run' || !val.canFlip) return;
+    if (s.tiles[0].t === 'j' && val.hi < 13) s.tiles = [...s.tiles.slice(1), s.tiles[0]];
+    else if (s.tiles[s.tiles.length - 1].t === 'j' && val.lo > 1) s.tiles = [s.tiles[s.tiles.length - 1], ...s.tiles.slice(0, -1)];
+    render();
+  },
+  rkStageClear() {
+    rk.staged = [];
+    rk.sel = [];
+    render();
+  },
+  rkStageCommit() {
+    const g = snap?.game;
+    if (!g) return;
+    const sets = [...g.table.map((s) => s.tiles.map((t) => t.id)), ...rk.staged.map((s) => s.tiles.map((t) => t.id))];
+    return call('act', { action: { type: 'play', sets } }).then((ok) => {
+      if (ok) { rk.staged = []; rk.sel = []; }
+    });
+  },
+  rkCommit() {
+    const sets = rk.sets.map((s) => s.tiles.map((t) => t.id));
+    return call('act', { action: { type: 'play', sets } }).then((ok) => { if (ok) rk.sel = []; });
+  },
+  rkDraw() {
+    const g = snap?.game, mine = g?.players?.find((p) => p.id === snap.me);
+    if (mine && !mine.melded) {
+      const stg = rkStagedStatus(g);
+      if (stg.canCommit && !confirm(`你的破冰預排已達標（${stg.points} 分），確定不破冰改抽牌結束回合嗎？`)) return;
+      rk.sel = [];
+      return call('act', { action: { type: 'draw' } });
+    }
+    const draft = g && mine ? rkDraftStatus(g, mine) : null;
+    if (draft?.canCommit && !confirm('目前桌面牌組已可合法出牌，確定放棄並改抽一張牌嗎？')) return;
+    rk.sel = [];
+    return call('act', { action: { type: 'draw' } });
+  },
   draw: (v) => call('act', { action: { type: 'draw', from: v } }),
   fcard(v) { sel = new Set(sel.has(+v) ? [] : [+v]); render(); }, // 富士流一次只能選一張
   fplay: () => call('act', { action: { type: 'play', card: [...sel][0] } }).then((r) => r && sel.clear()),
@@ -5444,6 +6231,8 @@ $('#app').addEventListener('change', (e) => {
   if (e.target.id === 'pirateKick') { lb.pirateKick = e.target.checked; render(); return; }
   if (e.target.id === 'maSched') { lb.maSched = e.target.value; render(); return; }
   if (e.target.id === 'maDouble3p') { lb.maDouble3p = e.target.checked; render(); return; }
+  if (e.target.id === 'rkMeld') { lb.rkMeld = +e.target.value; render(); return; }
+  if (e.target.id === 'rkRounds') { lb.rkRounds = +e.target.value; render(); return; }
   if (e.target.id === 'lbPub') { lb.pub = e.target.checked; render(); return; }
   if (e.target.id === 'turn') {
     const n = Math.min(600, Math.max(10, Math.round(Number(e.target.value) || 60)));
@@ -5461,7 +6250,7 @@ $('#app').addEventListener('change', (e) => {
   if(e.target.id==="rtDifficulty") RootTable.level=e.target.value;
   const k = e.target.dataset.c;
   if (k) e.target.blur(); // 選完就放開焦點，不然「焦點在 select 時略過重繪」會讓房主一直看不到新加入的玩家
-  if (k) call('settings', { [k]: e.target.type === 'checkbox' ? e.target.checked : (k === 'target' || k === 'rounds' ? +e.target.value : e.target.value) });
+  if (k) call('settings', { [k]: e.target.type === 'checkbox' ? e.target.checked : (k === 'target' || k === 'rounds' || k === 'meldMin' ? +e.target.value : e.target.value) });
 });
 if(sess?.kind==='root'&&'scrollRestoration' in history) history.scrollRestoration='manual';
 if (sess) connect();

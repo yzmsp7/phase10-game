@@ -1464,7 +1464,7 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
     assert.ok(fr.game.turnNo >= 2, '出牌後換人');
     assert.equal((await post('start', f)).status, 400, '已開始');
     const wl = (f2) => [...read(f2).matchAll(/^(?:const KINDS = \{| *const GAMES = \{)(.*)$/gm)].map((m) => [...m[1].matchAll(/\b(\w+): \{/g)].map((x) => x[1]).filter((k) => k !== 'eng').join());
-    assert.equal(wl('server.js')[0], 'phase10,fuji,cats,manila,magical,ninja,root'); assert.equal(wl('index.html')[0], 'phase10,fuji,cats,manila,magical,ninja,root', '伺服器與前端的遊戲鍵名要一致');
+    assert.equal(wl('server.js')[0], 'phase10,fuji,cats,manila,magical,ninja,root,rummikub'); assert.equal(wl('index.html')[0], 'phase10,fuji,cats,manila,magical,ninja,root,rummikub', '伺服器與前端的遊戲鍵名要一致');
   }
   { // 貓貓食堂：人數 3–6、輪數預設 3 且可自訂（1–10）、房主可在等待室修改輪數、同時蓋牌同步與隱藏
     for (const bad of [0, 11, 2.5, '3']) assert.equal((await post('create', { name: 'c', kind: 'cats', rounds: bad })).status, 400, `輪數 ${bad} 不合法`);
@@ -2253,6 +2253,35 @@ function randomInt(n) { return require('node:crypto').randomInt(n); }
     void sseM;
     assert.equal((await post('leave', mg)).status, 200);
     assert.ok(!server.rooms.has(mg.code), '最後真人離開後應自動清理瘋狂運動會房間');
+  }
+  { // 拉密（Rummikub）：建房設定驗證、加電腦、開局、SSE 快照與電腦自動出牌
+    assert.equal((await post('create', { name: 'bad', kind: 'rummikub', meldMin: 15 })).status, 400, '無效破冰門檻被拒');
+    assert.equal((await post('create', { name: 'bad', kind: 'rummikub', rounds: 9 })).status, 400, '無效局數被拒');
+    const rkHost = (await post('create', { name: '拉密甲', kind: 'rummikub', meldMin: 20, rounds: 3 })).json;
+    const rkr = server.rooms.get(rkHost.code);
+    assert.equal(rkHost.kind, 'rummikub');
+    assert.deepEqual([rkr.settings.meldMin, rkr.settings.rounds], [20, 3]);
+    assert.equal((await post('settings', { ...rkHost, meldMin: 30, rounds: 1 })).status, 200);
+    assert.deepEqual([rkr.settings.meldMin, rkr.settings.rounds], [30, 1]);
+    assert.equal((await post('start', rkHost)).status, 400, '拉密 1 人不能開');
+    assert.equal((await post('addBot', rkHost)).status, 200, '拉密支援加電腦');
+    rkr.settings.botDelay = 10;
+    const acRk = new AbortController();
+    const sseRk = await fetch(`${base}/api/events?code=${rkHost.code}&token=${rkHost.token}`, { signal: acRk.signal });
+    assert.equal((await post('start', rkHost)).status, 200);
+    assert.equal(rkr.game.players.length, 2);
+    assert.equal(rkr.game.pool.length, 106 - 28);
+    // 若輪到真人則抽一張，驗證電腦自動接手出牌
+    if (rkr.game.players[rkr.game.turn].id === rkr.players[0].id) {
+      assert.equal((await post('act', { ...rkHost, action: { type: 'draw' } })).status, 200);
+    }
+    const rkTurn0 = rkr.game.turnNo;
+    await new Promise((r) => setTimeout(r, 150));
+    assert.ok(rkr.game.turnNo > rkTurn0, '拉密電腦玩家應自動行動推進回合');
+    acRk.abort();
+    void sseRk;
+    assert.equal((await post('leave', rkHost)).status, 200);
+    assert.ok(!server.rooms.has(rkHost.code), '最後真人離開後應自動清理拉密房間');
   }
   const cardsIn = (g) => g.players.reduce((a, p) => a + p.hand.length, 0) + g.groups.reduce((a, x) => a + x.cards.length, 0) + g.draw.length + g.disc.length;
 
